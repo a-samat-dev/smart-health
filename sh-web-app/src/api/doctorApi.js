@@ -16,8 +16,12 @@ export const doctorApi = {
   createDoctor: (profile, licenseFile) =>
     authRequest('/doctor-service/api/v1/doctors', { method: 'POST', body: doctorForm(profile, licenseFile) }),
 
-  getDoctors: ({ specializationId, page = 0, size = 12 } = {}) =>
-    authRequest(withQuery('/doctor-service/api/v1/doctors', { specializationId, page, size })),
+  /** Doctors by name; name, specializationId, country and city narrow the list and combine. */
+  getDoctors: ({ name, specializationId, country, city, page = 0, size = 12 } = {}) =>
+    authRequest(withQuery('/doctor-service/api/v1/doctors', { name, specializationId, country, city, page, size })),
+
+  /** The countries, each with its cities, where doctors practise. */
+  getLocations: () => authRequest('/doctor-service/api/v1/locations'),
 
   getDoctor: (userId) => authRequest(`/doctor-service/api/v1/doctors/${userId}`),
 

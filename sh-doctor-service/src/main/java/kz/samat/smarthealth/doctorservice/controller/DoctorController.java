@@ -11,11 +11,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import kz.samat.smarthealth.doctorservice.config.OpenApiConfig;
+import kz.samat.smarthealth.doctorservice.model.dto.DoctorFilter;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.PageResponse;
 import kz.samat.smarthealth.doctorservice.service.DoctorService;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -63,12 +65,14 @@ public class DoctorController {
     }
 
     @GetMapping
-    @Operation(summary = "List doctors", description = "Sorted by name, optionally only those with a specialization.")
+    @Operation(summary = "List doctors",
+            description = "Sorted by name. Optionally only those whose name has every word of name, with the "
+                    + "specialization, in the country, or in a city whose name contains city; these combine.")
     public PageResponse<DoctorResponse> getDoctors(
-            @RequestParam(required = false) Integer specializationId,
+            @Valid @ParameterObject DoctorFilter filter,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return doctorService.getDoctors(specializationId, page, size);
+        return doctorService.getDoctors(filter, page, size);
     }
 
     @GetMapping("/{userId}")
@@ -87,13 +91,13 @@ public class DoctorController {
     }
 
     @GetMapping(value = "/{userId}/license-file", produces = MediaType.APPLICATION_PDF_VALUE)
-    @Operation(summary = "Download your license file", description = "Only your own; any other id gets 403.")
-    public ResponseEntity<byte[]> getLicenseFile(@PathVariable UUID userId,
-                                                 @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
+    @Operation(summary = "Download a doctor's license file",
+            description = "Anyone signed in can view it, so patients can check a doctor's credentials.")
+    public ResponseEntity<byte[]> getLicenseFile(@PathVariable UUID userId) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename("license.pdf").build().toString())
-                .body(doctorService.getLicenseFile(userId, currentUserId));
+                .body(doctorService.getLicenseFile(userId));
     }
 
     @PutMapping(value = "/{userId}/license-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

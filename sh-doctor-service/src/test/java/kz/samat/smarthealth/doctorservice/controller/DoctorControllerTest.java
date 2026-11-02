@@ -297,8 +297,9 @@ class DoctorControllerTest {
     @Nested
     class LicenseFiles {
 
+        /** Patients look at it to check the doctor's credentials. */
         @Test
-        void canBeDownloadedOnlyByTheirDoctor() throws Exception {
+        void canBeDownloadedByAnyoneSignedIn() throws Exception {
             UUID userId = userService.addUser("Aigerim", "Nurlanova");
             register(mvc, userId, doctorJson(), pdf("my license")).andExpect(status().isCreated());
 
@@ -307,7 +308,28 @@ class DoctorControllerTest {
                     .andExpect(header().string("Content-Type", "application/pdf"))
                     .andExpect(content().bytes(pdf("my license")));
             mvc.perform(get("/api/v1/doctors/{id}/license-file", userId).header(USER_ID_HEADER, UUID.randomUUID()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().bytes(pdf("my license")));
+        }
+
+        @Test
+        void canBeReplacedOnlyByTheirDoctor() throws Exception {
+            UUID userId = userService.addUser("Aigerim", "Nurlanova");
+            register(mvc, userId, doctorJson(), pdf("my license")).andExpect(status().isCreated());
+
+            mvc.perform(multipart(HttpMethod.PUT, "/api/v1/doctors/{id}/license-file", userId)
+                            .file(new MockMultipartFile("licenseFile", "forged.pdf", "application/pdf", pdf("forged")))
+                            .header(USER_ID_HEADER, UUID.randomUUID()))
                     .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/doctors/{id}/license-file", userId).header(USER_ID_HEADER, userId))
+                    .andExpect(content().bytes(pdf("my license")));
+        }
+
+        @Test
+        void isNotFoundForSomeoneWhoIsNotADoctor() throws Exception {
+            mvc.perform(get("/api/v1/doctors/{id}/license-file", UUID.randomUUID()).header(USER_ID_HEADER, UUID.randomUUID()))
+                    .andExpect(status().isNotFound());
         }
 
         @Test

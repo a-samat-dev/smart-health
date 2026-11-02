@@ -1,0 +1,77 @@
+package kz.samat.smarthealth.feedbackservice.controller;
+
+import java.net.URI;
+import java.util.UUID;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import kz.samat.smarthealth.feedbackservice.config.OpenApiConfig;
+import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackRequest;
+import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackResponse;
+import kz.samat.smarthealth.feedbackservice.model.dto.UpdateFeedbackRequest;
+import kz.samat.smarthealth.feedbackservice.service.FeedbackService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Writing, changing and deleting feedback. sh-api-gateway checks the access token and passes the caller's id
+ * in the X-User-Id header, so this service must only be reachable through the gateway.
+ */
+@RestController
+@RequestMapping(FeedbackController.FEEDBACKS_PATH)
+@RequiredArgsConstructor
+@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+@Tag(name = "Feedback", description = "Feedback that users leave about doctors")
+public class FeedbackController {
+
+    public static final String FEEDBACKS_PATH = "/api/v1/feedbacks";
+    public static final String USER_ID_HEADER = "X-User-Id";
+
+    private final FeedbackService feedbackService;
+
+    @PostMapping
+    @Operation(summary = "Leave feedback about a doctor",
+            description = "Only the text: the rating will be worked out from it later. You cannot review yourself.")
+    public ResponseEntity<FeedbackResponse> createFeedback(
+            @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+            @Valid @RequestBody FeedbackRequest request) {
+        FeedbackResponse feedback = feedbackService.createFeedback(currentUserId, request);
+        return ResponseEntity.created(URI.create(FEEDBACKS_PATH + "/" + feedback.getId())).body(feedback);
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get a feedback")
+    public FeedbackResponse getFeedback(@PathVariable UUID id) {
+        return feedbackService.getFeedback(id);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Change your feedback's text", description = "Only your own; any other gets 403.")
+    public FeedbackResponse updateFeedback(@PathVariable UUID id,
+                                           @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                           @Valid @RequestBody UpdateFeedbackRequest request) {
+        return feedbackService.updateFeedback(id, currentUserId, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete your feedback", description = "Only your own; any other gets 403.")
+    public void deleteFeedback(@PathVariable UUID id,
+                               @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
+        feedbackService.deleteFeedback(id, currentUserId);
+    }
+}

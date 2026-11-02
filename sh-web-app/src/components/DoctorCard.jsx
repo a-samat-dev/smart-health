@@ -1,18 +1,27 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
+import { doctorPath } from '../utils/doctors';
+import Avatar from './Avatar';
 
-const initials = (doctor) => `${doctor.firstName.charAt(0)}${doctor.lastName.charAt(0)}`;
-
-/** A doctor in a list, with a link to book an appointment unless it is the signed-in user. */
+/**
+ * A doctor in a list. The whole card opens the doctor's page; it also links to booking an appointment,
+ * unless it is the signed-in user.
+ */
 export default function DoctorCard({ doctor, isYou }) {
+  const { pathname, search } = useLocation();
   const workingDays = DAYS_OF_WEEK.filter((day) => !doctor.daysOff.includes(day))
     .map((day) => formatDayOfWeek(day).slice(0, 3));
   return (
     <article className="doctor-card">
       <div className="doctor-card-header">
-        <span className="avatar" aria-hidden="true">{initials(doctor)}</span>
+        <Avatar userId={doctor.userId} firstName={doctor.firstName} lastName={doctor.lastName} />
         <div>
-          <h2 className="doctor-name">Dr. {doctor.firstName} {doctor.lastName}</h2>
+          <h2 className="doctor-name">
+            {/* Stretched over the card by CSS, so a click anywhere on the card follows it. */}
+            <Link to={doctorPath(doctor.userId)} state={{ backTo: pathname + search }} className="doctor-card-link">
+              Dr. {doctor.firstName} {doctor.lastName}
+            </Link>
+          </h2>
           <p className="doctor-meta">{doctor.address.city}, {doctor.address.country}</p>
         </div>
       </div>

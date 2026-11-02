@@ -1,5 +1,7 @@
 package kz.samat.smarthealth.appointmentservice.controller;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,6 +9,8 @@ import java.util.UUID;
 
 import kz.samat.smarthealth.appointmentservice.ServicesStub;
 import kz.samat.smarthealth.appointmentservice.TestcontainersConfig;
+import kz.samat.smarthealth.appointmentservice.model.entity.Appointment;
+import kz.samat.smarthealth.appointmentservice.repository.AppointmentRepository;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
@@ -48,6 +52,9 @@ class AppointmentControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
 
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
@@ -304,6 +311,27 @@ class AppointmentControllerTest {
             mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
                     .andExpect(status().isNotFound());
             booked(mvc, newClient(), doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+        }
+
+        /** A visit that has started is in the patient's medical history. */
+        @Test
+        void cannotChangeOrCancelAVisitThatHasStarted() throws Exception {
+            UUID clientId = newClient();
+            String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
+            Appointment appointment = appointmentRepository.findById(UUID.fromString(id)).orElseThrow();
+            appointment.setStartTime(Instant.now().minus(Duration.ofMinutes(5)));
+            appointmentRepository.save(appointment);
+
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:30"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("This visit has already started and can no longer be changed"));
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isOk());
         }
 
         @Test

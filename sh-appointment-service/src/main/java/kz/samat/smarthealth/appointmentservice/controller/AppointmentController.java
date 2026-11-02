@@ -74,7 +74,8 @@ public class AppointmentController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Reschedule an appointment",
-            description = "Moves it to another free slot of the same doctor and replaces the notes. Only your own.")
+            description = "Moves it to another free slot of the same doctor and replaces the notes. Only your own, and "
+                    + "only before it starts.")
     public AppointmentResponse updateAppointment(@PathVariable UUID id,
                                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                                  @Valid @RequestBody UpdateAppointmentRequest request) {
@@ -83,7 +84,7 @@ public class AppointmentController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Cancel an appointment", description = "Frees its slot. Only your own; any other id gets 403.")
+    @Operation(summary = "Cancel an appointment", description = "Frees its slot. Only your own, and only before it starts.")
     public void deleteAppointment(@PathVariable UUID id,
                                   @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
         appointmentService.deleteAppointment(id, currentUserId);

@@ -29,6 +29,8 @@ class GatewayRoutingTest {
     private static final UpstreamStub userService = UpstreamStub.start();
     private static final UpstreamStub doctorService = UpstreamStub.start();
     private static final UpstreamStub appointmentService = UpstreamStub.start();
+    private static final UpstreamStub feedbackService = UpstreamStub.start();
+    private static final UpstreamStub medicalRecordService = UpstreamStub.start();
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final String userId = UUID.randomUUID().toString();
@@ -44,6 +46,8 @@ class GatewayRoutingTest {
         registry.add("USER_SERVICE_URL", userService::uri);
         registry.add("DOCTOR_SERVICE_URL", doctorService::uri);
         registry.add("APPOINTMENT_SERVICE_URL", appointmentService::uri);
+        registry.add("FEEDBACK_SERVICE_URL", feedbackService::uri);
+        registry.add("MEDICAL_RECORD_SERVICE_URL", medicalRecordService::uri);
     }
 
     @AfterAll
@@ -51,6 +55,8 @@ class GatewayRoutingTest {
         userService.stop();
         doctorService.stop();
         appointmentService.stop();
+        feedbackService.stop();
+        medicalRecordService.stop();
     }
 
     @BeforeEach
@@ -58,6 +64,8 @@ class GatewayRoutingTest {
         userService.clear();
         doctorService.clear();
         appointmentService.clear();
+        feedbackService.clear();
+        medicalRecordService.clear();
     }
 
     @Test
@@ -91,6 +99,35 @@ class GatewayRoutingTest {
         assertThat(appointmentService.requests()).containsExactly(
                 new ReceivedRequest("DELETE", path, userId),
                 new ReceivedRequest("GET", "/api/v1/slots", userId));
+    }
+
+    /** Anyone can read a doctor's feedback; writing it, or listing your own, needs an access token. */
+    @Test
+    void letsAnyoneReadADoctorsFeedback() throws Exception {
+        String doctorFeedback = "/api/v1/doctors/" + UUID.randomUUID() + "/feedbacks";
+
+        assertThat(send(request("/feedback-service" + doctorFeedback).GET()).statusCode()).isEqualTo(200);
+        assertThat(send(request("/feedback-service/api/v1/feedbacks").POST(BodyPublishers.ofString("{}"))).statusCode())
+                .isEqualTo(401);
+        assertThat(send(request("/feedback-service/api/v1/users/" + userId + "/feedbacks").GET()).statusCode())
+                .isEqualTo(401);
+        assertThat(send(authorized("/feedback-service/api/v1/feedbacks").POST(BodyPublishers.ofString("{}"))).statusCode())
+                .isEqualTo(200);
+
+        assertThat(feedbackService.requests()).containsExactly(
+                new ReceivedRequest("GET", doctorFeedback, null),
+                new ReceivedRequest("POST", "/api/v1/feedbacks", userId));
+    }
+
+    /** A patient's medical history is private: nothing in sh-medical-record-service is public. */
+    @Test
+    void requiresAnAccessTokenForMedicalRecords() throws Exception {
+        String record = "/api/v1/appointments/" + UUID.randomUUID() + "/medical-record";
+
+        assertThat(send(request("/medical-record-service" + record).GET()).statusCode()).isEqualTo(401);
+        assertThat(send(authorized("/medical-record-service" + record).GET()).statusCode()).isEqualTo(200);
+
+        assertThat(medicalRecordService.requests()).containsExactly(new ReceivedRequest("GET", record, userId));
     }
 
     @Test

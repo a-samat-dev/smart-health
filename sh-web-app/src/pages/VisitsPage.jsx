@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { appointmentApi } from '../api/appointmentApi';
+import { tokenStorage } from '../api/tokenStorage';
+import ErrorMessage from '../components/ErrorMessage';
+import { otherParty, roleClass } from '../utils/appointments';
+import { formatTimeRange } from '../utils/dates';
+
+const PAGE_SIZE = 10;
+
+/**
+ * The medical history: every visit that has started, latest first, as patient and as doctor. Each opens the
+ * visit's details and medical record.
+ */
+export default function VisitsPage() {
+  const userId = tokenStorage.getUserId();
+  // Fixed when the page opens, so the pages after the first one cut the same list.
+  const [now] = useState(() => new Date());
+  const [items, setItems] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  async function load(cursor) {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await appointmentApi.getAppointments({ to: now, sort: 'startTime,desc', size: PAGE_SIZE, cursor });
+      setItems((existing) => (cursor ? [...existing, ...page.items] : page.items));
+      setNextCursor(page.nextCursor);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // Loads the first page once; later pages come from "Load more".
+  }, []);
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <div>
+          <h1>Medical history</h1>
+          <p className="hint-flush">Your visits, latest first, with the doctor's recommendations and documents</p>
+        </div>
+      </div>
+
+      <ErrorMessage error={error} />
+      {!loading && !error && items.length === 0 && (
+        <div className="empty-state">
+          <p>You have no visits yet.</p>
+          <p className="hint-flush">After a visit starts, it appears here with its medical record.</p>
+        </div>
+      )}
+      <ul className="appointment-rows">
+        {items.map((appointment) => {
+          const start = new Date(appointment.startTime);
+          return (
+            <li key={appointment.id}>
+              <Link to={`/visits/${appointment.id}`} className={`appointment-row ${roleClass(appointment, userId)}`}>
+                <span className="appointment-date">
+                  <span className="appointment-day">{start.getDate()}</span>
+                  <span className="appointment-month">
+                    {start.toLocaleDateString([], { month: 'short', year: 'numeric' })}
+                  </span>
+                </span>
+                <span className="appointment-main">
+                  <span className="appointment-who">{otherParty(appointment, userId)}</span>
+                  <span className="appointment-when">
+                    {start.toLocaleDateString([], { weekday: 'long' })},{' '}
+                    {formatTimeRange(start, new Date(appointment.endTime))}
+                  </span>
+                </span>
+                <span className="chip">{appointment.specializationName}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {loading && <p className="hint">Loading your visits…</p>}
+      {nextCursor && !loading && (
+        <button type="button" className="button button-secondary button-block" onClick={() => load(nextCursor)}>
+          Load more
+        </button>
+      )}
+    </section>
+  );
+}

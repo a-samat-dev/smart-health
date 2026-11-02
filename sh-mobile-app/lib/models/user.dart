@@ -1,0 +1,50 @@
+/// The signed-in user's account.
+class User {
+  const User({
+    required this.id,
+    required this.email,
+    required this.firstName,
+    required this.lastName,
+    required this.phoneNumber,
+    required this.dateOfBirth,
+    required this.isDoctor,
+    required this.hasProfilePicture,
+    required this.createdAt,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) => User(
+        id: json['id'] as String,
+        email: json['email'] as String,
+        firstName: json['firstName'] as String,
+        lastName: json['lastName'] as String,
+        phoneNumber: json['phoneNumber'] as String?,
+        dateOfBirth: json['dateOfBirth'] == null ? null : DateTime.parse(json['dateOfBirth'] as String),
+        isDoctor: json['type'] == 'DOCTOR',
+        hasProfilePicture: json['hasProfilePicture'] as bool? ?? false,
+        createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+      );
+
+  final String id;
+  final String email;
+  final String firstName;
+  final String lastName;
+  final String? phoneNumber;
+
+  /// A calendar date without a time zone.
+  final DateTime? dateOfBirth;
+  final bool isDoctor;
+  final bool hasProfilePicture;
+  final DateTime createdAt;
+
+  User withoutPicture() => User(
+        id: id,
+        email: email,
+        firstName: firstName,
+        lastName: lastName,
+        phoneNumber: phoneNumber,
+        dateOfBirth: dateOfBirth,
+        isDoctor: isDoctor,
+        hasProfilePicture: false,
+        createdAt: createdAt,
+      );
+}

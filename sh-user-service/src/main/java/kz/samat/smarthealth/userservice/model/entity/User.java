@@ -46,6 +46,10 @@ public class User {
 
     private LocalDate dateOfBirth;
 
+    /** Content type of the profile picture kept in MinIO, such as image/png; null when there is none. */
+    @Column(name = "profile_picture_type")
+    private String profilePictureType;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserType type = UserType.CLIENT;

@@ -4,41 +4,102 @@ import { doctorApi } from '../api/doctorApi';
 import { tokenStorage } from '../api/tokenStorage';
 import DoctorCard from '../components/DoctorCard';
 import ErrorMessage from '../components/ErrorMessage';
+import { flagOf } from '../utils/locations';
 
-// The specialization and page live in the URL, so going back from a booking returns to the same list.
+const FILTERS = ['name', 'specializationId', 'country', 'city'];
+
+// How long typing in the name box pauses before the list is searched again.
+const SEARCH_DELAY_MS = 300;
+
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
+// The flag of a country from its English name, when the browser knows the name, such as 🇰🇿 for Kazakhstan.
+const FLAGS = new Map(
+  Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
+    .map((code) => [countryNames.of(code), code])
+    .filter(([name, code]) => name && name !== code),
+);
+const flagFor = (country) => (FLAGS.has(country) ? `${flagOf(FLAGS.get(country))} ` : '');
+
+/**
+ * Doctors, searched by name and filtered by specialization, country and city. The filters and the page live in
+ * the URL, so going back from a doctor's page or a booking returns to the same list.
+ */
 export default function DoctorsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const specializationId = searchParams.get('specializationId') ?? '';
+  const filters = Object.fromEntries(FILTERS.map((key) => [key, searchParams.get(key) ?? '']));
   const page = Number(searchParams.get('page') ?? 0);
+  const [nameDraft, setNameDraft] = useState(filters.name);
   const [specializations, setSpecializations] = useState([]);
+  const [locations, setLocations] = useState([]);
   const [doctors, setDoctors] = useState(null);
   const [error, setError] = useState(null);
 
+  // Sets some filters and goes back to the first page, dropping empty values from the URL.
+  const show = (changes) => setSearchParams(Object.fromEntries(
+    Object.entries({ ...filters, page, ...changes }).filter(([, value]) => value !== '' && value !== 0)), { replace: true });
+
   useEffect(() => {
     doctorApi.getSpecializations().then(setSpecializations).catch(setError);
+    doctorApi.getLocations().then(setLocations).catch(setError);
   }, []);
 
+  // Searches once typing pauses, rather than on every key.
+  useEffect(() => {
+    if (nameDraft.trim() === filters.name) {
+      return undefined;
+    }
+    const timer = setTimeout(() => show({ name: nameDraft.trim(), page: 0 }), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // Only typing restarts the wait; the filters it reads are those of the moment it fires.
+  }, [nameDraft]);
+
+  const query = searchParams.toString();
   useEffect(() => {
     let current = true;
     setDoctors(null);
-    doctorApi.getDoctors({ specializationId, page })
+    setError(null);
+    doctorApi.getDoctors({ ...filters, page })
       .then((loaded) => current && setDoctors(loaded))
       .catch((loadError) => current && setError(loadError));
     return () => {
       current = false;
     };
-  }, [specializationId, page]);
+    // The query string holds every filter and the page, so it is all that has to be watched.
+  }, [query]);
 
-  const show = (params) => setSearchParams(Object.fromEntries(
-    Object.entries({ specializationId, page, ...params }).filter(([, value]) => value !== '' && value !== 0)));
+  const cities = locations.find((location) => location.country === filters.country)?.cities ?? [];
+  const isFiltered = FILTERS.some((key) => filters[key]);
+
+  function clearFilters() {
+    setNameDraft('');
+    setSearchParams({}, { replace: true });
+  }
 
   return (
     <section className="card card-wide">
       <div className="card-header">
-        <h1>Find a doctor</h1>
-        <label className="field field-inline">
+        <div>
+          <h1>Find a doctor</h1>
+          <p className="hint-flush">
+            {doctors
+              ? doctors.totalItems === 1
+                ? `1 doctor${isFiltered ? ' matches' : ''}`
+                : `${doctors.totalItems} doctors${isFiltered ? ' match' : ''}`
+              : ' '}
+          </p>
+        </div>
+      </div>
+
+      <div className="filters" role="search">
+        <label className="field filter-name">
+          <span className="field-label">Name</span>
+          <input className="field-input" type="search" placeholder="Search by first or last name" value={nameDraft}
+                 maxLength={100} onChange={(event) => setNameDraft(event.target.value)} />
+        </label>
+        <label className="field">
           <span className="field-label">Specialization</span>
-          <select className="field-input" value={specializationId}
+          <select className="field-input" value={filters.specializationId}
                   onChange={(event) => show({ specializationId: event.target.value, page: 0 })}>
             <option value="">All specializations</option>
             {specializations.map((specialization) => (
@@ -46,10 +107,41 @@ export default function DoctorsPage() {
             ))}
           </select>
         </label>
+        <label className="field">
+          <span className="field-label">Country</span>
+          <select className="field-input" value={filters.country}
+                  onChange={(event) => show({ country: event.target.value, city: '', page: 0 })}>
+            <option value="">All countries</option>
+            {filters.country && !locations.some((location) => location.country === filters.country) && (
+              <option value={filters.country}>{filters.country}</option>
+            )}
+            {locations.map((location) => (
+              <option key={location.country} value={location.country}>{flagFor(location.country)}{location.country}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">City</span>
+          <select className="field-input" value={filters.city} disabled={!filters.country}
+                  onChange={(event) => show({ city: event.target.value, page: 0 })}>
+            <option value="">{filters.country ? 'All cities' : 'Choose a country first'}</option>
+            {filters.city && !cities.includes(filters.city) && <option value={filters.city}>{filters.city}</option>}
+            {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+          </select>
+        </label>
+        {isFiltered && (
+          <button type="button" className="button button-ghost filter-clear" onClick={clearFilters}>Clear filters</button>
+        )}
       </div>
+
       <ErrorMessage error={error} />
       {!doctors && !error && <p className="hint">Loading doctors…</p>}
-      {doctors?.items.length === 0 && <p className="empty-state">No doctors with this specialization yet.</p>}
+      {doctors?.items.length === 0 && (
+        <div className="empty-state">
+          <p>No doctors match these filters.</p>
+          {isFiltered && <button type="button" className="link-button" onClick={clearFilters}>Clear filters</button>}
+        </div>
+      )}
       {doctors?.items.length > 0 && (
         <>
           <div className="doctor-grid">

@@ -130,6 +130,7 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse updateAppointment(UUID id, UUID userId, UpdateAppointmentRequest request) {
         Appointment appointment = findOwnAppointment(id, userId);
+        checkNotStarted(appointment);
         DoctorDto doctor = doctorClient.getDoctor(appointment.getDoctorId());
         Instant endTime = checkSlot(doctor, request.getStartTime());
         checkTimeIsFree(appointment.getDoctorId(), appointment.getClientId(), request.getStartTime(), endTime,
@@ -145,7 +146,19 @@ public class AppointmentService {
     /** Cancels the appointment, which frees its slot. Its patient or doctor may do this. */
     @Transactional
     public void deleteAppointment(UUID id, UUID userId) {
-        appointmentRepository.delete(findOwnAppointment(id, userId));
+        Appointment appointment = findOwnAppointment(id, userId);
+        checkNotStarted(appointment);
+        appointmentRepository.delete(appointment);
+    }
+
+    /**
+     * A visit that has started is part of the patient's medical history, which sh-medical-record-service keeps
+     * by appointment id, so it can no longer be moved or cancelled.
+     */
+    private void checkNotStarted(Appointment appointment) {
+        if (!appointment.getStartTime().isAfter(Instant.now())) {
+            throw new BadRequestException("This visit has already started and can no longer be changed");
+        }
     }
 
     /** Returns when an appointment starting at the time would end, if the time is one of the doctor's slots. */

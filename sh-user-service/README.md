@@ -14,7 +14,10 @@ gateway) or http://localhost:8081/swagger-ui.html.
 | POST   | `/api/v1/users`                | no           | Signs up: creates the account; `Location` points to it | 201   |
 | GET    | `/api/v1/users/{id}`           | yes          | The user's profile                                   | 200     |
 | PUT    | `/api/v1/users/{id}`           | yes          | Replaces the editable profile fields; a field left out is cleared | 200 |
-| DELETE | `/api/v1/users/{id}`           | yes          | Deletes the account and its sessions                 | 204     |
+| DELETE | `/api/v1/users/{id}`           | yes          | Deletes the account, its sessions and its picture    | 204     |
+| PUT    | `/api/v1/users/{id}/profile-picture` | yes    | Sets your picture: multipart, a JPEG, PNG or WebP of at most 5 MB in the `file` part | 200 |
+| GET    | `/api/v1/users/{id}/profile-picture` | yes    | Any user's picture, for anyone signed in             | 200     |
+| DELETE | `/api/v1/users/{id}/profile-picture` | yes    | Removes your picture                                 | 204     |
 | POST   | `/api/v1/sessions`             | no           | Signs in with email and password; `Location` points to the new session | 201 |
 | POST   | `/api/v1/sessions/{id}/tokens` | no           | Refreshes the session's tokens with its refresh token | 200    |
 | DELETE | `/api/v1/sessions/{id}`        | yes          | Signs out of the session                             | 204     |
@@ -40,10 +43,10 @@ lists rejected fields. The statuses:
 
 | Status | When                                                                          |
 |--------|-------------------------------------------------------------------------------|
-| 400    | Invalid input                                                                 |
+| 400    | Invalid input, or a profile picture that is not a JPEG, PNG or WebP image                                                                |
 | 401    | Wrong email or password, an invalid or expired refresh token, or no `X-User-Id` |
 | 403    | Another user's account or session                                             |
-| 404    | A user or session that does not exist                                         |
+| 404    | A user, session or profile picture that does not exist                                         |
 | 409    | An email that is already taken                                                |
 
 ## Sessions and tokens
@@ -97,6 +100,7 @@ mvn spring-boot:run
 |------------------------------------------------------------|------------------------------------------|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`                            | `localhost`, `5436`, `smart_health`      |
 | `DB_USERNAME`, `DB_PASSWORD`                               | `postgres`, empty                        |
+| `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | `http://localhost:9000`, `minioadmin`, `minioadmin`, `user-profile-pictures`; where profile pictures are kept |
 | `JWT_PRIVATE_KEY_LOCATION`                                 | empty: a temporary key is generated (see above) |
 | `GATEWAY_URL`                                              | `http://localhost:8080`, the server Swagger UI sends requests to |
 

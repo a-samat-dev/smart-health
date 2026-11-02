@@ -3,10 +3,14 @@ import { Link } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
 import { formatLongDate, formatTimeRange } from '../utils/dates';
 import { otherParty } from '../utils/appointments';
+import { doctorPath } from '../utils/doctors';
 import Dialog from './Dialog';
 import ErrorMessage from './ErrorMessage';
 
-/** An appointment's details, with rescheduling and cancelling while it is still ahead. */
+/**
+ * An appointment's details, with rescheduling and cancelling while it is still ahead, and a link to its
+ * medical record once it has started.
+ */
 export default function AppointmentDialog({ appointment, userId, onClose, onCancelled }) {
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -42,14 +46,30 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
             <dt>Specialization</dt>
             <dd>{appointment.specializationName}</dd>
             <dt>{appointment.clientId === userId ? 'Doctor' : 'Patient'}</dt>
-            <dd>{appointment.clientId === userId ? `Dr. ${appointment.doctorName}` : appointment.clientName}</dd>
+            <dd>
+              {appointment.clientId === userId
+                ? <Link to={doctorPath(appointment.doctorId)}>Dr. {appointment.doctorName}</Link>
+                : appointment.clientName}
+            </dd>
             <dt>Notes</dt>
             <dd>{appointment.notes ?? <span className="empty">None</span>}</dd>
             <dt>Booked</dt>
             <dd>{new Date(appointment.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</dd>
           </dl>
           <ErrorMessage error={error} />
-          {!isAhead && <p className="hint">This appointment has already started.</p>}
+          {!isAhead && (
+            <>
+              <p className="hint">This visit has already started, so it can no longer be changed.</p>
+              <div className="actions">
+                <Link to={`/visits/${appointment.id}`} className="button">
+                  {appointment.doctorId === userId ? 'Fill in the medical record' : 'Open the medical record'}
+                </Link>
+              </div>
+            </>
+          )}
+          {isAhead && appointment.doctorId === userId && (
+            <p className="hint">You can fill in the medical record once the visit has started.</p>
+          )}
           {isAhead && !confirming && (
             <div className="actions">
               <Link to={`/doctors/${appointment.doctorId}/book?appointment=${appointment.id}`} className="button">

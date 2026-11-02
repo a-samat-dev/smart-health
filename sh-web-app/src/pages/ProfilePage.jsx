@@ -4,6 +4,8 @@ import { userApi } from '../api/userApi';
 import DoctorDetails from '../components/DoctorDetails';
 import ErrorMessage from '../components/ErrorMessage';
 import FormField from '../components/FormField';
+import PhoneInput from '../components/PhoneInput';
+import ProfilePictureEditor from '../components/ProfilePictureEditor';
 
 // Today's local date as YYYY-MM-DD, the format date inputs use.
 const today = new Date().toLocaleDateString('en-CA');
@@ -78,8 +80,8 @@ export default function ProfilePage() {
             <FormField label="Last name" name="lastName" required maxLength={100}
                        value={form.lastName} onChange={update} />
           </div>
-          <FormField label="Phone number" name="phoneNumber" type="tel" autoComplete="tel" placeholder="+7 701 123 45 67"
-                     value={form.phoneNumber} onChange={update} />
+          <PhoneInput label="Phone number (optional)" value={form.phoneNumber}
+                      onChange={(phoneNumber) => setForm((current) => ({ ...current, phoneNumber }))} />
           <FormField label="Date of birth" name="dateOfBirth" type="date" max={today}
                      value={form.dateOfBirth} onChange={update} />
           <ErrorMessage error={saveError} />
@@ -104,6 +106,7 @@ export default function ProfilePage() {
             Edit profile
           </button>
         </div>
+        <ProfilePictureEditor profile={profile} onChange={setProfile} />
         <dl className="details">
           <dt>Email</dt>
           <dd>{profile.email}</dd>

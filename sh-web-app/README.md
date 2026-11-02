@@ -12,9 +12,14 @@ name, such as `/doctor-service/api/v1/doctors`.
 | `/profile`                   | Your account, and your doctor profile or a link to register as a doctor    |
 | `/doctor-registration`       | License number and PDF, specializations, practice address and contacts, working hours, days off |
 | `/doctor-profile/edit`       | Changing the doctor profile and replacing the license PDF                 |
-| `/doctors`                   | Doctors, by specialization                                                 |
+| `/doctors`                   | Doctors, searched by name and filtered by specialization, country and city |
 | `/doctors/{id}/book`         | A week of the doctor's slots to book one; with `?appointment={id}`, to move that appointment |
-| `/appointments`              | Your appointments by day, week or month, like a calendar, or as a list with search by specialization, sorting, a date range and "Load more" |
+| `/`                          | Home page: what the app does, with sign-up or quick links                  |
+| `/doctors/{id}`              | A doctor's details, license, and patients' feedback, where you can add yours |
+| `/feedback`                  | The feedback you wrote, to edit or delete                                  |
+| `/appointments`              | Your appointments by day, week or month, like a calendar, or as a list with search by specialization, sorting, a date range and "Load more". Once a visit has started, its dialog links to the visit's medical record instead of rescheduling and cancelling |
+| `/visits`                    | Medical history: every visit that has started, latest first, ten at a time |
+| `/visits/{appointmentId}`    | One visit: its details and medical record, with the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes documents there |
 
 Times are shown in the browser's time zone. The calendar views load every appointment in the period they
 show; the list loads ten at a time with the API's cursor.

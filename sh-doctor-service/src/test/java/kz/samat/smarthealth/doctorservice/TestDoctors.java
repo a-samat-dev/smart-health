@@ -34,18 +34,23 @@ public final class TestDoctors {
 
     /** A complete profile: a dermatologist and cardiologist working 09:00 to 17:00, Monday to Friday. */
     public static String doctorJson(String licenseNumber, int... specializationIds) {
+        return doctorJsonIn("Kazakhstan", "Almaty", licenseNumber, specializationIds);
+    }
+
+    /** Like {@link #doctorJson(String, int...)}, with the practice in the country and city. */
+    public static String doctorJsonIn(String country, String city, String licenseNumber, int... specializationIds) {
         return """
                 {
                   "licenseNumber": "%s",
                   "specializationIds": %s,
-                  "address": {"country": "Kazakhstan", "city": "Almaty", "street": "Abay Avenue", "houseNumber": "52A"},
+                  "address": {"country": "%s", "city": "%s", "street": "Abay Avenue", "houseNumber": "52A"},
                   "contactEmail": "clinic@example.com",
                   "contactPhone": "+7 727 123 45 67",
                   "workingHours": {"start": "09:00", "end": "17:00"},
                   "daysOff": ["SUNDAY", "SATURDAY"],
                   "timeZone": "Asia/Almaty"
                 }
-                """.formatted(licenseNumber, Arrays.toString(specializationIds));
+                """.formatted(licenseNumber, Arrays.toString(specializationIds), country, city);
     }
 
     public static String doctorJson() {

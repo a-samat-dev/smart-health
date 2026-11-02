@@ -29,6 +29,24 @@
       "port": 8083
     },
     {
+      "name": "sh-feedback-service",
+      "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
+      "runtimeArgs": [
+        "-jar",
+        "/Users/samat/IdeaProjects/samat-projects/smart-health/sh-feedback-service/target/sh-feedback-service-1.0.0.jar"
+      ],
+      "port": 8084
+    },
+    {
+      "name": "sh-medical-record-service",
+      "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
+      "runtimeArgs": [
+        "-jar",
+        "/Users/samat/IdeaProjects/samat-projects/smart-health/sh-medical-record-service/target/sh-medical-record-service-1.0.0.jar"
+      ],
+      "port": 8085
+    },
+    {
       "name": "sh-api-gateway",
       "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
       "runtimeArgs": [

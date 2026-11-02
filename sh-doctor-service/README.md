@@ -15,14 +15,29 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 |--------|-----------------------------------------|-----------------------------------------------------------------|---------|
 | GET    | `/api/v1/specializations`               | The specializations a doctor can choose from, by name           | 200     |
 | POST   | `/api/v1/doctors`                       | Registers the caller as a doctor; `Location` points to the profile | 201  |
-| GET    | `/api/v1/doctors?specializationId=&page=&size=` | Doctors by name, optionally with one specialization     | 200     |
+| GET    | `/api/v1/doctors?name=&specializationId=&country=&city=&page=&size=` | Doctors by name, filtered (see below) | 200 |
+| GET    | `/api/v1/locations`                     | The countries, each with its cities, that have doctors          | 200     |
 | GET    | `/api/v1/doctors/{userId}`              | A doctor's profile                                              | 200     |
 | PUT    | `/api/v1/doctors/{userId}`              | Replaces your profile                                           | 200     |
-| GET    | `/api/v1/doctors/{userId}/license-file` | Downloads your license PDF                                      | 200     |
+| GET    | `/api/v1/doctors/{userId}/license-file` | Downloads a doctor's license PDF                                | 200     |
 | PUT    | `/api/v1/doctors/{userId}/license-file` | Replaces your license PDF                                       | 204     |
 
 A doctor profile is identified by the doctor's user id: a user has at most one. Anyone signed in can read
-profiles, but only the doctor can change theirs or download its license file.
+profiles and view their license files, so patients can check a doctor's credentials. Only the doctor can
+change their profile or replace its license file.
+
+### Filtering the list of doctors
+
+Every filter is optional, and they combine:
+
+- `name`: words of the doctor's name in any order and case; each must appear in the first or last name, so
+  `nurl aig` finds Aigerim Nurlanova.
+- `specializationId`: doctors with that specialization.
+- `country`: the country's full name, in any case.
+- `city`: part of the city's name, in any case.
+
+`GET /api/v1/locations` lists the countries and cities that have doctors, so a client can offer only choices
+that find someone.
 
 ### Registering as a doctor
 
@@ -64,7 +79,7 @@ lists rejected fields.
 |--------|-----------------------------------------------------------------------------------------|
 | 400    | Invalid input, an unknown specialization or time zone, or a license file that is not a PDF |
 | 401    | No `X-User-Id` header on a request that needs one                                       |
-| 403    | Another doctor's profile or license file                                                |
+| 403    | Changing another doctor's profile or license file                                       |
 | 404    | A doctor, or a registering user, that does not exist                                    |
 | 409    | Registering twice, or a license number another doctor has                               |
 | 413    | A license file over 10 MB                                                               |

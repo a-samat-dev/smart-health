@@ -24,6 +24,9 @@ public class UserResponse {
 
     private UserType type;
 
+    /** Whether GET /api/v1/users/{id}/profile-picture has a picture to return. */
+    private boolean hasProfilePicture;
+
     private Instant createdAt;
 
     private Instant updatedAt;

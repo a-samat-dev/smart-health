@@ -16,8 +16,8 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 | POST   | `/api/v1/appointments`                    | Books a free slot; `Location` points to the appointment      | 201     |
 | GET    | `/api/v1/appointments`                    | One page of your appointments (see below)                    | 200     |
 | GET    | `/api/v1/appointments/{id}`               | One of your appointments                                     | 200     |
-| PUT    | `/api/v1/appointments/{id}`               | Moves it to another free slot of the same doctor, and replaces the notes | 200 |
-| DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot                             | 204     |
+| PUT    | `/api/v1/appointments/{id}`               | Moves it to another free slot of the same doctor, and replaces the notes; only before it starts | 200 |
+| DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot; only before it starts      | 204     |
 
 An appointment belongs to its patient, who booked it, and its doctor: both can see, reschedule and cancel
 it. Nobody else can.
@@ -78,7 +78,7 @@ lists rejected fields.
 
 | Status | When                                                                                      |
 |--------|-------------------------------------------------------------------------------------------|
-| 400    | Invalid input, a time that is not a future slot of the doctor, a specialization the doctor does not offer, an appointment with yourself, or an invalid cursor |
+| 400    | Invalid input, a time that is not a future slot of the doctor, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
 | 401    | No `X-User-Id` header                                                                     |
 | 403    | Another user's appointment                                                                |
 | 404    | An appointment, doctor or user that does not exist                                       |
@@ -101,7 +101,8 @@ breaker is open, the client gets `503`. The settings are in `ResilienceConfig`.
 ### What this service expects from the gateway
 
 - The gateway passes the user's id in the `X-User-Id` header. This service trusts that header, so it must
-  not be reachable except through the gateway.
+  not be reachable except through the gateway. sh-medical-record-service is the one exception: it calls
+  `GET /api/v1/appointments/{id}` directly, with the caller's id in that header.
 
 ## Running
 

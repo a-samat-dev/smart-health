@@ -78,6 +78,44 @@ spring:
                       maxBackoff: 1s
                       factor: 2
                       basedOnPreviousValue: false
+            - id: feedback-service
+              uri: ${FEEDBACK_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/feedback-service/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: feedback-service
+                    fallbackUri: forward:/fallback/feedback-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    backoff:
+                      firstBackoff: 100ms
+                      maxBackoff: 1s
+                      factor: 2
+                      basedOnPreviousValue: false
+            - id: medical-record-service
+              uri: ${MEDICAL_RECORD_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/medical-record-service/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: medical-record-service
+                    fallbackUri: forward:/fallback/medical-record-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    backoff:
+                      firstBackoff: 100ms
+                      maxBackoff: 1s
+                      factor: 2
+                      basedOnPreviousValue: false
 
 jwt:
   # Public keys of sh-user-service, fetched on the first token and again when a token names an unknown key.
@@ -96,6 +134,10 @@ springdoc:
         url: /doctor-service/v3/api-docs
       - name: sh-appointment-service
         url: /appointment-service/v3/api-docs
+      - name: sh-feedback-service
+        url: /feedback-service/v3/api-docs
+      - name: sh-medical-record-service
+        url: /medical-record-service/v3/api-docs
 
 management:
   endpoints:

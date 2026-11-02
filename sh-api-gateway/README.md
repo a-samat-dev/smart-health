@@ -7,7 +7,8 @@ Cloud Gateway (WebFlux). Runs on port 8080.
 
 - **Authorization**: every request needs a valid access token (`Authorization: Bearer …`) except sign-up
   (`POST /user-service/api/v1/users`), sign-in (`POST /user-service/api/v1/sessions`), token refresh
-  (`POST /user-service/api/v1/sessions/{id}/tokens`), health checks and the API docs. The gateway checks the token's
+  (`POST /user-service/api/v1/sessions/{id}/tokens`), a doctor's feedback
+  (`GET /feedback-service/api/v1/doctors/{id}/feedbacks`), health checks and the API docs. The gateway checks the token's
   RS256 signature, expiry and issuer (`sh-user-service`). When any check fails, it answers `401` with a
   `WWW-Authenticate` header and an error body. The public requests are passed on without looking at the
   token, so an expired one cannot block a refresh.
@@ -26,6 +27,8 @@ Cloud Gateway (WebFlux). Runs on port 8080.
   | `/user-service/**`        | sh-user-service        |
   | `/doctor-service/**`      | sh-doctor-service      |
   | `/appointment-service/**` | sh-appointment-service |
+  | `/feedback-service/**`    | sh-feedback-service    |
+  | `/medical-record-service/**` | sh-medical-record-service |
 
   The services' internal endpoints, `/{service}/internal/**`, are refused with `403`: they trust their
   callers, so only the services may call them, directly.
@@ -36,7 +39,7 @@ Cloud Gateway (WebFlux). Runs on port 8080.
   times, after 100 ms, 200 ms and 400 ms. Other methods are not retried.
 - **CORS**: browser origins in `CORS_ALLOWED_ORIGINS` may call the API. 401 responses carry CORS headers
   too, so a browser client can see them and refresh its token.
-- **API docs**: http://localhost:8080/swagger-ui.html shows the OpenAPI documents of all three services,
+- **API docs**: http://localhost:8080/swagger-ui.html shows the OpenAPI documents of all five services,
   each served at `/{service}/v3/api-docs`.
 
 ## Running
@@ -52,6 +55,8 @@ mvn spring-boot:run
 | `USER_SERVICE_URL`     | `http://localhost:8081`; also where the public keys are fetched   |
 | `DOCTOR_SERVICE_URL`   | `http://localhost:8082`                                           |
 | `APPOINTMENT_SERVICE_URL` | `http://localhost:8083`                                        |
+| `FEEDBACK_SERVICE_URL` | `http://localhost:8084`                                           |
+| `MEDICAL_RECORD_SERVICE_URL` | `http://localhost:8085`                                     |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`, comma-separated                          |
 
 ## Tracing

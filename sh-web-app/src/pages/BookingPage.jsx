@@ -9,6 +9,7 @@ import {
   addDays, browserTimeZone, dayOfWeek, formatLongDate, formatTime, formatTimeRange, formatWeekRange, isSameDay,
   startOfWeek, toDateKey,
 } from '../utils/dates';
+import { doctorPath } from '../utils/doctors';
 
 /**
  * A doctor's week of slots, to book one. With ?appointment={id} it moves that appointment to another slot
@@ -136,7 +137,14 @@ export default function BookingPage() {
       <div className="card-header">
         <div>
           <h1>
-            {isOwnSchedule ? 'Your schedule' : `${appointment ? 'Reschedule with' : 'Book'} Dr. ${doctor.firstName} ${doctor.lastName}`}
+            {isOwnSchedule
+              ? 'Your schedule'
+              : (
+                <>
+                  {appointment ? 'Reschedule with' : 'Book'}{' '}
+                  <Link to={doctorPath(doctorId)} className="heading-link">Dr. {doctor.firstName} {doctor.lastName}</Link>
+                </>
+              )}
           </h1>
           <p className="hint hint-flush">
             {doctor.specializations.map((s) => s.name).join(', ')} · {doctor.address.street} {doctor.address.houseNumber},{' '}

@@ -18,6 +18,10 @@ spring:
   flyway:
     schemas: user_service
     default-schema: user_service
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 jwt:
   # PEM file with the RSA private key that signs access tokens, e.g. file:/run/secrets/jwt-private.pem.
@@ -26,6 +30,13 @@ jwt:
   issuer: sh-user-service
   access-token-ttl: 1h
   refresh-token-ttl: 7d
+
+minio:
+  url: ${MINIO_URL:http://localhost:9000}
+  # MinIO's default credentials, for a local MinIO only.
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  bucket: ${MINIO_BUCKET:user-profile-pictures}
 
 openapi:
   # Swagger UI sends "Try it out" requests here: through the gateway, which reaches this service under

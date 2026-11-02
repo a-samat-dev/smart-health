@@ -21,7 +21,9 @@ public class FallbackController {
     private static final Map<String, String> SERVICE_NAMES = Map.of(
             "user-service", "User service",
             "doctor-service", "Doctor service",
-            "appointment-service", "Appointment service");
+            "appointment-service", "Appointment service",
+            "feedback-service", "Feedback service",
+            "medical-record-service", "Medical record service");
 
     @RequestMapping("/{service}")
     public ResponseEntity<ApiError> serviceUnavailable(@PathVariable String service, ServerWebExchange exchange) {

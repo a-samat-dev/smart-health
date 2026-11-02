@@ -48,6 +48,8 @@ class GatewayFallbackTest {
         registry.add("USER_SERVICE_URL", () -> "http://localhost:" + unusedPort());
         registry.add("DOCTOR_SERVICE_URL", () -> "http://localhost:" + unusedPort());
         registry.add("APPOINTMENT_SERVICE_URL", () -> "http://localhost:" + unusedPort());
+        registry.add("FEEDBACK_SERVICE_URL", () -> "http://localhost:" + unusedPort());
+        registry.add("MEDICAL_RECORD_SERVICE_URL", () -> "http://localhost:" + unusedPort());
         registry.add("jwt.jwk-set-uri", () -> keyServer.uri() + UpstreamStub.JWKS_PATH);
     }
 
@@ -84,6 +86,10 @@ class GatewayFallbackTest {
                 .contains("\"message\":\"Doctor service is unavailable, please try again later\"");
         assertThat(send(request("/appointment-service/api/v1/appointments").header("Authorization", "Bearer " + token).GET()).body())
                 .contains("\"message\":\"Appointment service is unavailable, please try again later\"");
+        assertThat(send(request("/feedback-service/api/v1/feedbacks/" + UUID.randomUUID()).header("Authorization", "Bearer " + token).GET()).body())
+                .contains("\"message\":\"Feedback service is unavailable, please try again later\"");
+        assertThat(send(request("/medical-record-service/api/v1/appointments/" + UUID.randomUUID() + "/medical-record").header("Authorization", "Bearer " + token).GET()).body())
+                .contains("\"message\":\"Medical record service is unavailable, please try again later\"");
     }
 
     private HttpRequest.Builder request(String path) {

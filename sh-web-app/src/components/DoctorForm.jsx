@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { doctorApi } from '../api/doctorApi';
 import { browserTimeZone, DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
+import { loadLocations } from '../utils/locations';
+import CityInput from './CityInput';
+import CountrySelect from './CountrySelect';
 import ErrorMessage from './ErrorMessage';
 import FormField from './FormField';
+import PhoneInput from './PhoneInput';
 
 // Every time zone the browser knows, with the browser's own among them.
 const TIME_ZONES = [...new Set([browserTimeZone, ...Intl.supportedValuesOf('timeZone')])].sort();
@@ -62,6 +66,15 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
   const [specializations, setSpecializations] = useState([]);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [locations, setLocations] = useState(null);
+
+  useEffect(() => {
+    loadLocations().then(setLocations).catch(setError);
+  }, []);
+
+  // The code of the chosen country, such as KZ, which also starts the phone number's country code there.
+  const countryCode = locations?.countries.find((country) => country.name === form.country)?.isoCode;
+  const cities = countryCode ? locations.citiesOf(countryCode) : [];
 
   useEffect(() => {
     let current = true;
@@ -127,10 +140,10 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
       <fieldset className="fieldset">
         <legend>Practice address</legend>
         <div className="form-row">
-          <FormField label="Country" name="country" autoComplete="country-name" required maxLength={100}
-                     value={form.country} onChange={update} />
-          <FormField label="City" name="city" autoComplete="address-level2" required maxLength={100}
-                     value={form.city} onChange={update} />
+          <CountrySelect countries={locations?.countries ?? []} value={form.country} required
+                         onChange={(country) => setForm({ ...form, country: country?.name ?? '', city: '' })} />
+          <CityInput cities={cities} value={form.city} required disabled={!form.country}
+                     onChange={(city) => setForm({ ...form, city })} />
         </div>
         <div className="form-row form-row-wide-first">
           <FormField label="Street" name="street" autoComplete="address-line1" required maxLength={200}
@@ -138,12 +151,10 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
           <FormField label="House number" name="houseNumber" required maxLength={20}
                      value={form.houseNumber} onChange={update} />
         </div>
-        <div className="form-row">
-          <FormField label="Contact email" name="contactEmail" type="email" required maxLength={255}
-                     value={form.contactEmail} onChange={update} />
-          <FormField label="Contact phone" name="contactPhone" type="tel" required placeholder="+7 727 123 45 67"
-                     value={form.contactPhone} onChange={update} />
-        </div>
+        <FormField label="Contact email" name="contactEmail" type="email" required maxLength={255}
+                   value={form.contactEmail} onChange={update} />
+        <PhoneInput label="Contact phone" required value={form.contactPhone} defaultCountry={countryCode}
+                    onChange={(contactPhone) => setForm((current) => ({ ...current, contactPhone }))} />
       </fieldset>
 
       <fieldset className="fieldset">

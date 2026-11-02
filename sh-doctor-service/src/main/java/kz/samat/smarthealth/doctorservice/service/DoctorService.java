@@ -2,8 +2,11 @@ package kz.samat.smarthealth.doctorservice.service;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -12,19 +15,21 @@ import kz.samat.smarthealth.doctorservice.exception.DoctorAlreadyExistsException
 import kz.samat.smarthealth.doctorservice.exception.DoctorNotFoundException;
 import kz.samat.smarthealth.doctorservice.exception.ForbiddenException;
 import kz.samat.smarthealth.doctorservice.exception.LicenseNumberTakenException;
+import kz.samat.smarthealth.doctorservice.model.dto.DoctorFilter;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorResponse;
+import kz.samat.smarthealth.doctorservice.model.dto.LocationResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.PageResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.SpecializationResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.UserDto;
 import kz.samat.smarthealth.doctorservice.model.entity.Doctor;
 import kz.samat.smarthealth.doctorservice.model.entity.Specialization;
 import kz.samat.smarthealth.doctorservice.repository.DoctorRepository;
+import kz.samat.smarthealth.doctorservice.repository.DoctorSpecifications;
 import kz.samat.smarthealth.doctorservice.repository.SpecializationRepository;
 import kz.samat.smarthealth.doctorservice.util.PdfUtils;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -72,14 +77,23 @@ public class DoctorService {
         return toResponse(findDoctor(userId));
     }
 
-    /** Doctors sorted by name, all of them or those with the specialization. */
+    /** Doctors sorted by name, narrowed by the filter. */
     @Transactional(readOnly = true)
-    public PageResponse<DoctorResponse> getDoctors(Integer specializationId, int page, int size) {
-        PageRequest pageRequest = PageRequest.of(page, size, BY_NAME);
-        Page<Doctor> doctors = specializationId == null
-                ? doctorRepository.findAll(pageRequest)
-                : doctorRepository.findBySpecializationsId(specializationId, pageRequest);
-        return PageResponse.of(doctors.map(this::toResponse));
+    public PageResponse<DoctorResponse> getDoctors(DoctorFilter filter, int page, int size) {
+        return PageResponse.of(doctorRepository.findAll(DoctorSpecifications.matching(filter), PageRequest.of(page, size, BY_NAME))
+                .map(this::toResponse));
+    }
+
+    /** The countries and cities where doctors practise, for choosing filters that will find someone. */
+    @Transactional(readOnly = true)
+    public List<LocationResponse> getLocations() {
+        Map<String, List<String>> citiesByCountry = new LinkedHashMap<>();
+        for (Object[] row : doctorRepository.findCountriesAndCities()) {
+            citiesByCountry.computeIfAbsent((String) row[0], country -> new ArrayList<>()).add((String) row[1]);
+        }
+        return citiesByCountry.entrySet().stream()
+                .map(entry -> new LocationResponse(entry.getKey(), entry.getValue()))
+                .toList();
     }
 
     @Transactional
@@ -101,8 +115,8 @@ public class DoctorService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] getLicenseFile(UUID userId, UUID currentUserId) {
-        return licenseStorageService.read(findOwnDoctor(userId, currentUserId).getLicenseFileUrl());
+    public byte[] getLicenseFile(UUID userId) {
+        return licenseStorageService.read(findDoctor(userId).getLicenseFileUrl());
     }
 
     /** Copies the request onto the doctor, after the checks the field annotations cannot do. */
@@ -146,7 +160,7 @@ public class DoctorService {
         return doctorRepository.findById(userId).orElseThrow(() -> new DoctorNotFoundException(userId));
     }
 
-    /** Doctors can only change, and see the license of, their own profile. */
+    /** Doctors can only change their own profile and license file. */
     private Doctor findOwnDoctor(UUID userId, UUID currentUserId) {
         if (!userId.equals(currentUserId)) {
             throw new ForbiddenException("You can only access your own doctor profile");

@@ -10,11 +10,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kz.samat.smarthealth.userservice.config.OpenApiConfig;
 import kz.samat.smarthealth.userservice.model.dto.CreateUserRequest;
+import kz.samat.smarthealth.userservice.model.dto.ProfilePicture;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
 import kz.samat.smarthealth.userservice.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,8 +27,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Signing up, and user accounts. Except for sign-up, sh-api-gateway checks the access token and passes the
@@ -73,5 +78,37 @@ public class UserController {
     public void deleteUser(@PathVariable UUID id,
                            @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
         userService.deleteUser(id, currentUserId);
+    }
+
+    @PutMapping(value = "/{id}/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @Operation(summary = "Set your profile picture",
+            description = "Multipart with a JPEG, PNG or WebP image, at most 5 MB, in the \"file\" part. "
+                    + "Replaces any earlier picture. Only your own; any other id gets 403.")
+    public UserResponse updateProfilePicture(@PathVariable UUID id,
+                                             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                             @RequestPart("file") MultipartFile file) {
+        return userService.updateProfilePicture(id, currentUserId, file);
+    }
+
+    @GetMapping("/{id}/profile-picture")
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @Operation(summary = "Get a user's profile picture", description = "Anyone signed in; 404 when the user has none.")
+    public ResponseEntity<byte[]> getProfilePicture(@PathVariable UUID id) {
+        ProfilePicture picture = userService.getProfilePicture(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(picture.contentType()))
+                // A user can change their picture at any time, so browsers must check before reusing one.
+                .cacheControl(CacheControl.noCache())
+                .body(picture.content());
+    }
+
+    @DeleteMapping("/{id}/profile-picture")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @Operation(summary = "Remove your profile picture", description = "Only your own; any other id gets 403.")
+    public void deleteProfilePicture(@PathVariable UUID id,
+                                     @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
+        userService.deleteProfilePicture(id, currentUserId);
     }
 }
