@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 
@@ -40,6 +41,33 @@ Future<FilePart?> pickFile({required String field, required List<String> extensi
     throw FileChoiceError('The file must be at most ${maxBytes ~/ (1024 * 1024)} MB.');
   }
   return FilePart(field, file.name, bytes, _contentTypes[extension]!);
+}
+
+/// Lets the user choose a photo, or take one when source is the camera, and returns it as the multipart part
+/// field: a JPEG, PNG or WebP of at most maxBytes; null when they cancel. Photos larger than maxDimension on a side
+/// are scaled down first, so a phone camera's picture fits.
+Future<FilePart?> pickImage({
+  required String field,
+  required ImageSource source,
+  required int maxBytes,
+  double maxDimension = 1024,
+}) async {
+  final image =
+      await ImagePicker().pickImage(source: source, maxWidth: maxDimension, maxHeight: maxDimension, imageQuality: 90);
+  if (image == null) {
+    return null;
+  }
+  final extension = image.name.split('.').last.toLowerCase();
+  final contentType = _contentTypes[extension];
+  // Such as a HEIC or GIF photo, which the services do not take.
+  if (contentType == null || !contentType.startsWith('image/')) {
+    throw const FileChoiceError('Choose a JPEG, PNG or WebP picture.');
+  }
+  final bytes = await image.readAsBytes();
+  if (bytes.length > maxBytes) {
+    throw FileChoiceError('The picture must be at most ${maxBytes ~/ (1024 * 1024)} MB.');
+  }
+  return FilePart(field, image.name, bytes, contentType);
 }
 
 String _describe(List<String> extensions) {

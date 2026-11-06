@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../api/api_client.dart';
 import '../api/doctor_api.dart';
 import '../api/user_api.dart';
 import '../auth/auth.dart';
@@ -313,10 +315,48 @@ class _PictureEditorState extends State<_PictureEditor> {
     }
   }
 
-  Future<User?> _upload() async {
-    final file = await pickFile(field: 'file', extensions: const ['jpg', 'jpeg', 'png', 'webp'], maxBytes: 5 * 1024 * 1024);
-    return file == null ? null : UserApi.updateProfilePicture(file);
+  // Choosing the picture comes first, so the button only says "Saving…" once there is something to save.
+  Future<void> _upload() async {
+    setState(() => _error = null);
+    final FilePart? file;
+    try {
+      final source = ImagePicker().supportsImageSource(ImageSource.camera) ? await _chooseSource() : ImageSource.gallery;
+      file = source == null ? null : await pickImage(field: 'file', source: source, maxBytes: 5 * 1024 * 1024);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error);
+      }
+      return;
+    }
+    if (file != null && mounted) {
+      await _change(() => UserApi.updateProfilePicture(file!));
+    }
   }
+
+  /// Asks whether to choose a photo or take one; null when the sheet is closed.
+  Future<ImageSource?> _chooseSource() => showModalBottomSheet<ImageSource>(
+        context: context,
+        // Over the tab bar, like the system sheets.
+        useRootNavigator: true,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from photos'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take a photo'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Future<User?> _remove() async {
     await UserApi.deleteProfilePicture();
@@ -337,7 +377,7 @@ class _PictureEditorState extends State<_PictureEditor> {
                   runSpacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: _busy ? null : () => _change(_upload),
+                      onPressed: _busy ? null : _upload,
                       child: Text(_busy ? 'Saving…' : widget.profile.hasProfilePicture ? 'Change picture' : 'Upload picture'),
                     ),
                     if (widget.profile.hasProfilePicture)

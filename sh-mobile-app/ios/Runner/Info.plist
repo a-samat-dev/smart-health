@@ -15,6 +15,11 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<!-- Lets the app reach the gateway on the development machine over plain HTTP; other servers need HTTPS. -->
+	<!-- Shown when the app first asks for the camera or the photos, to set a profile picture. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Smart Health uses the camera to take your profile picture.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Smart Health lets you choose your profile picture from your photos.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
