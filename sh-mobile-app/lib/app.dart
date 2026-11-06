@@ -2,31 +2,50 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'api/token_storage.dart';
+import 'auth/current_user.dart';
+import 'screens/about_screen.dart';
+import 'screens/admin_screen.dart';
 import 'screens/appointments_screen.dart';
 import 'screens/booking_screen.dart';
+import 'screens/clinic_form_screen.dart';
+import 'screens/clinic_screen.dart';
+import 'screens/clinics_screen.dart';
 import 'screens/doctor_edit_screen.dart';
 import 'screens/doctor_registration_screen.dart';
 import 'screens/doctor_screen.dart';
 import 'screens/doctors_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/menu_screen.dart';
+import 'screens/my_clinics_screen.dart';
 import 'screens/my_feedback_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/sign_up_screen.dart';
 import 'screens/visit_screen.dart';
 import 'screens/visits_screen.dart';
 import 'theme.dart';
+import 'utils/theme_mode.dart';
+import 'utils/unread_notifications.dart';
+
+// For guests only: signed-in users are sent on from these.
+const _guestPaths = {'/', '/sign-in', '/sign-up', '/sign-up/doctor'};
 
 // Open to everyone; every other screen needs the user to be signed in.
-const _guestPaths = {'/', '/sign-in', '/sign-up', '/sign-up/doctor'};
+const _publicPaths = {..._guestPaths, '/about'};
+
+// Administrators only administer: every other screen, such as booking, appointments or registering a clinic, sends
+// them to the activation requests.
+const _adminPaths = {'/admin', '/notifications', '/menu', '/profile', '/about', '/doctors/:doctorId', '/clinics/:clinicId'};
 
 final _router = GoRouter(
   initialLocation: '/',
-  refreshListenable: TokenStorage.instance,
+  // The roles arrive after signing in, with the user's profile.
+  refreshListenable: Listenable.merge([TokenStorage.instance, CurrentUser.instance]),
   redirect: (context, state) {
     final signedIn = TokenStorage.instance.hasTokens;
     final path = state.matchedLocation;
-    if (!signedIn && !_guestPaths.contains(path)) {
+    if (!signedIn && !_publicPaths.contains(path)) {
       return Uri(path: '/sign-in', queryParameters: {'from': state.uri.toString()}).toString();
     }
     if (signedIn && _guestPaths.contains(path)) {
@@ -36,6 +55,14 @@ final _router = GoRouter(
       }
       return state.uri.queryParameters['from'] ?? '/appointments';
     }
+    final user = CurrentUser.instance.profile;
+    if (user != null && user.isAdmin && !_adminPaths.contains(state.fullPath)) {
+      return '/admin';
+    }
+    // Such as after an administrator signed out here and someone else signed in.
+    if (user != null && !user.isAdmin && path == '/admin') {
+      return '/appointments';
+    }
     return null;
   },
   routes: [
@@ -43,6 +70,7 @@ final _router = GoRouter(
     GoRoute(path: '/sign-in', builder: (context, state) => const SignInScreen()),
     GoRoute(path: '/sign-up', builder: (context, state) => const SignUpScreen()),
     GoRoute(path: '/sign-up/doctor', builder: (context, state) => const SignUpScreen(asDoctor: true)),
+    GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => _TabsScaffold(shell: shell),
       branches: [
@@ -50,6 +78,25 @@ final _router = GoRouter(
           GoRoute(
             path: '/appointments',
             builder: (context, state) => AppointmentsScreen(focus: state.extra as AppointmentFocus?),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/clinics',
+            builder: (context, state) => const ClinicsScreen(),
+            routes: [
+              GoRoute(path: 'new', builder: (context, state) => const ClinicFormScreen()),
+              GoRoute(
+                path: ':clinicId',
+                builder: (context, state) => ClinicScreen(clinicId: state.pathParameters['clinicId']!),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => ClinicFormScreen(clinicId: state.pathParameters['clinicId']),
+                  ),
+                ],
+              ),
+            ],
           ),
         ]),
         StatefulShellBranch(routes: [
@@ -66,6 +113,7 @@ final _router = GoRouter(
                     builder: (context, state) => BookingScreen(
                       doctorId: state.pathParameters['doctorId']!,
                       rescheduleId: state.uri.queryParameters['appointment'],
+                      clinicId: state.uri.queryParameters['clinic'],
                     ),
                   ),
                 ],
@@ -74,6 +122,19 @@ final _router = GoRouter(
           ),
         ]),
         StatefulShellBranch(routes: [
+          GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
+        ]),
+        // The menu's pages open in its tab.
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/menu', builder: (context, state) => const MenuScreen()),
+          GoRoute(
+            path: '/profile',
+            builder: (context, state) => const ProfileScreen(),
+            routes: [
+              GoRoute(path: 'doctor-registration', builder: (context, state) => const DoctorRegistrationScreen()),
+              GoRoute(path: 'doctor-edit', builder: (context, state) => const DoctorEditScreen()),
+            ],
+          ),
           GoRoute(
             path: '/visits',
             builder: (context, state) => const VisitsScreen(),
@@ -84,19 +145,12 @@ final _router = GoRouter(
               ),
             ],
           ),
-        ]),
-        StatefulShellBranch(routes: [
           GoRoute(path: '/feedback', builder: (context, state) => const MyFeedbackScreen()),
+          GoRoute(path: '/my-clinics', builder: (context, state) => const MyClinicsScreen()),
         ]),
+        // Only administrators have this tab, in place of the calendar, clinics and doctors.
         StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/profile',
-            builder: (context, state) => const ProfileScreen(),
-            routes: [
-              GoRoute(path: 'doctor-registration', builder: (context, state) => const DoctorRegistrationScreen()),
-              GoRoute(path: 'doctor-edit', builder: (context, state) => const DoctorEditScreen()),
-            ],
-          ),
+          GoRoute(path: '/admin', builder: (context, state) => const AdminScreen()),
         ]),
       ],
     ),
@@ -107,11 +161,21 @@ class SmartHealthApp extends StatelessWidget {
   const SmartHealthApp({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp.router(title: 'Smart Health', theme: buildTheme(), routerConfig: _router, debugShowCheckedModeBanner: false);
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: ThemeController.instance,
+        builder: (context, _) => MaterialApp.router(
+          title: 'Smart Health',
+          theme: buildTheme(),
+          darkTheme: buildDarkTheme(),
+          themeMode: ThemeController.instance.mode,
+          routerConfig: _router,
+          debugShowCheckedModeBanner: false,
+        ),
+      );
 }
 
-/// The signed-in app: one tab per area, each keeping its own back stack.
+/// The signed-in app: one tab per area, each keeping its own back stack; the menu's pages open in the Menu tab.
+/// Administrators get the activation requests in place of the calendar, clinics and doctors.
 class _TabsScaffold extends StatelessWidget {
   const _TabsScaffold({required this.shell});
 
@@ -120,18 +184,58 @@ class _TabsScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          // Tapping the open tab again goes back to its first screen.
-          onDestinationSelected: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendar'),
-            NavigationDestination(icon: Icon(Icons.search), label: 'Doctors'),
-            NavigationDestination(icon: Icon(Icons.folder_shared_outlined), selectedIcon: Icon(Icons.folder_shared), label: 'History'),
-            NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Feedback'),
-            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-          ],
+        bottomNavigationBar: ListenableBuilder(
+          listenable: Listenable.merge([UnreadNotifications.instance, CurrentUser.instance]),
+          builder: (context, _) {
+            final unread = UnreadNotifications.instance.count;
+            final alerts = NavigationDestination(
+              icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications_none)),
+              selectedIcon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications)),
+              label: 'Alerts',
+            );
+            const menu = NavigationDestination(icon: Icon(Icons.menu), label: 'Menu');
+            // Each tab with the index of its branch in the routes above.
+            final tabs = CurrentUser.instance.hasRole('ADMIN')
+                ? [
+                    (
+                      5,
+                      const NavigationDestination(
+                          icon: Icon(Icons.admin_panel_settings_outlined),
+                          selectedIcon: Icon(Icons.admin_panel_settings),
+                          label: 'Requests'),
+                    ),
+                    (3, alerts),
+                    (4, menu),
+                  ]
+                : [
+                    (
+                      0,
+                      const NavigationDestination(
+                          icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendar'),
+                    ),
+                    (
+                      1,
+                      const NavigationDestination(
+                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: 'Clinics'),
+                    ),
+                    (2, const NavigationDestination(icon: Icon(Icons.search), label: 'Doctors')),
+                    (3, alerts),
+                    (4, menu),
+                  ];
+            // A doctor or clinic an administrator opened from the requests is in a branch without a tab of theirs.
+            final selected = tabs.indexWhere((tab) => tab.$1 == shell.currentIndex);
+            return NavigationBar(
+              selectedIndex: selected < 0 ? 0 : selected,
+              // Tapping the open tab again goes back to its first screen.
+              onDestinationSelected: (index) {
+                final branch = tabs[index].$1;
+                shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+                UnreadNotifications.instance.refresh();
+              },
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [for (final (_, destination) in tabs) destination],
+            );
+          },
         ),
       );
 }

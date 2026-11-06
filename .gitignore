@@ -1,4 +1,4 @@
-# Maven build output (sh-api-gateway, sh-user-service, sh-doctor-service, sh-appointment-service)
+# Maven build output of every service
 target/
 
 # sh-web-app: dependencies and build output

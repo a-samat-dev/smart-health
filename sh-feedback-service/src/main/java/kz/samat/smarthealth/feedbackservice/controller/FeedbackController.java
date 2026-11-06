@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kz.samat.smarthealth.feedbackservice.config.OpenApiConfig;
+import kz.samat.smarthealth.feedbackservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackRequest;
 import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackResponse;
 import kz.samat.smarthealth.feedbackservice.model.dto.UpdateFeedbackRequest;
@@ -35,21 +36,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(FeedbackController.FEEDBACKS_PATH)
 @RequiredArgsConstructor
 @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-@Tag(name = "Feedback", description = "Feedback that users leave about doctors")
+@Tag(name = "Feedback", description = "Ratings and reviews that users leave about doctors and clinics")
 public class FeedbackController {
 
     public static final String FEEDBACKS_PATH = "/api/v1/feedbacks";
     public static final String USER_ID_HEADER = "X-User-Id";
+    public static final String USER_ROLES_HEADER = "X-User-Roles";
 
     private final FeedbackService feedbackService;
 
     @PostMapping
-    @Operation(summary = "Leave feedback about a doctor",
-            description = "Only the text: the rating will be worked out from it later. You cannot review yourself.")
+    @Operation(summary = "Rate a doctor or a clinic",
+            description = "0 to 5 stars, with an optional review, about doctorId or clinicId. You cannot rate yourself "
+                    + "or a clinic you manage, and administrators cannot rate at all.")
     public ResponseEntity<FeedbackResponse> createFeedback(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+            @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
             @Valid @RequestBody FeedbackRequest request) {
-        FeedbackResponse feedback = feedbackService.createFeedback(currentUserId, request);
+        FeedbackResponse feedback = feedbackService.createFeedback(new CurrentUser(currentUserId, roles), request);
         return ResponseEntity.created(URI.create(FEEDBACKS_PATH + "/" + feedback.getId())).body(feedback);
     }
 
@@ -60,7 +64,7 @@ public class FeedbackController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Change your feedback's text", description = "Only your own; any other gets 403.")
+    @Operation(summary = "Change your rating and review", description = "Only your own; any other gets 403.")
     public FeedbackResponse updateFeedback(@PathVariable UUID id,
                                            @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                            @Valid @RequestBody UpdateFeedbackRequest request) {

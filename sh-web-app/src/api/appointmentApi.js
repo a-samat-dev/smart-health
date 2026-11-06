@@ -4,9 +4,12 @@ import { authRequest, withQuery } from './client';
 const MAX_PAGE_SIZE = 100;
 
 export const appointmentApi = {
-  /** The doctor's slots between two Dates, each with whether it is still free. */
-  getSlots: (doctorId, from, to) =>
-    authRequest(withQuery('/appointment-service/api/v1/slots', { doctorId, from: from.toISOString(), to: to.toISOString() })),
+  /**
+   * The doctor's slots between two Dates, each with whether it is still free: at their own practice, or at the
+   * clinic when clinicId is given.
+   */
+  getSlots: (doctorId, from, to, clinicId) => authRequest(withQuery('/appointment-service/api/v1/slots',
+    { doctorId, clinicId, from: from.toISOString(), to: to.toISOString() })),
 
   createAppointment: (appointment) => authRequest('/appointment-service/api/v1/appointments', { method: 'POST', body: appointment }),
 

@@ -1,7 +1,7 @@
 # sh-medical-record-service
 
 Owns the medical record of each visit: what the doctor recommended, and documents such as blood tests. Spring
-Boot, PostgreSQL (schema `medical_record_service`, migrated by Flyway), MinIO for the files. Runs on port 8085;
+Boot, PostgreSQL (schema `medical_record_service`, migrated by Flyway), RustFS for the files. Runs on port 8085;
 clients reach it through sh-api-gateway under `/medical-record-service`, and every request needs an access token.
 
 A patient's medical history is their visits, from sh-appointment-service, each with its record from here.
@@ -11,7 +11,7 @@ A patient's medical history is their visits, from sh-appointment-service, each w
 | Table                      | Columns                                                                             |
 |----------------------------|-------------------------------------------------------------------------------------|
 | `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `created_at`, `updated_at` |
-| `medical_record_documents` | `id`, `medical_record_id`, `document_url` (where the file is in MinIO), `file_name`, `content_type`, `file_size`, `created_at` |
+| `medical_record_documents` | `id`, `medical_record_id`, `document_url` (where the file is in RustFS), `file_name`, `content_type`, `file_size`, `created_at` |
 
 ## API
 
@@ -45,7 +45,7 @@ A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at
 | 404    | An unknown appointment, a visit without a record yet, or an unknown document  |
 | 409    | Two requests created the same visit's record at once; send it again           |
 | 413    | A file over 10 MB                                                             |
-| 503    | sh-appointment-service or MinIO cannot be reached                             |
+| 503    | sh-appointment-service or RustFS cannot be reached                            |
 
 ## Calls to other services
 
@@ -59,7 +59,7 @@ stays as it was.
 
 ## Running
 
-You need Java 21, Maven, PostgreSQL with a `smart_health` database, MinIO (`infra/docker-compose.yml` starts it)
+You need Java 21, Maven, PostgreSQL with a `smart_health` database, RustFS (`infra/docker-compose.yml` starts it)
 and sh-appointment-service running.
 
 ```bash
@@ -80,5 +80,5 @@ mvn spring-boot:run
 mvn test
 ```
 
-The tests start PostgreSQL and MinIO in Docker with Testcontainers and stand in for sh-appointment-service with a
+The tests start PostgreSQL and RustFS in Docker with Testcontainers and stand in for sh-appointment-service with a
 stub.

@@ -116,6 +116,44 @@ spring:
                       maxBackoff: 1s
                       factor: 2
                       basedOnPreviousValue: false
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+              predicates:
+                - Path=/notification-service/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: notification-service
+                    fallbackUri: forward:/fallback/notification-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    backoff:
+                      firstBackoff: 100ms
+                      maxBackoff: 1s
+                      factor: 2
+                      basedOnPreviousValue: false
+            - id: clinic-service
+              uri: ${CLINIC_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/clinic-service/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: clinic-service
+                    fallbackUri: forward:/fallback/clinic-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    backoff:
+                      firstBackoff: 100ms
+                      maxBackoff: 1s
+                      factor: 2
+                      basedOnPreviousValue: false
 
 jwt:
   # Public keys of sh-user-service, fetched on the first token and again when a token names an unknown key.
@@ -138,6 +176,10 @@ springdoc:
         url: /feedback-service/v3/api-docs
       - name: sh-medical-record-service
         url: /medical-record-service/v3/api-docs
+      - name: sh-clinic-service
+        url: /clinic-service/v3/api-docs
+      - name: sh-notification-service
+        url: /notification-service/v3/api-docs
 
 management:
   endpoints:

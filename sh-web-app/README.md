@@ -1,22 +1,40 @@
 # sh-web-app
 
-React app for patients and doctors. It talks only to sh-api-gateway, which reaches each service under its
-name, such as `/doctor-service/api/v1/doctors`.
+React app for patients, doctors, clinic admins and administrators. It talks only to sh-api-gateway, which
+reaches each service under its name, such as `/doctor-service/api/v1/doctors`.
 
 ## Pages
+
+The header has Home, Clinics, Doctors and About us on the left. On the right are the notification bell, with the
+unread count, and the profile menu: your name and email, links to your pages, a dark mode switch, Help & Support
+and Log out. The menu shows My clinics to clinic admins.
+
+Administrators only administer. Their header has Activation requests and About us, and their menu My profile and
+Activation requests. Home and the pages for patients, doctors and clinic admins (`/appointments`, `/visits`,
+`/feedback`, `/doctors`, `/clinics`, booking, registering as a doctor, and registering, editing or managing a
+clinic) send them to `/admin`. They can open a doctor's or a clinic's page from there, which shows them the
+status buttons instead of booking and reviews. The services refuse their bookings, reviews, doctor registration
+and clinics anyway.
 
 | Path                         | What it shows                                                              |
 |------------------------------|----------------------------------------------------------------------------|
 | `/sign-up`, `/sign-up/doctor`| Creating an account as a patient or as a doctor; doctors go on to register |
 | `/sign-in`                   | Signing in                                                                 |
-| `/profile`                   | Your account, and your doctor profile or a link to register as a doctor    |
+| `/profile`                   | Your account and roles, and your doctor profile or a link to register as a doctor. Doctors see their clinics here (`#clinics`): invitations to accept or decline, their hours at each clinic, and leaving one |
 | `/doctor-registration`       | License number and PDF, specializations, practice address and contacts, working hours, days off |
 | `/doctor-profile/edit`       | Changing the doctor profile and replacing the license PDF                 |
 | `/doctors`                   | Doctors, searched by name and filtered by specialization, country and city |
-| `/doctors/{id}/book`         | A week of the doctor's slots to book one; with `?appointment={id}`, to move that appointment |
-| `/`                          | Home page: what the app does, with sign-up or quick links                  |
-| `/doctors/{id}`              | A doctor's details, license, and patients' feedback, where you can add yours |
-| `/feedback`                  | The feedback you wrote, to edit or delete                                  |
+| `/doctors/{id}/book`         | A week of the doctor's slots to book one, at their own practice or at one of their clinics (`?clinic={id}` picks it); with `?appointment={id}`, to move that appointment |
+| `/`                          | Home page: what the app does, with sign-up or quick links, and a way into the clinics |
+| `/about`                     | About us, and Help & Support; open to guests too                            |
+| `/doctors/{id}`              | A doctor's details, license, rating, the clinics they work at with Book here, and patients' ratings and reviews, where you can add yours. Clinic admins can invite the doctor |
+| `/feedback`                  | My reviews: the ratings and reviews you wrote, to edit or delete           |
+| `/clinics`                   | Clinics, searched by name and filtered by country and city                 |
+| `/clinics/new`, `/clinics/{id}/edit` | Registering a clinic, which waits for an administrator's approval, and changing its profile |
+| `/clinics/{id}`              | A clinic's profile, rating and doctors with their hours there, and its ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change doctors' hours and remove them |
+| `/my-clinics`                | The clinics you manage, in any status                                      |
+| `/notifications`             | Your notifications, all or unread, each linking to what it is about        |
+| `/admin`                     | Administrators only. Activation requests: the clinics and the doctors waiting to be activated, each with Activate and Reject, and the doctor's license. The Active and Deactivated tabs list the others, to deactivate or reactivate |
 | `/appointments`              | Your appointments by day, week or month, like a calendar, or as a list with search by specialization, sorting, a date range and "Load more". Once a visit has started, its dialog links to the visit's medical record instead of rescheduling and cancelling |
 | `/visits`                    | Medical history: every visit that has started, latest first, ten at a time |
 | `/visits/{appointmentId}`    | One visit: its details and medical record, with the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes documents there |

@@ -29,6 +29,7 @@ public final class UserServiceStub {
     private final HttpServer server;
     private final Map<UUID, String> users = new ConcurrentHashMap<>();
     private final List<ReceivedRequest> requests = new CopyOnWriteArrayList<>();
+    private final List<String> notifications = new CopyOnWriteArrayList<>();
     private volatile boolean failing;
     private volatile boolean failingTypeUpdates;
 
@@ -52,6 +53,12 @@ public final class UserServiceStub {
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().getPath();
         requests.add(new ReceivedRequest(method, path));
+        // Also stands in for sh-notification-service, so tests can see what the doctor was told.
+        if (path.equals("/internal/v1/notifications")) {
+            notifications.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 201, "{}");
+            return;
+        }
 
         Matcher matcher = USER_PATH.matcher(path);
         boolean typeUpdate = matcher.matches() && matcher.group(2) != null;
@@ -90,6 +97,11 @@ public final class UserServiceStub {
 
     public void setFailingTypeUpdates(boolean failingTypeUpdates) {
         this.failingTypeUpdates = failingTypeUpdates;
+    }
+
+    /** The JSON bodies of the notifications sent, oldest first. */
+    public List<String> notifications() {
+        return notifications;
     }
 
     public List<ReceivedRequest> requestsFor(UUID userId) {

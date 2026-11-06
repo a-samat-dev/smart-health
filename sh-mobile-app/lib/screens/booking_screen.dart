@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
 import '../api/appointment_api.dart';
+import '../api/clinic_api.dart';
 import '../api/doctor_api.dart';
 import '../api/token_storage.dart';
 import '../models/appointment.dart';
+import '../models/clinic.dart';
 import '../models/doctor.dart';
 import '../theme.dart';
 import '../utils/dates.dart';
@@ -14,12 +16,14 @@ import '../widgets/common.dart';
 import '../widgets/time_grid.dart';
 import 'appointments_screen.dart';
 
-/// A doctor's week of slots, to book one. With rescheduleId it moves that appointment to another slot instead.
+/// A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at (clinicId picks
+/// it). With rescheduleId it moves that appointment to another slot at the same place instead.
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, required this.doctorId, this.rescheduleId});
+  const BookingScreen({super.key, required this.doctorId, this.rescheduleId, this.clinicId});
 
   final String doctorId;
   final String? rescheduleId;
+  final String? clinicId;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -28,6 +32,8 @@ class BookingScreen extends StatefulWidget {
 class _BookingScreenState extends State<BookingScreen> {
   Doctor? _doctor;
   Appointment? _appointment;
+  late String? _clinicId = widget.clinicId;
+  List<ClinicDoctor> _clinics = const [];
   Object? _loadError;
   DateTime _weekStart = startOfWeek(DateTime.now());
   List<Slot>? _slots;
@@ -46,11 +52,17 @@ class _BookingScreenState extends State<BookingScreen> {
     try {
       final doctor = await DoctorApi.getDoctor(widget.doctorId);
       final appointment = widget.rescheduleId == null ? null : await AppointmentApi.getAppointment(widget.rescheduleId!);
+      final clinics = await ClinicApi.getDoctorClinics(widget.doctorId).catchError((Object _) => <ClinicDoctor>[]);
       if (!mounted) return;
       setState(() {
         _doctor = doctor;
         _appointment = appointment;
-        if (appointment != null) _weekStart = startOfWeek(appointment.startTime);
+        _clinics = clinics.where((membership) => membership.clinicStatus == 'ACTIVE').toList();
+        if (appointment != null) {
+          _weekStart = startOfWeek(appointment.startTime);
+          // An appointment stays at its place when it moves.
+          _clinicId = appointment.clinicId;
+        }
       });
       await _loadSlots();
     } catch (error) {
@@ -65,7 +77,7 @@ class _BookingScreenState extends State<BookingScreen> {
       _slotsError = null;
     });
     try {
-      final slots = await AppointmentApi.getSlots(widget.doctorId, _weekStart, addDays(_weekStart, 7));
+      final slots = await AppointmentApi.getSlots(widget.doctorId, _weekStart, addDays(_weekStart, 7), clinicId: _clinicId);
       if (mounted && request == _request) setState(() => _slots = slots);
     } catch (error) {
       if (mounted && request == _request) setState(() => _slotsError = error);
@@ -82,7 +94,8 @@ class _BookingScreenState extends State<BookingScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _BookingSheet(doctor: _doctor!, slot: slot, appointment: _appointment, onTaken: _loadSlots),
+      builder: (_) =>
+          _BookingSheet(doctor: _doctor!, clinicId: _clinicId, slot: slot, appointment: _appointment, onTaken: _loadSlots),
     );
     if (saved != null && mounted) {
       context.go(
@@ -90,7 +103,8 @@ class _BookingScreenState extends State<BookingScreen> {
         extra: AppointmentFocus(
           saved.startTime,
           '${_appointment == null ? 'Booked for' : 'Moved to'} ${formatLongDate(saved.startTime)}, '
-          '${formatTimeRange(saved.startTime, saved.endTime)}, with Dr. ${saved.doctorName}.',
+          '${formatTimeRange(saved.startTime, saved.endTime)}, with Dr. ${saved.doctorName}'
+          '${saved.clinicName == null ? '' : ' at ${saved.clinicName}'}.',
         ),
       );
     }
@@ -128,6 +142,12 @@ class _BookingScreenState extends State<BookingScreen> {
     }
     final items = _items();
     final isCurrentWeek = !_weekStart.isAfter(startOfWeek(DateTime.now()));
+    final clinic = _clinics.where((membership) => membership.clinicId == _clinicId).firstOrNull;
+    // The place's own address, hours and time zone: the clinic's, or the doctor's practice.
+    final address = clinic?.clinicAddress ?? doctor.address;
+    final daysOff = clinic?.daysOff ?? doctor.daysOff;
+    final timeZone = clinic?.timeZone ?? doctor.timeZone;
+    final hours = clinic == null ? '${doctor.workStart} – ${doctor.workEnd}' : '${clinic.workStart} – ${clinic.workEnd}';
     return Scaffold(
       appBar: AppBar(
         title: Text(_isOwnSchedule
@@ -137,8 +157,26 @@ class _BookingScreenState extends State<BookingScreen> {
       body: PageBody(
         onRefresh: _loadSlots,
         children: [
-          Hint('${doctor.specializations.map((s) => s.name).join(', ')} · ${doctor.address.street} '
-              '${doctor.address.houseNumber}, ${doctor.address.city}', padding: EdgeInsets.zero),
+          Hint('${doctor.specializations.map((s) => s.name).join(', ')} · ${clinic == null ? '' : '${clinic.clinicName}, '}'
+              '${address.street} ${address.houseNumber}, ${address.city}', padding: EdgeInsets.zero),
+          if (_clinics.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in _appointment != null ? [clinic] : [null, ..._clinics])
+                  ChoiceChip(
+                    label: Text(option == null ? 'Own practice · ${doctor.address.city}' : '${option.clinicName} · ${option.clinicAddress.city}'),
+                    selected: option?.clinicId == _clinicId,
+                    onSelected: _appointment != null
+                        ? null
+                        : (_) {
+                            setState(() => _clinicId = option?.clinicId);
+                            _loadSlots();
+                          },
+                  ),
+              ],
+            ),
           Row(
             children: [
               OutlinedButton(onPressed: () => _showWeek(startOfWeek(DateTime.now())), child: const Text('This week')),
@@ -158,9 +196,9 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
             ],
           ),
-          if (doctor.timeZone != deviceTimeZone)
-            Hint('Times are in your time zone, $deviceTimeZone. The doctor works ${doctor.workStart} – '
-                '${doctor.workEnd} in ${doctor.timeZone}.', padding: EdgeInsets.zero),
+          if (timeZone != deviceTimeZone)
+            Hint('Times are in your time zone, $deviceTimeZone. The doctor works $hours in $timeZone there.',
+                padding: EdgeInsets.zero),
           Hint(
             _isOwnSchedule ? 'This is your own schedule. Patients book these slots.' : 'Tap a free slot to book it.',
             padding: EdgeInsets.zero,
@@ -171,7 +209,7 @@ class _BookingScreenState extends State<BookingScreen> {
             items: items,
             // A day off shows as such unless the doctor still has slots on it, from an earlier schedule.
             dayNote: (day) =>
-                doctor.daysOff.contains(dayOfWeek(day)) && !items.any((item) => isSameDay(item.start, day)) ? 'Day off' : null,
+                daysOff.contains(dayOfWeek(day)) && !items.any((item) => isSameDay(item.start, day)) ? 'Day off' : null,
           ),
           if (_slots?.isEmpty ?? false) const EmptyState('No free slots this week. Try the next one.'),
           if (_slots == null && _slotsError == null) const Hint('Loading slots…'),
@@ -183,9 +221,13 @@ class _BookingScreenState extends State<BookingScreen> {
 
 /// The chosen slot, with the specialization and notes, to book it or to move the appointment there.
 class _BookingSheet extends StatefulWidget {
-  const _BookingSheet({required this.doctor, required this.slot, required this.appointment, required this.onTaken});
+  const _BookingSheet(
+      {required this.doctor, required this.clinicId, required this.slot, required this.appointment, required this.onTaken});
 
   final Doctor doctor;
+
+  /// The clinic to book at; null for the doctor's own practice.
+  final String? clinicId;
   final Slot slot;
   final Appointment? appointment;
 
@@ -218,6 +260,7 @@ class _BookingSheetState extends State<_BookingSheet> {
       final saved = widget.appointment == null
           ? await AppointmentApi.createAppointment(
               doctorId: widget.doctor.userId,
+              clinicId: widget.clinicId,
               specializationId: _specializationId!,
               startTime: widget.slot.startTime,
               notes: notes,

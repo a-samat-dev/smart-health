@@ -18,9 +18,15 @@ public class FeedbackResponse {
 
     private String doctorName;
 
+    /** Set instead of doctorId when the feedback is about a clinic. */
+    private UUID clinicId;
+
+    private String clinicName;
+
+    /** Null when the author left only a rating. */
     private String text;
 
-    /** From 1 to 5, or null while it has not been worked out from the text yet. */
+    /** From 0 to 5 stars; null on feedback written before ratings existed. */
     private Short rating;
 
     private Instant createdAt;

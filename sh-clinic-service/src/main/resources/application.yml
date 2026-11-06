@@ -1,0 +1,50 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: sh-clinic-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5436}/${DB_NAME:smart_health}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: clinic_service
+  flyway:
+    schemas: clinic_service
+    default-schema: clinic_service
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        # Calls run on the request thread, which keeps the trace id on them; the HTTP client's timeouts bound
+        # each call instead of a time limiter.
+        disable-thread-pool: true
+        disable-time-limiter: true
+
+services:
+  user-service: ${USER_SERVICE_URL:http://localhost:8081}
+  doctor-service: ${DOCTOR_SERVICE_URL:http://localhost:8082}
+  notification-service: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+
+openapi:
+  # Swagger UI sends "Try it out" requests here: through the gateway, which reaches this service under
+  # /clinic-service, so they pass its token check.
+  server-url: ${GATEWAY_URL:http://localhost:8080}/clinic-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  tracing:
+    sampling:
+      probability: 1.0

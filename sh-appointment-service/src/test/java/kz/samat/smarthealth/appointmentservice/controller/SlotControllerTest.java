@@ -41,6 +41,7 @@ class SlotControllerTest {
     static void services(DynamicPropertyRegistry registry) {
         registry.add("services.user-service", services::uri);
         registry.add("services.doctor-service", services::uri);
+        registry.add("services.clinic-service", services::uri);
     }
 
     @AfterAll

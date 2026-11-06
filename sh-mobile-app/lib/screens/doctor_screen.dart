@@ -3,21 +3,28 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api/clinic_api.dart';
 import '../api/doctor_api.dart';
 import '../api/feedback_api.dart';
 import '../api/token_storage.dart';
+import '../auth/current_user.dart';
+import '../models/clinic.dart';
 import '../models/doctor.dart';
 import '../models/feedback.dart';
 import '../theme.dart';
 import '../utils/dates.dart';
-import '../utils/paged_list.dart';
 import '../utils/time_zones.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
-import '../widgets/feedback_item.dart';
 import '../widgets/file_viewer.dart';
+import '../widgets/reviews.dart';
+import '../widgets/stars.dart';
+import '../widgets/status_actions.dart';
+import '../widgets/status_badge.dart';
+import '../widgets/working_hours_sheet.dart';
 
-/// Everything about one doctor: specializations, practice, contacts, working hours, license and feedback.
+/// Everything about one doctor: specializations, practice, clinics, contacts, working hours, license and reviews.
+/// Administrators check and activate or deactivate doctors here; they do not book or review them.
 class DoctorScreen extends StatefulWidget {
   const DoctorScreen({super.key, required this.doctorId});
 
@@ -29,12 +36,24 @@ class DoctorScreen extends StatefulWidget {
 
 class _DoctorScreenState extends State<DoctorScreen> {
   late Future<Doctor> _doctor = DoctorApi.getDoctor(widget.doctorId);
+  late Future<List<ClinicDoctor>> _clinics = ClinicApi.getDoctorClinics(widget.doctorId);
+  late final Future<Rating> _rating = FeedbackApi.getDoctorRating(widget.doctorId);
 
   bool get _isYou => widget.doctorId == TokenStorage.instance.userId;
 
+  bool get _isAdmin => CurrentUser.instance.hasRole('ADMIN');
+
+  Future<void> _setStatus(String status) async {
+    final doctor = await DoctorApi.updateStatus(widget.doctorId, status);
+    if (mounted) setState(() => _doctor = Future.value(doctor));
+  }
+
   Future<void> _reload() async {
     final doctor = DoctorApi.getDoctor(widget.doctorId);
-    setState(() => _doctor = doctor);
+    setState(() {
+      _doctor = doctor;
+      _clinics = ClinicApi.getDoctorClinics(widget.doctorId);
+    });
     await doctor;
   }
 
@@ -54,12 +73,16 @@ class _DoctorScreenState extends State<DoctorScreen> {
                     onRefresh: _reload,
                     children: [
                       _hero(context, doctor),
+                      _clinicsSection(context, doctor),
+                      if (!_isYou && CurrentUser.instance.hasRole('CLINIC_ADMIN') && doctor.status == 'ACTIVE')
+                        _InviteToClinic(doctor: doctor, clinics: _clinics),
                       _practice(doctor),
                       _hours(doctor),
                       _license(context, doctor),
                       Hint('On Smart Health since ${DateFormat.yMMMM().format(doctor.createdAt)}',
                           padding: EdgeInsets.zero),
-                      _DoctorFeedback(doctor: doctor, isYou: _isYou),
+                      if (doctor.status == 'ACTIVE')
+                        Reviews(doctorId: doctor.userId, name: 'Dr. ${doctor.lastName}', canReview: !_isYou && !_isAdmin),
                     ],
                   ),
           );
@@ -86,14 +109,62 @@ class _DoctorScreenState extends State<DoctorScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (doctor.status != 'ACTIVE') StatusBadge(doctor.status),
+                FutureBuilder<Rating>(
+                  future: _rating,
+                  builder: (context, snapshot) =>
+                      snapshot.hasData ? Stars(value: snapshot.data!.average, count: snapshot.data!.count) : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(s.name)]),
             const SizedBox(height: 12),
-            if (_isYou)
+            if (_isAdmin)
+              StatusActions(status: doctor.status, onSetStatus: _setStatus)
+            else if (_isYou)
               OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: const Text('Edit doctor profile'))
             else
               FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: const Text('Book an appointment')),
           ],
         ),
+      );
+
+  /// The clinics the doctor also sees patients at, with their hours there and booking at each.
+  Widget _clinicsSection(BuildContext context, Doctor doctor) => FutureBuilder<List<ClinicDoctor>>(
+        future: _clinics,
+        builder: (context, snapshot) {
+          final clinics = snapshot.data ?? const <ClinicDoctor>[];
+          if (clinics.isEmpty) return const SizedBox.shrink();
+          return SectionCard(
+            title: 'Also sees patients at',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final membership in clinics)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(membership.clinicName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('${membership.clinicAddress.street} ${membership.clinicAddress.houseNumber}, '
+                        '${membership.clinicAddress.city}\n${describeHours(membership)}'),
+                    isThreeLine: true,
+                    onTap: () => context.push('/clinics/${membership.clinicId}'),
+                    trailing: !_isYou && !_isAdmin && membership.clinicStatus == 'ACTIVE'
+                        ? TextButton(
+                            onPressed: () => context.push('/doctors/${doctor.userId}/book?clinic=${membership.clinicId}'),
+                            child: const Text('Book here'),
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+          );
+        },
       );
 
   Widget _practice(Doctor doctor) => SectionCard(
@@ -106,7 +177,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
       );
 
   Widget _hours(Doctor doctor) => SectionCard(
-        title: 'Working hours',
+        title: 'Hours at their own practice',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -156,86 +227,81 @@ class _Link extends StatelessWidget {
       );
 }
 
-/// Everyone's feedback about the doctor, newest first, with a form to add yours unless it is your page.
-class _DoctorFeedback extends StatefulWidget {
-  const _DoctorFeedback({required this.doctor, required this.isYou});
+/// For clinic admins: inviting the doctor to one of the active clinics they manage where the doctor does not work.
+class _InviteToClinic extends StatefulWidget {
+  const _InviteToClinic({required this.doctor, required this.clinics});
 
   final Doctor doctor;
-  final bool isYou;
+  final Future<List<ClinicDoctor>> clinics;
 
   @override
-  State<_DoctorFeedback> createState() => _DoctorFeedbackState();
+  State<_InviteToClinic> createState() => _InviteToClinicState();
 }
 
-class _DoctorFeedbackState extends State<_DoctorFeedback> {
-  late final PagedList<DoctorFeedbackItem> _list =
-      PagedList((page) => FeedbackApi.getDoctorFeedback(widget.doctor.userId, page: page), (item) => item.id);
-  final _text = TextEditingController();
-  bool _posting = false;
-  Object? _postError;
+class _InviteToClinicState extends State<_InviteToClinic> {
+  List<Clinic>? _open;
+  Clinic? _chosen;
+  String? _sentFrom;
+  Object? _error;
 
   @override
-  void dispose() {
-    _list.dispose();
-    _text.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Future<void> _post() async {
-    setState(() {
-      _posting = true;
-      _postError = null;
-    });
+  Future<void> _load() async {
     try {
-      _list.added(await FeedbackApi.createFeedback(widget.doctor.userId, _text.text));
-      _text.clear();
+      final managed = await ClinicApi.getClinics(managed: true, size: 100);
+      final memberships = await widget.clinics;
+      final open = managed.items
+          .where((clinic) => clinic.isActive && !memberships.any((membership) => membership.clinicId == clinic.id))
+          .toList();
+      if (mounted) {
+        setState(() {
+          _open = open;
+          _chosen = open.firstOrNull;
+        });
+      }
     } catch (error) {
-      _postError = error;
+      if (mounted) setState(() => _error = error);
     }
-    if (mounted) setState(() => _posting = false);
+  }
+
+  Future<void> _invite() async {
+    setState(() => _error = null);
+    try {
+      await ClinicApi.createRequest(_chosen!.id, widget.doctor.userId, null);
+      setState(() => _sentFrom = _chosen!.name);
+    } catch (error) {
+      setState(() => _error = error);
+    }
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _list,
-        builder: (context, _) => SectionCard(
-          title: 'Patient feedback${_list.items == null ? '' : ' (${_list.totalItems})'}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!widget.isYou) ...[
-                TextField(
-                  controller: _text,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: maxFeedbackLength,
-                  decoration: InputDecoration(
-                    labelText: 'Share your experience with Dr. ${widget.doctor.lastName}',
-                    hintText: 'How was your visit? What went well, what could be better?',
-                    alignLabelWithHint: true,
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                FilledButton(
-                  onPressed: _posting || _text.text.trim().isEmpty ? null : _post,
-                  child: Text(_posting ? 'Posting…' : 'Post feedback'),
-                ),
-                ErrorMessage(_postError),
-              ],
-              ErrorMessage(_list.error),
-              if (_list.items == null && _list.error == null) const Hint('Loading feedback…'),
-              if (_list.items?.isEmpty ?? false)
-                Hint(widget.isYou ? 'No feedback about you yet.' : 'No feedback yet. Be the first to share yours.'),
-              for (final feedback in _list.items ?? const <DoctorFeedbackItem>[])
-                FeedbackItem(
-                  key: ValueKey(feedback.id),
-                  feedback: feedback,
-                  onChanged: _list.changed,
-                  onDeleted: _list.removed,
-                ),
-              if (_list.hasMore) LoadMoreButton(loading: _list.loadingMore, onPressed: _list.loadMore),
-            ],
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final open = _open;
+    if (open == null || open.isEmpty) return _error == null ? const SizedBox.shrink() : ErrorMessage(_error);
+    return SectionCard(
+      title: 'Invite to your clinic',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_sentFrom != null)
+            Hint('Invitation sent from $_sentFrom. Dr. ${widget.doctor.lastName} is notified.')
+          else ...[
+            DropdownButtonFormField<Clinic>(
+              initialValue: _chosen,
+              decoration: const InputDecoration(labelText: 'Clinic'),
+              items: [for (final clinic in open) DropdownMenuItem(value: clinic, child: Text(clinic.name))],
+              onChanged: (clinic) => setState(() => _chosen = clinic),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: _invite, child: const Text('Invite')),
+          ],
+          ErrorMessage(_error),
+        ],
+      ),
+    );
+  }
 }

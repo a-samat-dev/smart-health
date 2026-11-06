@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { doctorApi } from '../api/doctorApi';
 import { DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
 import ErrorMessage from './ErrorMessage';
+import StatusBadge from './StatusBadge';
 
 /** The signed-in doctor's own profile, with their license file. */
 export default function DoctorDetails({ userId }) {
@@ -38,9 +39,15 @@ export default function DoctorDetails({ userId }) {
   return (
     <>
       <div className="card-header">
-        <h2>Doctor profile</h2>
+        <h2>Doctor profile {doctor.status !== 'ACTIVE' && <StatusBadge status={doctor.status} />}</h2>
         <Link to="/doctor-profile/edit" className="button button-secondary">Edit doctor profile</Link>
       </div>
+      {doctor.status === 'PENDING' && (
+        <p className="notice">An administrator is checking your license. Patients can find and book you once it is approved.</p>
+      )}
+      {doctor.status === 'INACTIVE' && (
+        <p className="notice">Your profile was deactivated: patients cannot find or book you. Contact support to find out why.</p>
+      )}
       <div className="chips chips-static">
         {doctor.specializations.map((specialization) => (
           <span key={specialization.id} className="chip">{specialization.name}</span>

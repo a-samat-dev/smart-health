@@ -1,11 +1,16 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../api/authApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { userApi } from '../api/userApi';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [isAuthenticated, setAuthenticated] = useState(tokenStorage.hasTokens);
+  // The signed-in user's account, for the menu and for what their roles let them do; null while it loads.
+  const [profile, setProfile] = useState(null);
+  // Whether the user logged out on purpose, rather than their session running out.
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     const update = () => setAuthenticated(tokenStorage.hasTokens());
@@ -18,16 +23,40 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  const reloadProfile = useCallback(async () => {
+    try {
+      setProfile(await userApi.getProfile());
+    } catch {
+      // The menu falls back to what it can show without the profile.
+    }
+  }, []);
+
+  useEffect(() => {
+    setProfile(null);
+    if (isAuthenticated) {
+      reloadProfile();
+    }
+  }, [isAuthenticated, reloadProfile]);
+
   const value = useMemo(() => ({
     isAuthenticated,
+    signedOut,
+    profile,
+    reloadProfile,
+    // Roles change on the server, such as becoming a clinic admin, so they are read from the profile.
+    hasRole: (role) => Boolean(profile?.roles?.includes(role)),
 
     // Creates the account, then signs in with it.
     signUp: async (account) => {
       await authApi.createUser(account);
       tokenStorage.save(await authApi.createSession({ email: account.email, password: account.password }));
+      setSignedOut(false);
     },
 
-    signIn: async (credentials) => tokenStorage.save(await authApi.createSession(credentials)),
+    signIn: async (credentials) => {
+      tokenStorage.save(await authApi.createSession(credentials));
+      setSignedOut(false);
+    },
 
     signOut: async () => {
       // Ending the session on the server needs the access token, so it happens before the tokens are
@@ -36,9 +65,10 @@ export function AuthProvider({ children }) {
       if (sessionId) {
         await authApi.deleteSession(sessionId).catch(() => {});
       }
+      setSignedOut(true);
       tokenStorage.clear();
     },
-  }), [isAuthenticated]);
+  }), [isAuthenticated, signedOut, profile, reloadProfile]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

@@ -18,6 +18,11 @@ public record DoctorDto(UUID userId, String firstName, String lastName, List<Spe
     public record WorkingHours(LocalTime start, LocalTime end) {
     }
 
+    /** The doctor's own practice. */
+    public Schedule schedule() {
+        return new Schedule(null, null, workingHours.start(), workingHours.end(), daysOff, timeZone);
+    }
+
     public String fullName() {
         return firstName + " " + lastName;
     }

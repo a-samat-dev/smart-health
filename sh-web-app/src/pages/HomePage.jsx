@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import doctorIllustration from '../assets/doctor.jpeg';
 import { useAuth } from '../auth/AuthContext';
 
@@ -14,16 +14,28 @@ const FEATURES = [
     text: 'Pick a free slot from the doctor\'s week, then move or cancel it whenever plans change.',
   },
   {
-    icon: '💬',
-    title: 'Read honest feedback',
-    text: 'Patients share how their visits went, so you know what to expect before you book.',
+    icon: '🏥',
+    title: 'Visit trusted clinics',
+    text: 'See the clinics on Smart Health, their doctors and hours, and book a doctor at the clinic that suits you.',
+    link: ['/clinics', 'Browse clinics'],
+  },
+  {
+    icon: '⭐',
+    title: 'Read honest reviews',
+    text: 'Patients rate doctors and clinics from 0 to 5 stars and share how their visits went.',
   },
 ];
 
-/** The landing page: open to everyone, with next steps for guests and for signed-in users. */
+/**
+ * The landing page: open to everyone, with next steps for guests and for signed-in users. Administrators, who do
+ * not book care, start at the activation requests instead.
+ */
 export default function HomePage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, hasRole } = useAuth();
 
+  if (hasRole('ADMIN')) {
+    return <Navigate to="/admin" replace />;
+  }
   return (
     <div className="home">
       <section className="hero">
@@ -39,6 +51,7 @@ export default function HomePage() {
               ? (
                 <>
                   <Link to="/doctors" className="button button-large">Find a doctor</Link>
+                  <Link to="/clinics" className="button button-secondary button-large">Browse clinics</Link>
                   <Link to="/appointments" className="button button-secondary button-large">My appointments</Link>
                 </>
               )
@@ -62,6 +75,7 @@ export default function HomePage() {
             <span className="feature-icon" aria-hidden="true">{feature.icon}</span>
             <h2 className="feature-title">{feature.title}</h2>
             <p className="feature-text">{feature.text}</p>
+            {feature.link && <Link to={feature.link[0]} className="button button-secondary">{feature.link[1]}</Link>}
           </article>
         ))}
       </section>
@@ -75,6 +89,14 @@ export default function HomePage() {
           <Link to="/sign-up/doctor" className="button">Join as a doctor</Link>
         </section>
       )}
+
+      <section className="cta-band">
+        <div>
+          <h2 className="cta-title">Run a clinic?</h2>
+          <p className="hint-flush">Register it, invite your doctors, and patients can book them at your clinic.</p>
+        </div>
+        <Link to={isAuthenticated ? '/clinics/new' : '/sign-up'} className="button">Register a clinic</Link>
+      </section>
     </div>
   );
 }

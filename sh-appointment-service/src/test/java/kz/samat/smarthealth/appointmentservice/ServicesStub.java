@@ -12,8 +12,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * Stands in for sh-doctor-service and sh-user-service: answers with the doctors and users a test adds, and can
- * be told to fail.
+ * Stands in for sh-doctor-service, sh-user-service and sh-clinic-service: answers with the doctors, users and
+ * clinic hours a test adds, and can be told to fail.
  */
 public final class ServicesStub {
 
@@ -84,6 +84,22 @@ public final class ServicesStub {
                 }
                 """.formatted(id, firstName, lastName, id, specializationId, specializationName));
         return id;
+    }
+
+    /**
+     * Has the doctor work at a new clinic from 14:00 to 18:00 in Almaty, Monday to Friday, and returns the
+     * clinic's id. An inactive clinic is not taking appointments.
+     */
+    public UUID addClinic(UUID doctorId, String clinicName, boolean active) {
+        UUID clinicId = UUID.randomUUID();
+        resources.put("/internal/v1/clinics/" + clinicId + "/doctors/" + doctorId, """
+                {
+                  "clinicId": "%s", "clinicName": "%s", "clinicStatus": "%s", "doctorId": "%s",
+                  "workingHours": {"start": "14:00", "end": "18:00"},
+                  "daysOff": ["SATURDAY", "SUNDAY"], "timeZone": "Asia/Almaty"
+                }
+                """.formatted(clinicId, clinicName, active ? "ACTIVE" : "INACTIVE", doctorId));
+        return clinicId;
     }
 
     public void setFailing(boolean failing) {

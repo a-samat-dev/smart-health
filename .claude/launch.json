@@ -47,6 +47,24 @@
       "port": 8085
     },
     {
+      "name": "sh-clinic-service",
+      "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
+      "runtimeArgs": [
+        "-jar",
+        "/Users/samat/IdeaProjects/samat-projects/smart-health/sh-clinic-service/target/sh-clinic-service-1.0.0.jar"
+      ],
+      "port": 8086
+    },
+    {
+      "name": "sh-notification-service",
+      "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
+      "runtimeArgs": [
+        "-jar",
+        "/Users/samat/IdeaProjects/samat-projects/smart-health/sh-notification-service/target/sh-notification-service-1.0.0.jar"
+      ],
+      "port": 8087
+    },
+    {
       "name": "sh-api-gateway",
       "runtimeExecutable": "/Users/samat/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home/bin/java",
       "runtimeArgs": [

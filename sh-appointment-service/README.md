@@ -12,7 +12,7 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 
 | Method | Path                                      | What it does                                                 | Success |
 |--------|-------------------------------------------|--------------------------------------------------------------|---------|
-| GET    | `/api/v1/slots?doctorId=&from=&to=`       | A doctor's upcoming slots in a period, and whether each is free | 200  |
+| GET    | `/api/v1/slots?doctorId=&clinicId=&from=&to=` | A doctor's upcoming slots in a period at their practice, or at a clinic, and whether each is free | 200 |
 | POST   | `/api/v1/appointments`                    | Books a free slot; `Location` points to the appointment      | 201     |
 | GET    | `/api/v1/appointments`                    | One page of your appointments (see below)                    | 200     |
 | GET    | `/api/v1/appointments/{id}`               | One of your appointments                                     | 200     |
@@ -24,8 +24,10 @@ it. Nobody else can.
 
 ### Slots
 
-A doctor's working hours from sh-doctor-service, such as 09:00 to 17:00 in Asia/Almaty, are cut into
-30-minute slots (`APPOINTMENT_SLOT_DURATION`). Days off have none. `GET /api/v1/slots` takes `from` and
+A doctor works at their own practice and at the clinics that took them on, each with its own hours. Without
+`clinicId` the slots come from the doctor's hours in sh-doctor-service; with it, from their hours at that
+clinic in sh-clinic-service, in the clinic's time zone. Either way, hours such as 09:00 to 17:00 in Asia/Almaty
+are cut into 30-minute slots (`APPOINTMENT_SLOT_DURATION`). Days off have none. `GET /api/v1/slots` takes `from` and
 `to` as instants, such as `2026-11-02T00:00:00Z`, at most 31 days apart, and returns the slots between them
 that have not started:
 
@@ -33,19 +35,25 @@ that have not started:
 [{"startTime": "2026-11-02T04:00:00Z", "endTime": "2026-11-02T04:30:00Z", "available": true}]
 ```
 
-A slot is unavailable when the doctor has an appointment then, including one they booked with another
-doctor as a patient.
+A slot is unavailable when the doctor has an appointment then, wherever it is, including one they booked with
+another doctor as a patient.
 
 ### Booking
 
 ```json
-{"doctorId": "…", "specializationId": 3, "startTime": "2026-11-02T04:00:00Z", "notes": "Headache for a week"}
+{"doctorId": "…", "clinicId": "…", "specializationId": 3, "startTime": "2026-11-02T04:00:00Z", "notes": "Headache for a week"}
 ```
 
-The start must be one of the doctor's slots, in the future, and the specialization one of theirs. Neither
+`clinicId` is optional: left out, the visit is at the doctor's own practice. With it, the doctor must work at
+that clinic and the clinic must be active; the clinic's name is copied onto the appointment as `clinicName`.
+Moving an appointment keeps it at the same place. The start must be one of the doctor's slots there, in the
+future, and the specialization one of theirs. Neither
 the doctor nor the patient may have another appointment then. A unique index on the doctor and the start
 time stops two bookings of the same slot that race each other. The names of the doctor, the patient and the
 specialization are copied onto the appointment, so listing appointments calls no other service.
+
+Administrators (the `ADMIN` role in `X-User-Roles`) only administer the platform, so they cannot book: they get
+403. With no bookings of their own, they have no visits and no medical records either.
 
 ### Listing
 
@@ -61,7 +69,8 @@ you. The query parameters:
 | `from`, `to`     | Filters by date: only appointments that start at or after `from` and before `to` (instants) |
 
 ```json
-{"items": [{"id": "…", "doctorName": "…", "clientName": "…", "specializationName": "Cardiologist",
+{"items": [{"id": "…", "doctorName": "…", "clientName": "…", "clinicId": null, "clinicName": null,
+            "specializationName": "Cardiologist",
             "startTime": "…", "endTime": "…", "notes": "…", "createdAt": "…"}],
  "nextCursor": "Y3JlYXRlZEF0LGRlc2N8…"}
 ```
@@ -78,12 +87,12 @@ lists rejected fields.
 
 | Status | When                                                                                      |
 |--------|-------------------------------------------------------------------------------------------|
-| 400    | Invalid input, a time that is not a future slot of the doctor, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
+| 400    | Invalid input, a time that is not a future slot of the doctor, a clinic the doctor does not work at or that is not taking appointments, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
 | 401    | No `X-User-Id` header                                                                     |
-| 403    | Another user's appointment                                                                |
+| 403    | Another user's appointment, or an administrator booking                                   |
 | 404    | An appointment, doctor or user that does not exist                                       |
 | 409    | A slot that is taken, or a patient who has another appointment then                      |
-| 503    | sh-doctor-service or sh-user-service cannot be reached                                    |
+| 503    | sh-doctor-service, sh-clinic-service or sh-user-service cannot be reached                 |
 
 ## Calls to other services
 
@@ -91,6 +100,8 @@ The service calls these directly, not through the gateway:
 
 - sh-doctor-service, `GET /api/v1/doctors/{userId}`, for a doctor's working hours, days off, time zone and
   specializations,
+- sh-clinic-service, `GET /internal/v1/clinics/{clinicId}/doctors/{doctorId}`, for the doctor's hours, days off
+  and time zone at a clinic, and whether the clinic is active,
 - sh-user-service, `GET /internal/v1/users/{id}`, for the patient's name when they book.
 
 Connection errors and 5xx responses are retried three times, after 100 ms, 200 ms and 400 ms (Spring
@@ -100,14 +111,14 @@ breaker is open, the client gets `503`. The settings are in `ResilienceConfig`.
 
 ### What this service expects from the gateway
 
-- The gateway passes the user's id in the `X-User-Id` header. This service trusts that header, so it must
-  not be reachable except through the gateway. sh-medical-record-service is the one exception: it calls
+- The gateway passes the user's id in the `X-User-Id` header, and their roles in `X-User-Roles`. This service
+  trusts those headers, so it must not be reachable except through the gateway. sh-medical-record-service is the one exception: it calls
   `GET /api/v1/appointments/{id}` directly, with the caller's id in that header.
 
 ## Running
 
 You need Java 21, Maven, PostgreSQL with a `smart_health` database (see sh-user-service), and
-sh-user-service and sh-doctor-service running.
+sh-user-service, sh-doctor-service and sh-clinic-service running.
 
 ```bash
 mvn spring-boot:run
@@ -119,6 +130,7 @@ mvn spring-boot:run
 | `DB_USERNAME`, `DB_PASSWORD`    | `postgres`, empty                                           |
 | `USER_SERVICE_URL`              | `http://localhost:8081`                                     |
 | `DOCTOR_SERVICE_URL`            | `http://localhost:8082`                                     |
+| `CLINIC_SERVICE_URL`            | `http://localhost:8086`                                     |
 | `APPOINTMENT_SLOT_DURATION`     | `30m`                                                       |
 | `GATEWAY_URL`                   | `http://localhost:8080`, the server Swagger UI sends requests to |
 

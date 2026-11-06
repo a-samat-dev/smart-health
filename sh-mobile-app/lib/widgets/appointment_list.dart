@@ -188,7 +188,7 @@ class AppointmentRow extends StatelessWidget {
     final start = appointment.startTime;
     final asPatient = appointment.isPatient(userId);
     return Material(
-      color: AppColors.surface,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: const BorderSide(color: AppColors.border),

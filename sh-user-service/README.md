@@ -25,8 +25,22 @@ gateway) or http://localhost:8081/swagger-ui.html.
 Users can only reach their own account and end their own sessions. Signing in returns the user's id
 (`userId`) along with the session id.
 
-Every user has a `type`: `CLIENT` when they sign up, `DOCTOR` once they register as a doctor with
-sh-doctor-service. Users cannot change their type themselves.
+Every user has `roles`, empty when they sign up. Users cannot change their roles themselves:
+
+| Role           | Who has it                                                                       |
+|----------------|----------------------------------------------------------------------------------|
+| `DOCTOR`       | Users who registered as a doctor with sh-doctor-service                          |
+| `CLINIC_ADMIN` | Users who manage a clinic in sh-clinic-service; whoever registers a clinic gets it |
+| `ADMIN`        | Platform administrators, who approve and deactivate doctors and clinics           |
+
+A user can be a doctor and a clinic admin at once, but an administrator holds no other role: they only
+administer, and the other services refuse their bookings, feedback, doctor registration and clinics. Giving
+`DOCTOR` or `CLINIC_ADMIN` to an administrator, or `ADMIN` to a doctor or clinic admin, is 409.
+
+Administrators are the accounts whose email is in `ADMIN_EMAILS`. They get the role when they sign up, or at
+startup if they already have an account; an existing account that is a doctor or a clinic admin is skipped at
+startup, with a warning in the log. The profile still has `type`, `DOCTOR` for doctors and `CLIENT` for
+everyone else, for clients that read it. Access tokens carry the roles in a `roles` claim.
 
 ### Internal endpoints
 
@@ -36,7 +50,9 @@ reach them, and they are left out of Swagger.
 | Method | Path                           | Called by                     | What it does                          | Success |
 |--------|--------------------------------|-------------------------------|---------------------------------------|---------|
 | GET    | `/internal/v1/users/{id}`      | sh-doctor-service, sh-appointment-service | Any user's profile, for their name | 200 |
-| PUT    | `/internal/v1/users/{id}/type` | sh-doctor-service             | Sets the type, as `{"type": "DOCTOR"}` | 200    |
+| PUT    | `/internal/v1/users/{id}/type` | sh-doctor-service             | Sets the type, as `{"type": "DOCTOR"}`, which gives the `DOCTOR` role | 200 |
+| POST   | `/internal/v1/users/{id}/roles` | sh-clinic-service            | Adds a role, as `{"role": "CLINIC_ADMIN"}`; adding one the user has changes nothing; 409 when it would make an administrator anything else | 200 |
+| DELETE | `/internal/v1/users/{id}/roles/{role}` | –                     | Removes a role                        | 200     |
 
 Errors have one shape: `{"timestamp", "status", "error", "message", "path", "details"}`, where `details`
 lists rejected fields. The statuses:
@@ -47,7 +63,7 @@ lists rejected fields. The statuses:
 | 401    | Wrong email or password, an invalid or expired refresh token, or no `X-User-Id` |
 | 403    | Another user's account or session                                             |
 | 404    | A user, session or profile picture that does not exist                                         |
-| 409    | An email that is already taken                                                |
+| 409    | An email that is already taken, or a role an administrator cannot combine with |
 
 ## Sessions and tokens
 
@@ -102,6 +118,7 @@ mvn spring-boot:run
 | `DB_USERNAME`, `DB_PASSWORD`                               | `postgres`, empty                        |
 | `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | `http://localhost:9000`, `minioadmin`, `minioadmin`, `user-profile-pictures`; where profile pictures are kept |
 | `JWT_PRIVATE_KEY_LOCATION`                                 | empty: a temporary key is generated (see above) |
+| `ADMIN_EMAILS`                                             | empty; comma-separated emails of the platform administrators |
 | `GATEWAY_URL`                                              | `http://localhost:8080`, the server Swagger UI sends requests to |
 
 ## Tracing

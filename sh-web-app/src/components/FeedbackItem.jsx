@@ -5,6 +5,7 @@ import { tokenStorage } from '../api/tokenStorage';
 import { doctorPath } from '../utils/doctors';
 import Avatar from './Avatar';
 import ErrorMessage from './ErrorMessage';
+import { StarInput, Stars } from './StarRating';
 
 const MAX_LENGTH = 2000;
 
@@ -14,16 +15,19 @@ const formatDate = (iso) => new Date(iso).toLocaleDateString([], { day: 'numeric
 const wasEdited = (feedback) => new Date(feedback.updatedAt) - new Date(feedback.createdAt) > 1000;
 
 /**
- * One feedback. On a doctor's page it shows its author; in your own list (showDoctor) the doctor it is about.
- * Its author can edit or delete it in place.
+ * One rating and review. On a doctor's or clinic's page it shows its author; in your own list (showSubject) the
+ * doctor or clinic it is about. Its author can edit or delete it in place.
  */
-export default function FeedbackItem({ feedback, showDoctor = false, onChange, onDelete }) {
+export default function FeedbackItem({ feedback, showSubject = false, onChange, onDelete }) {
   const [draft, setDraft] = useState(null);
+  const [draftStars, setDraftStars] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const isOwn = feedback.authorId === tokenStorage.getUserId();
-  const [firstName, ...lastNames] = (showDoctor ? feedback.doctorName : feedback.authorName).split(' ');
+  const isClinic = Boolean(feedback.clinicId);
+  const subjectName = isClinic ? feedback.clinicName : feedback.doctorName;
+  const [firstName, ...lastNames] = (showSubject ? subjectName : feedback.authorName).split(' ');
 
   async function run(action) {
     setBusy(true);
@@ -39,7 +43,7 @@ export default function FeedbackItem({ feedback, showDoctor = false, onChange, o
   const save = (event) => {
     event.preventDefault();
     run(async () => {
-      onChange(await feedbackApi.updateFeedback(feedback.id, draft));
+      onChange(await feedbackApi.updateFeedback(feedback.id, draftStars, draft));
       setDraft(null);
       setBusy(false);
     });
@@ -53,29 +57,39 @@ export default function FeedbackItem({ feedback, showDoctor = false, onChange, o
   return (
     <article className="feedback">
       <header className="feedback-header">
-        <Avatar userId={showDoctor ? feedback.doctorId : feedback.authorId} firstName={firstName}
-                lastName={lastNames.join(' ') || ' '} />
+        {showSubject && isClinic
+          ? <span className="clinic-mark" aria-hidden="true">{subjectName.charAt(0)}</span>
+          : (
+            <Avatar userId={showSubject ? feedback.doctorId : feedback.authorId} firstName={firstName}
+                    lastName={lastNames.join(' ') || ' '} />
+          )}
         <div className="feedback-who">
-          {showDoctor
-            ? <Link to={doctorPath(feedback.doctorId)} className="feedback-name">Dr. {feedback.doctorName}</Link>
+          {showSubject
+            ? (
+              <Link to={isClinic ? `/clinics/${feedback.clinicId}` : doctorPath(feedback.doctorId)} className="feedback-name">
+                {isClinic ? subjectName : `Dr. ${subjectName}`}
+              </Link>
+            )
             : <span className="feedback-name">{feedback.authorName}{isOwn && <span className="badge">You</span>}</span>}
           <span className="feedback-date">
             {formatDate(feedback.createdAt)}{wasEdited(feedback) && ' · edited'}
           </span>
         </div>
+        {feedback.rating !== null && draft === null && <Stars value={feedback.rating} />}
       </header>
 
       {draft === null
-        ? <p className="feedback-text">{feedback.text}</p>
+        ? feedback.text && <p className="feedback-text">{feedback.text}</p>
         : (
           <form className="form" onSubmit={save}>
+            <StarInput value={draftStars} onChange={setDraftStars} />
             <label className="field">
               <span className="visually-hidden">Your feedback</span>
-              <textarea className="field-input feedback-textarea" value={draft} maxLength={MAX_LENGTH} required
+              <textarea className="field-input feedback-textarea" value={draft} maxLength={MAX_LENGTH}
                         autoFocus onChange={(event) => setDraft(event.target.value)} />
             </label>
             <div className="actions">
-              <button type="submit" className="button" disabled={busy || !draft.trim()}>
+              <button type="submit" className="button" disabled={busy || draftStars === null}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
               <button type="button" className="button button-secondary" disabled={busy}
@@ -102,7 +116,10 @@ export default function FeedbackItem({ feedback, showDoctor = false, onChange, o
           )
           : (
             <div className="feedback-actions">
-              <button type="button" className="link-button" onClick={() => setDraft(feedback.text)}>Edit</button>
+              <button type="button" className="link-button" onClick={() => {
+                setDraft(feedback.text ?? '');
+                setDraftStars(feedback.rating);
+              }}>Edit</button>
               <button type="button" className="link-button link-button-danger" onClick={() => setConfirming(true)}>
                 Delete
               </button>

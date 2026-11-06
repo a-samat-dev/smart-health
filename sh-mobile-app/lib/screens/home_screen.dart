@@ -16,9 +16,14 @@ const _features = [
     "Pick a free slot from the doctor's week, then move or cancel it whenever plans change.",
   ),
   (
-    Icons.chat_bubble_outline,
-    'Read honest feedback',
-    'Patients share how their visits went, so you know what to expect before you book.',
+    Icons.local_hospital_outlined,
+    'Visit trusted clinics',
+    'See the clinics on Smart Health, their doctors and hours, and book a doctor at the clinic that suits you.',
+  ),
+  (
+    Icons.star_outline,
+    'Read honest reviews',
+    'Patients rate doctors and clinics from 0 to 5 stars and share how their visits went.',
   ),
 ];
 
@@ -50,7 +55,7 @@ class HomeScreen extends StatelessWidget {
                 const TextSpan(text: 'Care from trusted doctors, '),
                 TextSpan(text: 'on your schedule', style: TextStyle(color: AppColors.primary)),
               ]),
-              style: text.headlineMedium!.copyWith(fontWeight: FontWeight.w800, color: AppColors.text),
+              style: text.headlineMedium!.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
             ),
             const Text(
               "Find a doctor who fits your needs, check their credentials and what other patients say, and book a "
@@ -81,6 +86,15 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            SectionCard(
+              title: 'Run a clinic?',
+              subtitle: 'Register it, invite your doctors, and patients can book them at your clinic.',
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: FilledButton.tonal(onPressed: () => context.push('/sign-up'), child: const Text('Register a clinic')),
+              ),
+            ),
+            TextButton(onPressed: () => context.push('/about'), child: const Text('About us · Help & Support')),
             SectionCard(
               title: 'Are you a doctor?',
               subtitle: 'Add your license and working hours, and patients can book with you.',

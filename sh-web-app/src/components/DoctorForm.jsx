@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
 import { doctorApi } from '../api/doctorApi';
-import { browserTimeZone, DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
+import { browserTimeZone, DAYS_OF_WEEK, formatDayOfWeek, TIME_ZONES } from '../utils/dates';
 import { loadLocations } from '../utils/locations';
 import CityInput from './CityInput';
 import CountrySelect from './CountrySelect';
 import ErrorMessage from './ErrorMessage';
 import FormField from './FormField';
 import PhoneInput from './PhoneInput';
-
-// Every time zone the browser knows, with the browser's own among them.
-const TIME_ZONES = [...new Set([browserTimeZone, ...Intl.supportedValuesOf('timeZone')])].sort();
 
 const EMPTY_FORM = {
   licenseNumber: '',

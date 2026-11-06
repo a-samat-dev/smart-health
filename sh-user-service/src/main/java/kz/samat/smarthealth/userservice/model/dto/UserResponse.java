@@ -2,8 +2,10 @@ package kz.samat.smarthealth.userservice.model.dto;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
+import kz.samat.smarthealth.userservice.model.entity.Role;
 import kz.samat.smarthealth.userservice.model.entity.UserType;
 import lombok.Data;
 
@@ -22,7 +24,11 @@ public class UserResponse {
 
     private LocalDate dateOfBirth;
 
+    /** DOCTOR for users with the DOCTOR role, otherwise CLIENT. */
     private UserType type;
+
+    /** In the order DOCTOR, CLINIC_ADMIN, ADMIN; empty for a patient. */
+    private List<Role> roles;
 
     /** Whether GET /api/v1/users/{id}/profile-picture has a picture to return. */
     private boolean hasProfilePicture;

@@ -72,6 +72,10 @@ public class Doctor {
     @Column(nullable = false)
     private String timeZone;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private DoctorStatus status = DoctorStatus.PENDING;
+
     @ManyToMany
     @JoinTable(name = "doctor_specializations",
             joinColumns = @JoinColumn(name = "doctor_id"),

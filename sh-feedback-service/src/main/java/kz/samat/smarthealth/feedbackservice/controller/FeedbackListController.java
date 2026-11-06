@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Min;
 import kz.samat.smarthealth.feedbackservice.config.OpenApiConfig;
 import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackResponse;
 import kz.samat.smarthealth.feedbackservice.model.dto.PageResponse;
+import kz.samat.smarthealth.feedbackservice.model.dto.RatingResponse;
 import kz.samat.smarthealth.feedbackservice.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static kz.samat.smarthealth.feedbackservice.controller.FeedbackController.USER_ID_HEADER;
 
-/** Feedback listed by the doctor it is about, or by the user who wrote it; newest first. */
+/** Feedback listed by the doctor or clinic it is about, or by the user who wrote it; newest first. */
 @RestController
 @RequiredArgsConstructor
 @Tag(name = "Feedback lists")
@@ -35,6 +36,26 @@ public class FeedbackListController {
                                                             @RequestParam(defaultValue = "0") @Min(0) int page,
                                                             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return feedbackService.getDoctorFeedback(doctorId, page, size);
+    }
+
+    @GetMapping("/api/v1/doctors/{doctorId}/rating")
+    @Operation(summary = "Get a doctor's average rating", description = "Public: no access token needed.")
+    public RatingResponse getDoctorRating(@PathVariable UUID doctorId) {
+        return feedbackService.getDoctorRating(doctorId);
+    }
+
+    @GetMapping("/api/v1/clinics/{clinicId}/feedbacks")
+    @Operation(summary = "List a clinic's feedback", description = "Public: no access token needed.")
+    public PageResponse<FeedbackResponse> getClinicFeedback(@PathVariable UUID clinicId,
+                                                            @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return feedbackService.getClinicFeedback(clinicId, page, size);
+    }
+
+    @GetMapping("/api/v1/clinics/{clinicId}/rating")
+    @Operation(summary = "Get a clinic's average rating", description = "Public: no access token needed.")
+    public RatingResponse getClinicRating(@PathVariable UUID clinicId) {
+        return feedbackService.getClinicRating(clinicId);
     }
 
     @GetMapping("/api/v1/users/{userId}/feedbacks")

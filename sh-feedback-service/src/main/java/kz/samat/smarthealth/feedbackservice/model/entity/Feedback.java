@@ -15,7 +15,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** What a user wrote about a doctor. */
+/** A user's rating of a doctor or a clinic, with what they wrote about it. */
 @Entity
 @Table(name = "feedbacks")
 @Getter
@@ -34,17 +34,26 @@ public class Feedback {
     @Column(nullable = false, updatable = false)
     private String authorName;
 
-    @Column(nullable = false, updatable = false)
+    /** Set when the feedback is about a doctor; then clinicId is null. */
+    @Column(updatable = false)
     private UUID doctorId;
 
     /** The doctor's name when the feedback was written. */
-    @Column(nullable = false, updatable = false)
+    @Column(updatable = false)
     private String doctorName;
 
-    @Column(nullable = false)
+    /** Set when the feedback is about a clinic; then doctorId is null. */
+    @Column(updatable = false)
+    private UUID clinicId;
+
+    /** The clinic's name when the feedback was written. */
+    @Column(updatable = false)
+    private String clinicName;
+
+    /** The review; optional. */
     private String text;
 
-    /** From 1 to 5. Not set yet: it will be worked out from the text later. */
+    /** From 0 to 5 stars. Null only on feedback written before ratings existed. */
     private Short rating;
 
     @CreationTimestamp

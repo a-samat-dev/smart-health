@@ -36,6 +36,7 @@ appointments:
 services:
   user-service: ${USER_SERVICE_URL:http://localhost:8081}
   doctor-service: ${DOCTOR_SERVICE_URL:http://localhost:8082}
+  clinic-service: ${CLINIC_SERVICE_URL:http://localhost:8086}
 
 openapi:
   # Swagger UI sends "Try it out" requests here: through the gateway, which reaches this service under

@@ -8,16 +8,17 @@ import '../theme.dart';
 import '../utils/dates.dart';
 import 'avatar.dart';
 import 'common.dart';
+import 'stars.dart';
 
 const maxFeedbackLength = 2000;
 
-/// One feedback. On a doctor's page it shows its author; in your own list (showDoctor) the doctor it is about.
-/// Its author can edit or delete it in place.
+/// One rating and review. On a doctor's or clinic's page it shows its author; in your own list (showSubject) the
+/// doctor or clinic it is about. Its author can edit or delete it in place.
 class FeedbackItem extends StatefulWidget {
-  const FeedbackItem({super.key, required this.feedback, this.showDoctor = false, required this.onChanged, required this.onDeleted});
+  const FeedbackItem({super.key, required this.feedback, this.showSubject = false, required this.onChanged, required this.onDeleted});
 
   final DoctorFeedbackItem feedback;
-  final bool showDoctor;
+  final bool showSubject;
   final ValueChanged<DoctorFeedbackItem> onChanged;
   final ValueChanged<String> onDeleted;
 
@@ -27,6 +28,7 @@ class FeedbackItem extends StatefulWidget {
 
 class _FeedbackItemState extends State<FeedbackItem> {
   TextEditingController? _draft;
+  int? _draftStars;
   bool _confirming = false;
   bool _busy = false;
   Object? _error;
@@ -45,7 +47,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
   }
 
   Future<void> _save() => _run(() async {
-        widget.onChanged(await FeedbackApi.updateFeedback(widget.feedback.id, _draft!.text));
+        widget.onChanged(await FeedbackApi.updateFeedback(widget.feedback.id, _draftStars!, _draft!.text));
         setState(() => _draft = null);
       });
 
@@ -65,6 +67,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
     final feedback = widget.feedback;
     final isOwn = feedback.authorId == TokenStorage.instance.userId;
     final draft = _draft;
+    final subject = feedback.isAboutClinic ? feedback.clinicName! : 'Dr. ${feedback.doctorName}';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -72,21 +75,29 @@ class _FeedbackItemState extends State<FeedbackItem> {
         children: [
           Row(
             children: [
-              Avatar(
-                userId: widget.showDoctor ? feedback.doctorId : feedback.authorId,
-                name: widget.showDoctor ? feedback.doctorName : feedback.authorName,
-                size: 36,
-              ),
+              if (widget.showSubject && feedback.isAboutClinic)
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.accentSoft,
+                  child: Text(feedback.clinicName![0], style: const TextStyle(color: AppColors.accent)),
+                )
+              else
+                Avatar(
+                  userId: widget.showSubject ? feedback.doctorId! : feedback.authorId,
+                  name: widget.showSubject ? feedback.doctorName! : feedback.authorName,
+                  size: 36,
+                ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.showDoctor)
+                    if (widget.showSubject)
                       InkWell(
-                        onTap: () => context.go('/doctors/${feedback.doctorId}'),
-                        child: Text('Dr. ${feedback.doctorName}',
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                        onTap: () => context.push(
+                            feedback.isAboutClinic ? '/clinics/${feedback.clinicId}' : '/doctors/${feedback.doctorId}'),
+                        child: Text(subject,
+                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
                       )
                     else
                       Wrap(
@@ -105,23 +116,24 @@ class _FeedbackItemState extends State<FeedbackItem> {
             ],
           ),
           const SizedBox(height: 8),
-          if (draft == null)
-            Text(feedback.text)
-          else ...[
+          if (draft == null) ...[
+            if (feedback.rating != null) Stars(value: feedback.rating!.toDouble(), size: 16),
+            if (feedback.text != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(feedback.text!)),
+          ] else ...[
+            StarInput(value: _draftStars, onChanged: (stars) => setState(() => _draftStars = stars)),
             TextField(
               controller: draft,
               autofocus: true,
               maxLines: 5,
               minLines: 3,
               maxLength: maxFeedbackLength,
-              decoration: const InputDecoration(labelText: 'Your feedback'),
-              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Your review (optional)'),
             ),
             Wrap(
               spacing: 8,
               children: [
                 FilledButton(
-                  onPressed: _busy || draft.text.trim().isEmpty ? null : _save,
+                  onPressed: _busy || _draftStars == null ? null : _save,
                   child: Text(_busy ? 'Saving…' : 'Save'),
                 ),
                 OutlinedButton(
@@ -138,7 +150,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
           if (isOwn && draft == null)
             _confirming
                 ? ConfirmBox(
-                    question: 'Delete this feedback? This cannot be undone.',
+                    question: 'Delete this review? This cannot be undone.',
                     confirmLabel: 'Delete',
                     busyLabel: 'Deleting…',
                     busy: _busy,
@@ -148,7 +160,10 @@ class _FeedbackItemState extends State<FeedbackItem> {
                 : Row(
                     children: [
                       TextButton(
-                        onPressed: () => setState(() => _draft = TextEditingController(text: feedback.text)),
+                        onPressed: () => setState(() {
+                          _draft = TextEditingController(text: feedback.text);
+                          _draftStars = feedback.rating;
+                        }),
                         child: const Text('Edit'),
                       ),
                       TextButton(

@@ -7,7 +7,7 @@ import '../utils/paged_list.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback_item.dart';
 
-/// All the feedback the signed-in user wrote, newest first, to read again, edit or delete.
+/// All the ratings and reviews the signed-in user wrote about doctors and clinics, newest first.
 class MyFeedbackScreen extends StatefulWidget {
   const MyFeedbackScreen({super.key});
 
@@ -26,7 +26,7 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('My feedback')),
+        appBar: AppBar(title: const Text('My reviews')),
         body: ListenableBuilder(
           listenable: _list,
           builder: (context, _) {
@@ -35,14 +35,14 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
               onRefresh: _list.reload,
               children: [
                 if (items != null)
-                  Hint('${_list.totalItems} ${_list.totalItems == 1 ? 'feedback' : 'feedbacks'} you left about doctors',
+                  Hint('${_list.totalItems} ${_list.totalItems == 1 ? 'review' : 'reviews'} you left about doctors and clinics',
                       padding: EdgeInsets.zero),
                 ErrorMessage(_list.error),
                 if (items == null && _list.error == null) const Hint('Loading your feedback…'),
                 if (items != null && items.isEmpty)
                   EmptyState(
-                    'You have not left any feedback yet.',
-                    hint: "Open a doctor's page after a visit to share how it went.",
+                    'You have not rated anyone yet.',
+                    hint: "Open a doctor's or clinic's page after a visit to share how it went.",
                     action: OutlinedButton(onPressed: () => context.go('/doctors'), child: const Text('Find a doctor')),
                   ),
                 if (items != null && items.isNotEmpty)
@@ -53,7 +53,7 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
                           FeedbackItem(
                             key: ValueKey(feedback.id),
                             feedback: feedback,
-                            showDoctor: true,
+                            showSubject: true,
                             onChanged: _list.changed,
                             onDeleted: _list.removed,
                           ),

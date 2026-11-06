@@ -1,14 +1,21 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { GuestOnly, RequireAuth } from './auth/RouteGuards';
 import Layout from './components/Layout';
+import AboutPage from './pages/AboutPage';
+import AdminPage from './pages/AdminPage';
 import AppointmentsPage from './pages/AppointmentsPage';
 import BookingPage from './pages/BookingPage';
+import ClinicFormPage from './pages/ClinicFormPage';
+import ClinicPage from './pages/ClinicPage';
+import ClinicsPage from './pages/ClinicsPage';
 import DoctorEditPage from './pages/DoctorEditPage';
 import DoctorPage from './pages/DoctorPage';
 import DoctorRegistrationPage from './pages/DoctorRegistrationPage';
 import DoctorsPage from './pages/DoctorsPage';
 import HomePage from './pages/HomePage';
+import MyClinicsPage from './pages/MyClinicsPage';
 import MyFeedbackPage from './pages/MyFeedbackPage';
+import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import SignInPage from './pages/SignInPage';
 import SignUpPage from './pages/SignUpPage';
@@ -20,20 +27,29 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/sign-in" element={<GuestOnly><SignInPage /></GuestOnly>} />
         <Route path="/sign-up" element={<GuestOnly><SignUpPage /></GuestOnly>} />
         <Route path="/sign-up/doctor"
                element={<GuestOnly redirectTo="/doctor-registration"><SignUpPage asDoctor /></GuestOnly>} />
-        <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+        {/* Administrators reach only the pages marked allowAdmin, and the admin page; the rest send them there. */}
+        <Route path="/profile" element={<RequireAuth allowAdmin><ProfilePage /></RequireAuth>} />
         <Route path="/doctor-registration" element={<RequireAuth><DoctorRegistrationPage /></RequireAuth>} />
         <Route path="/doctor-profile/edit" element={<RequireAuth><DoctorEditPage /></RequireAuth>} />
         <Route path="/doctors" element={<RequireAuth><DoctorsPage /></RequireAuth>} />
-        <Route path="/doctors/:doctorId" element={<RequireAuth><DoctorPage /></RequireAuth>} />
+        <Route path="/doctors/:doctorId" element={<RequireAuth allowAdmin><DoctorPage /></RequireAuth>} />
         <Route path="/doctors/:doctorId/book" element={<RequireAuth><BookingPage /></RequireAuth>} />
         <Route path="/appointments" element={<RequireAuth><AppointmentsPage /></RequireAuth>} />
         <Route path="/feedback" element={<RequireAuth><MyFeedbackPage /></RequireAuth>} />
         <Route path="/visits" element={<RequireAuth><VisitsPage /></RequireAuth>} />
         <Route path="/visits/:appointmentId" element={<RequireAuth><VisitPage /></RequireAuth>} />
+        <Route path="/clinics" element={<RequireAuth><ClinicsPage /></RequireAuth>} />
+        <Route path="/clinics/new" element={<RequireAuth><ClinicFormPage /></RequireAuth>} />
+        <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />
+        <Route path="/clinics/:clinicId/edit" element={<RequireAuth><ClinicFormPage /></RequireAuth>} />
+        <Route path="/my-clinics" element={<RequireAuth><MyClinicsPage /></RequireAuth>} />
+        <Route path="/notifications" element={<RequireAuth allowAdmin><NotificationsPage /></RequireAuth>} />
+        <Route path="/admin" element={<RequireAuth role="ADMIN"><AdminPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

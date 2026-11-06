@@ -72,6 +72,15 @@ public final class ServicesStub {
      * Adds a user who is a doctor with one specialization, working 09:00 to 12:00 in Almaty from Monday to
      * Friday, and returns their id.
      */
+    /** Adds a clinic managed by adminId, active or not, and returns its id. */
+    public UUID addClinic(String name, boolean active, UUID adminId) {
+        UUID id = UUID.randomUUID();
+        resources.put("/internal/v1/clinics/" + id, """
+                {"id": "%s", "name": "%s", "status": "%s", "adminIds": ["%s"]}
+                """.formatted(id, name, active ? "ACTIVE" : "INACTIVE", adminId));
+        return id;
+    }
+
     public UUID addDoctor(String firstName, String lastName, int specializationId, String specializationName) {
         UUID id = addUser(firstName, lastName);
         resources.put(DOCTORS_PATH + id, """

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
+import { clinicApi } from '../api/clinicApi';
 import { doctorApi } from '../api/doctorApi';
 import { tokenStorage } from '../api/tokenStorage';
 import ErrorMessage from '../components/ErrorMessage';
@@ -12,13 +13,15 @@ import {
 import { doctorPath } from '../utils/doctors';
 
 /**
- * A doctor's week of slots, to book one. With ?appointment={id} it moves that appointment to another slot
- * instead.
+ * A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at
+ * (?clinic={id} picks it). With ?appointment={id} it moves that appointment to another slot at the same place.
  */
 export default function BookingPage() {
   const { doctorId } = useParams();
   const [searchParams] = useSearchParams();
   const rescheduleId = searchParams.get('appointment');
+  const [clinicId, setClinicId] = useState(searchParams.get('clinic'));
+  const [clinics, setClinics] = useState([]);
   const navigate = useNavigate();
   const isOwnSchedule = doctorId === tokenStorage.getUserId();
 
@@ -44,6 +47,8 @@ export default function BookingPage() {
         setSpecializationId(String(loadedDoctor.specializations[0]?.id ?? ''));
         if (loadedAppointment) {
           setAppointment(loadedAppointment);
+          // An appointment stays at its place when it moves.
+          setClinicId(loadedAppointment.clinicId);
           setNotes(loadedAppointment.notes ?? '');
           setWeekStart(startOfWeek(new Date(loadedAppointment.startTime)));
         }
@@ -53,6 +58,16 @@ export default function BookingPage() {
       current = false;
     };
   }, [doctorId, rescheduleId]);
+
+  useEffect(() => {
+    let current = true;
+    clinicApi.getDoctorClinics(doctorId)
+      .then((loaded) => current && setClinics(loaded.filter((membership) => membership.clinicStatus === 'ACTIVE')))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [doctorId]);
 
   // On narrow screens the panel is under the calendar, out of sight of the slot that was picked.
   useEffect(() => {
@@ -64,13 +79,14 @@ export default function BookingPage() {
   useEffect(() => {
     let current = true;
     setSlots(null);
-    appointmentApi.getSlots(doctorId, weekStart, addDays(weekStart, 7))
+    setSelected(null);
+    appointmentApi.getSlots(doctorId, weekStart, addDays(weekStart, 7), clinicId ?? undefined)
       .then((loaded) => current && setSlots(loaded))
       .catch((e) => current && setError(e));
     return () => {
       current = false;
     };
-  }, [doctorId, weekStart, slotsVersion]);
+  }, [doctorId, clinicId, weekStart, slotsVersion]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -80,12 +96,13 @@ export default function BookingPage() {
       const changes = { startTime: selected.startTime, notes: notes.trim() || null };
       const saved = appointment
         ? await appointmentApi.updateAppointment(appointment.id, changes)
-        : await appointmentApi.createAppointment({ ...changes, doctorId, specializationId: Number(specializationId) });
+        : await appointmentApi.createAppointment({ ...changes, doctorId, clinicId, specializationId: Number(specializationId) });
       const start = new Date(saved.startTime);
       navigate(`/appointments?view=week&date=${toDateKey(start)}`, {
         state: {
           message: `${appointment ? 'Moved to' : 'Booked for'} ${formatLongDate(start)}, `
-            + `${formatTimeRange(start, new Date(saved.endTime))}, with Dr. ${saved.doctorName}.`,
+            + `${formatTimeRange(start, new Date(saved.endTime))}, with Dr. ${saved.doctorName}`
+            + `${saved.clinicName ? ` at ${saved.clinicName}` : ''}.`,
         },
       });
     } catch (e) {
@@ -127,7 +144,12 @@ export default function BookingPage() {
       onClick: bookable ? () => setSelected(slot) : undefined,
     };
   });
-  const dayNote = (day) => (doctor.daysOff.includes(dayOfWeek(day)) && !items.some((item) => isSameDay(item.start, day))
+  const clinic = clinics.find((membership) => membership.clinicId === clinicId);
+  // The place's own hours and time zone: the clinic's, or the doctor's practice.
+  const place = clinic
+    ? { daysOff: clinic.daysOff, timeZone: clinic.timeZone, hours: clinic.workingHours, address: clinic.clinicAddress }
+    : { daysOff: doctor.daysOff, timeZone: doctor.timeZone, hours: doctor.workingHours, address: doctor.address };
+  const dayNote = (day) => (place.daysOff.includes(dayOfWeek(day)) && !items.some((item) => isSameDay(item.start, day))
     ? 'Day off' : null);
   const isCurrentWeek = weekStart <= startOfWeek(new Date());
   const specialization = doctor.specializations.find((s) => String(s.id) === specializationId);
@@ -147,12 +169,24 @@ export default function BookingPage() {
               )}
           </h1>
           <p className="hint hint-flush">
-            {doctor.specializations.map((s) => s.name).join(', ')} · {doctor.address.street} {doctor.address.houseNumber},{' '}
-            {doctor.address.city}
+            {doctor.specializations.map((s) => s.name).join(', ')} · {clinic ? `${clinic.clinicName}, ` : ''}
+            {place.address.street} {place.address.houseNumber}, {place.address.city}
           </p>
         </div>
         <Link to={appointment ? '/appointments' : '/doctors'} className="button button-secondary">Back</Link>
       </div>
+
+      {clinics.length > 0 && (
+        <div className="place-picker" role="group" aria-label="Where">
+          {(appointment ? [clinic ?? null] : [null, ...clinics]).map((option) => (
+            <button key={option?.clinicId ?? 'own'} type="button" aria-pressed={(option?.clinicId ?? null) === (clinicId ?? null)}
+                    disabled={Boolean(appointment)} onClick={() => setClinicId(option?.clinicId ?? null)}>
+              {option ? option.clinicName : 'Own practice'}
+              <small>{option ? option.clinicAddress.city : doctor.address.city}</small>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="calendar-nav">
         <button type="button" className="button button-secondary" onClick={() => setWeekStart(startOfWeek(new Date()))}>
@@ -170,10 +204,10 @@ export default function BookingPage() {
           <span className="legend-item legend-taken">Booked</span>
         </div>
       </div>
-      {doctor.timeZone !== browserTimeZone && (
+      {place.timeZone !== browserTimeZone && (
         <p className="hint hint-flush">
-          Times are in your time zone, {browserTimeZone}. The doctor works {doctor.workingHours.start} –{' '}
-          {doctor.workingHours.end} in {doctor.timeZone}.
+          Times are in your time zone, {browserTimeZone}. The doctor works {place.hours.start} –{' '}
+          {place.hours.end} in {place.timeZone} there.
         </p>
       )}
 
@@ -197,6 +231,10 @@ export default function BookingPage() {
             <form className="form" onSubmit={handleSubmit}>
               <h2>{formatLongDate(new Date(selected.startTime))}</h2>
               <p className="booking-time">{formatTimeRange(new Date(selected.startTime), new Date(selected.endTime))}</p>
+              <p className="hint hint-flush">
+                {clinic ? clinic.clinicName : 'Own practice'} · {place.address.street} {place.address.houseNumber},{' '}
+                {place.address.city}
+              </p>
               {appointment ? (
                 <p className="hint hint-flush">{appointment.specializationName}</p>
               ) : doctor.specializations.length > 1 ? (

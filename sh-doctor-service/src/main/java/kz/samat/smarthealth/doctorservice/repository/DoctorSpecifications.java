@@ -41,6 +41,9 @@ public final class DoctorSpecifications {
                 conditions.add(builder.equal(builder.lower(root.get("address").get("country")),
                         filter.getCountry().trim().toLowerCase(Locale.ROOT)));
             }
+            if (filter.getStatus() != null) {
+                conditions.add(builder.equal(root.get("status"), filter.getStatus()));
+            }
             if (StringUtils.hasText(filter.getCity())) {
                 conditions.add(builder.like(builder.lower(root.get("address").get("city")),
                         contains(filter.getCity().trim().toLowerCase(Locale.ROOT)), ESCAPE));

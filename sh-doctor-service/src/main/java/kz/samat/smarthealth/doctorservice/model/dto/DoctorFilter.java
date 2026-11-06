@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.doctorservice.model.dto;
 
 import jakarta.validation.constraints.Size;
+import kz.samat.smarthealth.doctorservice.model.entity.DoctorStatus;
 import lombok.Data;
 
 /** What to narrow the list of doctors to; every field is optional and they combine. */
@@ -20,4 +21,7 @@ public class DoctorFilter {
     /** Part of the city's name, in any case. */
     @Size(max = 100)
     private String city;
+
+    /** For administrators only, such as PENDING to find doctors waiting for approval; others always get ACTIVE. */
+    private DoctorStatus status;
 }

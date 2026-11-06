@@ -31,6 +31,10 @@ jwt:
   access-token-ttl: 1h
   refresh-token-ttl: 7d
 
+admin:
+  # Comma-separated sign-up emails of the platform's administrators, such as admin@example.com.
+  emails: ${ADMIN_EMAILS:}
+
 minio:
   url: ${MINIO_URL:http://localhost:9000}
   # MinIO's default credentials, for a local MinIO only.

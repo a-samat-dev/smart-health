@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../api/doctor_api.dart';
 import '../api/user_api.dart';
 import '../auth/auth.dart';
+import '../auth/current_user.dart';
 import '../models/doctor.dart';
 import '../models/user.dart';
 import '../utils/dates.dart';
@@ -12,8 +13,10 @@ import '../utils/files.dart';
 import '../utils/profile_pictures.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/doctor_clinics.dart';
 import '../widgets/file_viewer.dart';
 import '../widgets/phone_field.dart';
+import '../widgets/status_badge.dart';
 
 /// Your account, with editing, your picture, and your doctor profile or a way to become a doctor.
 class ProfileScreen extends StatefulWidget {
@@ -85,10 +88,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : _editing
               ? _ProfileForm(
                   profile: profile,
-                  onSaved: (updated) => setState(() {
-                    _profile = updated;
-                    _editing = false;
-                  }),
+                  onSaved: (updated) {
+                    setState(() {
+                      _profile = updated;
+                      _editing = false;
+                    });
+                    // The menu shows the name too.
+                    CurrentUser.instance.reload();
+                  },
                   onCancel: () => setState(() => _editing = false),
                 )
               : PageBody(
@@ -109,18 +116,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               'Date of birth',
                               profile.dateOfBirth == null ? const EmptyValue('Not set') : Text(formatDate(profile.dateOfBirth!))
                             ),
-                            ('Account type', Text(profile.isDoctor ? 'Doctor' : 'Patient')),
+                            (
+                              'Account type',
+                              Text(profile.isAdmin
+                                  ? 'Administrator'
+                                  : [profile.isDoctor ? 'Doctor' : 'Patient', if (profile.isClinicAdmin) 'Clinic admin']
+                                      .join(', '))
+                            ),
                             ('Member since', Text(formatDate(profile.createdAt))),
                           ]),
                         ],
                       ),
                     ),
-                    if (profile.isDoctor)
+                    // Administrators only administer, so they cannot register as doctors.
+                    if (profile.isAdmin)
+                      SectionCard(
+                        title: 'You are an administrator',
+                        subtitle: 'You activate new doctors and clinics, and deactivate them when needed.',
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: FilledButton(onPressed: () => context.go('/admin'), child: const Text('Activation requests')),
+                        ),
+                      )
+                    else if (profile.isDoctor) ...[
                       _DoctorDetails(
                         key: ValueKey(_doctorVersion),
                         userId: profile.id,
                         onEdit: () => _openDoctorScreen('/profile/doctor-edit'),
-                      )
+                      ),
+                      DoctorClinics(key: ValueKey('clinics$_doctorVersion')),
+                    ]
                     else
                       SectionCard(
                         title: 'Are you a doctor?',
@@ -360,6 +385,12 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (doctor.status != 'ACTIVE') ...[
+                  Align(alignment: Alignment.centerLeft, child: StatusBadge(doctor.status)),
+                  Hint(doctor.status == 'PENDING'
+                      ? 'An administrator is checking your license. Patients can find and book you once it is approved.'
+                      : 'Your profile was deactivated: patients cannot find or book you. Contact support to find out why.'),
+                ],
                 Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(s.name)]),
                 const SizedBox(height: 8),
                 DetailsList([

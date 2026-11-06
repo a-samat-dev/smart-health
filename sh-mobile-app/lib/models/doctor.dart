@@ -41,6 +41,7 @@ class Doctor {
     required this.workEnd,
     required this.daysOff,
     required this.timeZone,
+    required this.status,
     required this.createdAt,
   });
 
@@ -61,6 +62,7 @@ class Doctor {
       workEnd: _hoursAndMinutes(hours['end'] as String),
       daysOff: (json['daysOff'] as List<dynamic>).cast<String>(),
       timeZone: json['timeZone'] as String,
+      status: json['status'] as String? ?? 'ACTIVE',
       createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
     );
   }
@@ -81,6 +83,9 @@ class Doctor {
   /// MONDAY to SUNDAY.
   final List<String> daysOff;
   final String timeZone;
+
+  /// PENDING until an administrator approves the doctor, ACTIVE, or INACTIVE once deactivated.
+  final String status;
   final DateTime createdAt;
 
   String get fullName => '$firstName $lastName';

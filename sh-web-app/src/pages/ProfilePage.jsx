@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { userApi } from '../api/userApi';
+import { useAuth } from '../auth/AuthContext';
+import DoctorClinics from '../components/DoctorClinics';
 import DoctorDetails from '../components/DoctorDetails';
 import ErrorMessage from '../components/ErrorMessage';
 import FormField from '../components/FormField';
@@ -23,6 +25,8 @@ function toForm(profile) {
 }
 
 export default function ProfilePage() {
+  const { reloadProfile } = useAuth();
+  const { hash } = useLocation();
   const [profile, setProfile] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [form, setForm] = useState(null);
@@ -38,6 +42,27 @@ export default function ProfilePage() {
       current = false;
     };
   }, []);
+
+  // Links such as /profile#clinics, from a notification, point at a section that appears once the profile loads.
+  // The sections around it load after that and move it, so it is followed until the page settles.
+  useEffect(() => {
+    const target = profile && hash && document.getElementById(hash.slice(1));
+    if (!target) {
+      return undefined;
+    }
+    let top = null;
+    const follow = setInterval(() => {
+      if (target.offsetTop !== top) {
+        top = target.offsetTop;
+        target.scrollIntoView();
+      }
+    }, 100);
+    const settled = setTimeout(() => clearInterval(follow), 1500);
+    return () => {
+      clearInterval(follow);
+      clearTimeout(settled);
+    };
+  }, [profile, hash]);
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
@@ -55,6 +80,8 @@ export default function ProfilePage() {
       });
       setProfile(updated);
       setForm(null);
+      // The menu shows the name too.
+      reloadProfile();
     } catch (error) {
       setSaveError(error);
     } finally {
@@ -106,7 +133,7 @@ export default function ProfilePage() {
             Edit profile
           </button>
         </div>
-        <ProfilePictureEditor profile={profile} onChange={setProfile} />
+        <ProfilePictureEditor profile={profile} onChange={(changed) => { setProfile(changed); reloadProfile(); }} />
         <dl className="details">
           <dt>Email</dt>
           <dd>{profile.email}</dd>
@@ -119,13 +146,26 @@ export default function ProfilePage() {
           <dt>Date of birth</dt>
           <dd>{profile.dateOfBirth ? formatDate(profile.dateOfBirth) : <span className="empty">Not set</span>}</dd>
           <dt>Account type</dt>
-          <dd>{profile.type === 'DOCTOR' ? 'Doctor' : 'Patient'}</dd>
+          <dd>
+            {profile.roles?.includes('ADMIN') ? 'Administrator' : [profile.type === 'DOCTOR' ? 'Doctor' : 'Patient',
+              profile.roles?.includes('CLINIC_ADMIN') && 'Clinic admin'].filter(Boolean).join(', ')}
+          </dd>
           <dt>Member since</dt>
           <dd>{new Date(profile.createdAt).toLocaleDateString()}</dd>
         </dl>
       </section>
       <section className="card">
-        {profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
+        {profile.roles?.includes('ADMIN') && (
+          // Administrators only administer, so they cannot register as doctors.
+          <div className="card-header">
+            <div>
+              <h2>You are an administrator</h2>
+              <p className="hint hint-flush">You activate new doctors and clinics, and deactivate them when needed.</p>
+            </div>
+            <Link to="/admin" className="button">Activation requests</Link>
+          </div>
+        )}
+        {!profile.roles?.includes('ADMIN') && (profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
           <div className="card-header">
             <div>
               <h2>Are you a doctor?</h2>
@@ -133,8 +173,13 @@ export default function ProfilePage() {
             </div>
             <Link to="/doctor-registration" className="button">Register as a doctor</Link>
           </div>
-        )}
+        ))}
       </section>
+      {profile.type === 'DOCTOR' && (
+        <section className="card" id="clinics">
+          <DoctorClinics />
+        </section>
+      )}
     </div>
   );
 }

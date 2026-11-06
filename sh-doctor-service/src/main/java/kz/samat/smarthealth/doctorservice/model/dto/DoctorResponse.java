@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.SortedSet;
 import java.util.UUID;
 
+import kz.samat.smarthealth.doctorservice.model.entity.DoctorStatus;
 import lombok.Data;
 
 @Data
@@ -35,6 +36,9 @@ public class DoctorResponse {
     private SortedSet<DayOfWeek> daysOff;
 
     private String timeZone;
+
+    /** PENDING until an administrator approves the doctor; only ACTIVE doctors are listed and bookable. */
+    private DoctorStatus status;
 
     private Instant createdAt;
 

@@ -23,7 +23,9 @@ public class FallbackController {
             "doctor-service", "Doctor service",
             "appointment-service", "Appointment service",
             "feedback-service", "Feedback service",
-            "medical-record-service", "Medical record service");
+            "medical-record-service", "Medical record service",
+            "clinic-service", "Clinic service",
+            "notification-service", "Notification service");
 
     @RequestMapping("/{service}")
     public ResponseEntity<ApiError> serviceUnavailable(@PathVariable String service, ServerWebExchange exchange) {

@@ -44,6 +44,8 @@ public class JwtService {
                 .issuer(properties.issuer())
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
+                // The gateway passes these on as X-User-Roles. A role given later shows in the next token.
+                .claim("roles", user.getRoles().stream().sorted().map(Enum::name).toList())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.accessTokenTtl())))
                 .signWith(signingKey, Jwts.SIG.RS256)

@@ -16,7 +16,9 @@ import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentFilter;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentPageResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.CreateAppointmentRequest;
+import kz.samat.smarthealth.appointmentservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.appointmentservice.model.dto.DoctorDto;
+import kz.samat.smarthealth.appointmentservice.model.dto.Schedule;
 import kz.samat.smarthealth.appointmentservice.model.dto.UpdateAppointmentRequest;
 import kz.samat.smarthealth.appointmentservice.model.entity.Appointment;
 import kz.samat.smarthealth.appointmentservice.repository.AppointmentRepository;
@@ -48,13 +50,18 @@ public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
     private final DoctorClient doctorClient;
+    private final ClinicClient clinicClient;
     private final UserClient userClient;
     private final AppointmentProperties properties;
     private final ModelMapper modelMapper;
 
-    /** Books one of the doctor's free slots for the client. */
+    /** Books one of the doctor's free slots for the client. Administrators only administer, so they cannot book. */
     @Transactional
-    public AppointmentResponse createAppointment(UUID clientId, CreateAppointmentRequest request) {
+    public AppointmentResponse createAppointment(CurrentUser currentUser, CreateAppointmentRequest request) {
+        if (currentUser.isAdmin()) {
+            throw new ForbiddenException("Administrators cannot book appointments");
+        }
+        UUID clientId = currentUser.id();
         if (request.getDoctorId().equals(clientId)) {
             throw new BadRequestException("You cannot book an appointment with yourself");
         }
@@ -62,7 +69,8 @@ public class AppointmentService {
         DoctorDto.Specialization specialization = doctor.specialization(request.getSpecializationId())
                 .orElseThrow(() -> new BadRequestException(
                         "The doctor does not offer specialization " + request.getSpecializationId()));
-        Instant endTime = checkSlot(doctor, request.getStartTime());
+        Schedule schedule = schedule(doctor, request.getClinicId());
+        Instant endTime = checkSlot(schedule, request.getStartTime());
         checkTimeIsFree(doctor.userId(), clientId, request.getStartTime(), endTime, null);
 
         Appointment appointment = modelMapper.map(request, Appointment.class);
@@ -71,6 +79,8 @@ public class AppointmentService {
         appointment.setClientId(clientId);
         appointment.setClientName(userClient.getUser(clientId).fullName());
         appointment.setSpecializationName(specialization.name());
+        appointment.setClinicId(schedule.clinicId());
+        appointment.setClinicName(schedule.clinicName());
         // Flushing sets createdAt and updatedAt before the response is built.
         return toResponse(appointmentRepository.saveAndFlush(appointment));
     }
@@ -132,7 +142,7 @@ public class AppointmentService {
         Appointment appointment = findOwnAppointment(id, userId);
         checkNotStarted(appointment);
         DoctorDto doctor = doctorClient.getDoctor(appointment.getDoctorId());
-        Instant endTime = checkSlot(doctor, request.getStartTime());
+        Instant endTime = checkSlot(schedule(doctor, appointment.getClinicId()), request.getStartTime());
         checkTimeIsFree(appointment.getDoctorId(), appointment.getClientId(), request.getStartTime(), endTime,
                 appointment.getId());
 
@@ -161,12 +171,17 @@ public class AppointmentService {
         }
     }
 
-    /** Returns when an appointment starting at the time would end, if the time is one of the doctor's slots. */
-    private Instant checkSlot(DoctorDto doctor, Instant startTime) {
+    /** Where the doctor sees patients: their own practice, or an active clinic they work at. */
+    private Schedule schedule(DoctorDto doctor, UUID clinicId) {
+        return clinicId == null ? doctor.schedule() : clinicClient.getSchedule(clinicId, doctor.userId());
+    }
+
+    /** Returns when an appointment starting at the time would end, if the time is one of the schedule's slots. */
+    private Instant checkSlot(Schedule schedule, Instant startTime) {
         if (!startTime.isAfter(Instant.now())) {
             throw new BadRequestException("The appointment must start in the future");
         }
-        if (!SlotUtils.isSlotStart(doctor, startTime, properties.slotDuration())) {
+        if (!SlotUtils.isSlotStart(schedule, startTime, properties.slotDuration())) {
             throw new BadRequestException("The doctor has no slot starting at " + startTime);
         }
         return startTime.plus(properties.slotDuration());

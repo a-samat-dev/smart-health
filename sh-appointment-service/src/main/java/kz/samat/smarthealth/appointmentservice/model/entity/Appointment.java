@@ -50,6 +50,14 @@ public class Appointment {
     @Column(nullable = false)
     private String specializationName;
 
+    /** The clinic the visit is at; null for the doctor's own practice. */
+    @Column(updatable = false)
+    private UUID clinicId;
+
+    /** Copied from sh-clinic-service when the appointment is booked. */
+    @Column(updatable = false)
+    private String clinicName;
+
     @Column(nullable = false)
     private Instant startTime;
 

@@ -2,6 +2,7 @@ package kz.samat.smarthealth.apigateway;
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -27,12 +28,20 @@ public final class TestTokens {
     }
 
     public static String accessToken(RSAKey key, String issuer, String subject, Instant expiresAt) {
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        return accessToken(key, issuer, subject, expiresAt, List.of());
+    }
+
+    /** A token with a "roles" claim, such as ["DOCTOR", "CLINIC_ADMIN"]. */
+    public static String accessToken(RSAKey key, String issuer, String subject, Instant expiresAt, List<String> roles) {
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .subject(subject)
                 .issueTime(Date.from(expiresAt.minusSeconds(3600)))
-                .expirationTime(Date.from(expiresAt))
-                .build();
+                .expirationTime(Date.from(expiresAt));
+        if (!roles.isEmpty()) {
+            builder.claim("roles", roles);
+        }
+        JWTClaimsSet claims = builder.build();
         SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
         try {
             jwt.sign(new RSASSASigner(key));

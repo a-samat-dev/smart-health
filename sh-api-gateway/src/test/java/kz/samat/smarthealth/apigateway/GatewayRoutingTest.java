@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import kz.samat.smarthealth.apigateway.UpstreamStub.ReceivedRequest;
@@ -31,6 +32,8 @@ class GatewayRoutingTest {
     private static final UpstreamStub appointmentService = UpstreamStub.start();
     private static final UpstreamStub feedbackService = UpstreamStub.start();
     private static final UpstreamStub medicalRecordService = UpstreamStub.start();
+    private static final UpstreamStub clinicService = UpstreamStub.start();
+    private static final UpstreamStub notificationService = UpstreamStub.start();
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final String userId = UUID.randomUUID().toString();
@@ -48,6 +51,8 @@ class GatewayRoutingTest {
         registry.add("APPOINTMENT_SERVICE_URL", appointmentService::uri);
         registry.add("FEEDBACK_SERVICE_URL", feedbackService::uri);
         registry.add("MEDICAL_RECORD_SERVICE_URL", medicalRecordService::uri);
+        registry.add("CLINIC_SERVICE_URL", clinicService::uri);
+        registry.add("NOTIFICATION_SERVICE_URL", notificationService::uri);
     }
 
     @AfterAll
@@ -57,6 +62,8 @@ class GatewayRoutingTest {
         appointmentService.stop();
         feedbackService.stop();
         medicalRecordService.stop();
+        clinicService.stop();
+        notificationService.stop();
     }
 
     @BeforeEach
@@ -66,6 +73,8 @@ class GatewayRoutingTest {
         appointmentService.clear();
         feedbackService.clear();
         medicalRecordService.clear();
+        clinicService.clear();
+        notificationService.clear();
     }
 
     @Test
@@ -128,6 +137,45 @@ class GatewayRoutingTest {
         assertThat(send(authorized("/medical-record-service" + record).GET()).statusCode()).isEqualTo(200);
 
         assertThat(medicalRecordService.requests()).containsExactly(new ReceivedRequest("GET", record, userId));
+    }
+
+    /** Anyone can read reviews and ratings of doctors and clinics. */
+    @Test
+    void letsAnyoneReadReviewsAndRatings() throws Exception {
+        String clinicId = UUID.randomUUID().toString();
+        for (String path : List.of("/api/v1/clinics/" + clinicId + "/feedbacks", "/api/v1/clinics/" + clinicId + "/rating",
+                "/api/v1/doctors/" + userId + "/rating")) {
+            assertThat(send(request("/feedback-service" + path).GET()).statusCode()).isEqualTo(200);
+        }
+        assertThat(feedbackService.requests()).hasSize(3);
+    }
+
+    @Test
+    void routesTheClinicAndNotificationServices() throws Exception {
+        assertThat(send(request("/clinic-service/api/v1/clinics").GET()).statusCode()).isEqualTo(401);
+        assertThat(send(authorized("/clinic-service/api/v1/clinics").GET()).statusCode()).isEqualTo(200);
+        assertThat(send(authorized("/notification-service/api/v1/notifications").GET()).statusCode()).isEqualTo(200);
+
+        assertThat(clinicService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/clinics", userId));
+        assertThat(notificationService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/notifications", userId));
+    }
+
+    /** Services trust X-User-Roles to check, for example, that the caller is an admin. */
+    @Test
+    void passesTheTokensRolesAndDropsAnySentByTheClient() throws Exception {
+        String token = TestTokens.accessToken(TestTokens.SIGNING_KEY, issuer, userId, Instant.now().plus(Duration.ofHours(1)),
+                List.of("DOCTOR", "CLINIC_ADMIN"));
+
+        send(request("/clinic-service/api/v1/clinics").header("Authorization", "Bearer " + token)
+                .header("X-User-Roles", "ADMIN").GET());
+        send(authorized("/clinic-service/api/v1/clinics").header("X-User-Roles", "ADMIN").GET());
+        send(request("/feedback-service/api/v1/clinics/" + userId + "/rating").header("X-User-Roles", "ADMIN").GET());
+
+        assertThat(clinicService.requests()).containsExactly(
+                new ReceivedRequest("GET", "/api/v1/clinics", userId, "DOCTOR,CLINIC_ADMIN"),
+                new ReceivedRequest("GET", "/api/v1/clinics", userId, null));
+        assertThat(feedbackService.requests()).containsExactly(
+                new ReceivedRequest("GET", "/api/v1/clinics/" + userId + "/rating", null, null));
     }
 
     @Test

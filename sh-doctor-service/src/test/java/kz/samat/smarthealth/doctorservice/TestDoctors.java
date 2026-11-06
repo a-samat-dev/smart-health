@@ -10,7 +10,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.doctorservice.controller.DoctorController.USER_ID_HEADER;
+import static kz.samat.smarthealth.doctorservice.controller.DoctorController.USER_ROLES_HEADER;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Registers doctors through the API for tests. */
@@ -65,11 +68,31 @@ public final class TestDoctors {
                 .header(USER_ID_HEADER, userId));
     }
 
-    /** Registers the user as a doctor with {@link #doctorJson()} and returns the profile. */
+    /**
+     * Registers the user as a doctor with {@link #doctorJson()}, has an administrator approve them, and returns
+     * the profile as registered.
+     */
     public static String registerDoctor(MockMvc mvc, UUID userId) throws Exception {
-        return register(mvc, userId, doctorJson(), pdf("license"))
+        String doctor = register(mvc, userId, doctorJson(), pdf("license"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
+        approve(mvc, userId);
+        return doctor;
+    }
+
+    /** Sets the doctor's status as an administrator, such as ACTIVE to approve them. */
+    public static ResultActions setStatus(MockMvc mvc, UUID doctorId, String status) throws Exception {
+        return mvc.perform(put("/api/v1/doctors/{id}/status", doctorId)
+                .header(USER_ID_HEADER, UUID.randomUUID())
+                .header(USER_ROLES_HEADER, "ADMIN")
+                .contentType(APPLICATION_JSON)
+                .content("""
+                        {"status": "%s"}
+                        """.formatted(status)));
+    }
+
+    public static void approve(MockMvc mvc, UUID doctorId) throws Exception {
+        setStatus(mvc, doctorId, "ACTIVE").andExpect(status().isOk());
     }
 
     public static <T> T field(String json, String path) {

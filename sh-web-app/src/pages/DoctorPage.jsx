@@ -1,30 +1,99 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { clinicApi } from '../api/clinicApi';
 import { doctorApi } from '../api/doctorApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { useAuth } from '../auth/AuthContext';
 import Avatar from '../components/Avatar';
-import DoctorFeedback from '../components/DoctorFeedback';
 import ErrorMessage from '../components/ErrorMessage';
 import LicenseCertificate from '../components/LicenseCertificate';
+import Reviews from '../components/Reviews';
+import { Stars } from '../components/StarRating';
+import StatusActions from '../components/StatusActions';
+import StatusBadge from '../components/StatusBadge';
+import { describeHours } from '../components/WorkingHoursEditor';
 import { browserTimeZone, DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
 
-/** Everything about one doctor: specializations, practice, contacts, working hours and license. */
+/** For clinic admins: inviting the doctor to one of the active clinics they manage where the doctor does not work. */
+function InviteToClinic({ doctor, clinicsOfDoctor }) {
+  const [clinics, setClinics] = useState(null);
+  const [clinicId, setClinicId] = useState('');
+  const [sent, setSent] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let current = true;
+    clinicApi.getClinics({ managed: true, size: 100 })
+      .then((page) => {
+        if (!current) return;
+        const open = page.items.filter((clinic) => clinic.status === 'ACTIVE'
+          && !clinicsOfDoctor.some((membership) => membership.clinicId === clinic.id));
+        setClinics(open);
+        setClinicId(open[0]?.id ?? '');
+      })
+      .catch((loadError) => current && setError(loadError));
+    return () => {
+      current = false;
+    };
+  }, [clinicsOfDoctor]);
+
+  async function invite(event) {
+    event.preventDefault();
+    setError(null);
+    try {
+      await clinicApi.createRequest(clinicId, doctor.userId, null);
+      setSent(clinics.find((clinic) => clinic.id === clinicId).name);
+    } catch (inviteError) {
+      setError(inviteError);
+    }
+  }
+
+  if (!clinics?.length) return error ? <ErrorMessage error={error} /> : null;
+  return (
+    <form className="panel form" onSubmit={invite}>
+      <h2 className="panel-title">Invite to your clinic</h2>
+      {sent
+        ? <p className="hint-flush">Invitation sent from {sent}. Dr. {doctor.lastName} is notified.</p>
+        : (
+          <div className="form-row form-row-wide-first">
+            <label className="field">
+              <span className="field-label">Clinic</span>
+              <select className="field-input" value={clinicId} onChange={(event) => setClinicId(event.target.value)}>
+                {clinics.map((clinic) => <option key={clinic.id} value={clinic.id}>{clinic.name}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="button field-inline">Invite</button>
+          </div>
+        )}
+      <ErrorMessage error={error} />
+    </form>
+  );
+}
+
+/** Everything about one doctor: specializations, practice, clinics, contacts, working hours, license and reviews. */
 export default function DoctorPage() {
   const { doctorId } = useParams();
   const location = useLocation();
   const [doctor, setDoctor] = useState(null);
   const [error, setError] = useState(null);
+  const [clinics, setClinics] = useState([]);
+  const [rating, setRating] = useState(null);
+  const { hasRole } = useAuth();
   const isYou = doctorId === tokenStorage.getUserId();
+  // Administrators check and activate doctors here; they do not book or review them.
+  const isAdmin = hasRole('ADMIN');
   // Back to the list the doctor was picked from, with its specialization and page.
-  const backTo = location.state?.backTo ?? '/doctors';
+  const backTo = location.state?.backTo ?? (isAdmin ? '/admin' : '/doctors');
 
   useEffect(() => {
     let current = true;
     setDoctor(null);
+    setRating(null);
     setError(null);
     doctorApi.getDoctor(doctorId)
       .then((loaded) => current && setDoctor(loaded))
       .catch((loadError) => current && setError(loadError));
+    clinicApi.getDoctorClinics(doctorId).then((loaded) => current && setClinics(loaded)).catch(() => {});
     return () => {
       current = false;
     };
@@ -53,6 +122,10 @@ export default function DoctorPage() {
         <div className="doctor-hero-text">
           <h1>Dr. {doctor.firstName} {doctor.lastName}</h1>
           <p className="hint-flush">{address.city}, {address.country}</p>
+          <div className="actions">
+            {doctor.status !== 'ACTIVE' && <StatusBadge status={doctor.status} />}
+            {rating && <Stars value={rating.average} count={rating.count} />}
+          </div>
           <div className="chips chips-static">
             {doctor.specializations.map((specialization) => (
               <span key={specialization.id} className="chip">{specialization.name}</span>
@@ -60,9 +133,12 @@ export default function DoctorPage() {
           </div>
         </div>
         <div className="actions doctor-hero-actions">
-          {isYou
-            ? <Link to="/doctor-profile/edit" className="button button-secondary">Edit doctor profile</Link>
-            : <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
+          {isAdmin && (
+            <StatusActions status={doctor.status}
+                           onSetStatus={async (status) => setDoctor(await doctorApi.updateStatus(doctor.userId, status))} />
+          )}
+          {isYou && <Link to="/doctor-profile/edit" className="button button-secondary">Edit doctor profile</Link>}
+          {!isYou && !isAdmin && <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
           <Link to={backTo} className="button button-secondary">Back</Link>
         </div>
       </div>
@@ -81,8 +157,34 @@ export default function DoctorPage() {
             </dl>
           </section>
 
+          {clinics.length > 0 && (
+            <section className="panel" aria-labelledby="clinics-heading">
+              <h2 id="clinics-heading" className="panel-title">Also sees patients at</h2>
+              <ul className="item-list">
+                {clinics.map((membership) => (
+                  <li key={membership.clinicId} className="item">
+                    <div className="item-main">
+                      <p className="item-title"><Link to={`/clinics/${membership.clinicId}`}>{membership.clinicName}</Link></p>
+                      <p className="item-meta">{membership.clinicAddress.street} {membership.clinicAddress.houseNumber}, {membership.clinicAddress.city}</p>
+                      <p className="item-meta">{describeHours(membership)}</p>
+                    </div>
+                    {!isYou && !isAdmin && membership.clinicStatus === 'ACTIVE' && (
+                      <Link to={`/doctors/${doctor.userId}/book?clinic=${membership.clinicId}`} className="button button-secondary">
+                        Book here
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!isYou && hasRole('CLINIC_ADMIN') && doctor.status === 'ACTIVE' && (
+            <InviteToClinic doctor={doctor} clinicsOfDoctor={clinics} />
+          )}
+
           <section className="panel" aria-labelledby="hours-heading">
-            <h2 id="hours-heading" className="panel-title">Working hours</h2>
+            <h2 id="hours-heading" className="panel-title">Hours at their own practice</h2>
             <ul className="week-hours">
               {DAYS_OF_WEEK.map((day) => {
                 const isDayOff = doctor.daysOff.includes(day);
@@ -107,7 +209,10 @@ export default function DoctorPage() {
         <LicenseCertificate doctor={doctor} />
       </div>
 
-      <DoctorFeedback doctor={doctor} isYou={isYou} />
+      {doctor.status === 'ACTIVE' && (
+        <Reviews about={{ doctorId: doctor.userId }} name={`Dr. ${doctor.lastName}`} canReview={!isYou && !isAdmin}
+                 onRating={setRating} />
+      )}
     </section>
   );
 }

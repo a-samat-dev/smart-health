@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.feedbackservice.controller.FeedbackController.USER_ID_HEADER;
+import static kz.samat.smarthealth.feedbackservice.controller.FeedbackController.USER_ROLES_HEADER;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -45,6 +46,7 @@ class FeedbackControllerTest {
     static void services(DynamicPropertyRegistry registry) {
         registry.add("services.user-service", services::uri);
         registry.add("services.doctor-service", services::uri);
+        registry.add("services.clinic-service", services::uri);
     }
 
     @AfterAll
@@ -65,11 +67,16 @@ class FeedbackControllerTest {
         return services.addUser("Dana", "Omarova");
     }
 
+    /** Four stars and the text about the doctor. */
     private ResultActions leave(UUID authorId, UUID doctorId, String text) throws Exception {
+        return rate(authorId, "doctorId", doctorId, 4, text);
+    }
+
+    private ResultActions rate(UUID authorId, String about, UUID id, int rating, String text) throws Exception {
         return mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, authorId).contentType(APPLICATION_JSON)
                 .content("""
-                        {"doctorId": "%s", "text": "%s"}
-                        """.formatted(doctorId, text)));
+                        {"%s": "%s", "rating": %d, "text": %s}
+                        """.formatted(about, id, rating, text == null ? "null" : "\"" + text + "\"")));
     }
 
     private String leftFeedbackId(UUID authorId, UUID doctorId, String text) throws Exception {
@@ -82,7 +89,7 @@ class FeedbackControllerTest {
     class Writing {
 
         @Test
-        void savesTheFeedbackWithNamesAndNoRating() throws Exception {
+        void savesTheRatingAndReviewWithNames() throws Exception {
             UUID doctorId = newDoctor();
             UUID authorId = newPatient();
 
@@ -93,7 +100,8 @@ class FeedbackControllerTest {
                     .andExpect(jsonPath("$.doctorId").value(doctorId.toString()))
                     .andExpect(jsonPath("$.doctorName").value("Aigerim Nurlanova"))
                     .andExpect(jsonPath("$.text").value("Listened carefully and explained everything."))
-                    .andExpect(jsonPath("$.rating").value(nullValue()))
+                    .andExpect(jsonPath("$.rating").value(4))
+                    .andExpect(jsonPath("$.clinicId").value(nullValue()))
                     .andExpect(jsonPath("$.createdAt").isNotEmpty())
                     .andExpect(jsonPath("$.updatedAt").isNotEmpty());
 
@@ -107,6 +115,21 @@ class FeedbackControllerTest {
         }
 
         @Test
+        void administratorsCannotLeaveFeedback() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID adminId = newPatient();
+
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"doctorId": "%s", "rating": 1, "text": "Not great"}
+                                    """.formatted(doctorId)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Administrators cannot leave feedback"));
+
+            mvc.perform(get("/api/v1/doctors/{id}/feedbacks", doctorId)).andExpect(jsonPath("$.items", hasSize(0)));
+        }
+
+        @Test
         void rejectsFeedbackAboutYourself() throws Exception {
             UUID doctorId = newDoctor();
 
@@ -116,10 +139,18 @@ class FeedbackControllerTest {
         }
 
         @Test
-        void rejectsEmptyText() throws Exception {
-            leave(newPatient(), newDoctor(), "   ")
+        void aReviewIsOptionalButTheRatingIsNot() throws Exception {
+            rate(newPatient(), "doctorId", newDoctor(), 0, null)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.rating").value(0))
+                    .andExpect(jsonPath("$.text").value(nullValue()));
+            rate(newPatient(), "doctorId", newDoctor(), 6, "   ")
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.details", contains("text: must not be blank")));
+                    .andExpect(jsonPath("$.details", contains("rating: must be less than or equal to 5")));
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).contentType(APPLICATION_JSON)
+                            .content("{\"rating\": 3}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details", contains("aboutOneThing: give either doctorId or clinicId")));
         }
 
         @Test
@@ -141,9 +172,10 @@ class FeedbackControllerTest {
 
             mvc.perform(put("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, authorId).contentType(APPLICATION_JSON)
                             .content("""
-                                    {"text": "Very good, and on time"}
+                                    {"rating": 5, "text": "Very good, and on time"}
                                     """))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rating").value(5))
                     .andExpect(jsonPath("$.text").value("Very good, and on time"));
             mvc.perform(get("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, authorId))
                     .andExpect(jsonPath("$.text").value("Very good, and on time"));
@@ -167,12 +199,67 @@ class FeedbackControllerTest {
 
             mvc.perform(put("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, someoneElse).contentType(APPLICATION_JSON)
                             .content("""
-                                    {"text": "Terrible"}
+                                    {"rating": 0, "text": "Terrible"}
                                     """))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.message").value("You can only change your own feedback"));
             mvc.perform(delete("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, someoneElse))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    class Clinics {
+
+        @Test
+        void usersRateAnActiveClinicAndEveryoneReadsIt() throws Exception {
+            UUID clinicId = services.addClinic("Sunrise Clinic", true, UUID.randomUUID());
+
+            rate(newPatient(), "clinicId", clinicId, 5, "Clean and quick")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.clinicName").value("Sunrise Clinic"))
+                    .andExpect(jsonPath("$.doctorId").value(nullValue()));
+            rate(newPatient(), "clinicId", clinicId, 2, null).andExpect(status().isCreated());
+
+            mvc.perform(get("/api/v1/clinics/{id}/feedbacks", clinicId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalItems").value(2));
+            mvc.perform(get("/api/v1/clinics/{id}/rating", clinicId))
+                    .andExpect(jsonPath("$.average").value(3.5))
+                    .andExpect(jsonPath("$.count").value(2));
+        }
+
+        @Test
+        void refusesAnInactiveClinicAndOneYouManage() throws Exception {
+            UUID admin = newPatient();
+            UUID mine = services.addClinic("My Clinic", true, admin);
+
+            rate(newPatient(), "clinicId", services.addClinic("Closed Clinic", false, UUID.randomUUID()), 5, null)
+                    .andExpect(status().isNotFound());
+            rate(newPatient(), "clinicId", UUID.randomUUID(), 5, null).andExpect(status().isNotFound());
+            rate(admin, "clinicId", mine, 5, null)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("You cannot leave feedback about a clinic you manage"));
+        }
+    }
+
+    @Nested
+    class Ratings {
+
+        @Test
+        void averagesTheDoctorsRatingsLeavingOutFeedbackWithoutOne() throws Exception {
+            UUID doctorId = newDoctor();
+            mvc.perform(get("/api/v1/doctors/{id}/rating", doctorId))
+                    .andExpect(jsonPath("$.average").value(nullValue()))
+                    .andExpect(jsonPath("$.count").value(0));
+
+            rate(newPatient(), "doctorId", doctorId, 5, null);
+            rate(newPatient(), "doctorId", doctorId, 4, null);
+            rate(newPatient(), "doctorId", doctorId, 4, null);
+
+            mvc.perform(get("/api/v1/doctors/{id}/rating", doctorId))
+                    .andExpect(jsonPath("$.average").value(4.3))
+                    .andExpect(jsonPath("$.count").value(3));
         }
     }
 

@@ -4,12 +4,16 @@ import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
+import kz.samat.smarthealth.userservice.model.dto.RoleRequest;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserTypeRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
+import kz.samat.smarthealth.userservice.model.entity.Role;
 import kz.samat.smarthealth.userservice.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,5 +42,16 @@ public class InternalUserController {
     @PutMapping("/{id}/type")
     public UserResponse updateType(@PathVariable UUID id, @Valid @RequestBody UpdateUserTypeRequest request) {
         return userService.updateType(id, request.getType());
+    }
+
+    /** Gives the user a role, such as CLINIC_ADMIN; giving one they have changes nothing. */
+    @PostMapping("/{id}/roles")
+    public UserResponse addRole(@PathVariable UUID id, @Valid @RequestBody RoleRequest request) {
+        return userService.addRole(id, request.getRole());
+    }
+
+    @DeleteMapping("/{id}/roles/{role}")
+    public UserResponse removeRole(@PathVariable UUID id, @PathVariable Role role) {
+        return userService.removeRole(id, role);
     }
 }

@@ -76,6 +76,16 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
             ('When', Text('${formatLongDate(appointment.startTime)}\n${formatTimeRange(appointment.startTime, appointment.endTime)}')),
             ('Specialization', Text(appointment.specializationName)),
             (
+              'Where',
+              appointment.clinicId == null
+                  ? const Text("The doctor's own practice")
+                  : InkWell(
+                      onTap: () => _leaveTo('/clinics/${appointment.clinicId}'),
+                      child: Text(appointment.clinicName!,
+                          style: TextStyle(color: roleColor(true), decoration: TextDecoration.underline)),
+                    )
+            ),
+            (
               asPatient ? 'Doctor' : 'Patient',
               asPatient
                   ? InkWell(

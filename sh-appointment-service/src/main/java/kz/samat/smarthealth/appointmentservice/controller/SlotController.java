@@ -30,11 +30,14 @@ public class SlotController {
     @GetMapping
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     @Operation(summary = "List a doctor's slots",
-            description = "The doctor's upcoming slots between from and to, at most 31 days apart, and whether each is free.")
+            description = "The doctor's upcoming slots between from and to, at most 31 days apart, and whether each is "
+                    + "free: at their own practice, or with clinicId at a clinic they work at.")
     public List<SlotResponse> getSlots(
             @Parameter(description = "The doctor's user id") @RequestParam UUID doctorId,
+            @Parameter(description = "A clinic the doctor works at; leave out for their own practice")
+            @RequestParam(required = false) UUID clinicId,
             @Parameter(example = "2026-11-02T00:00:00Z") @RequestParam Instant from,
             @Parameter(example = "2026-11-09T00:00:00Z") @RequestParam Instant to) {
-        return slotService.getSlots(doctorId, from, to);
+        return slotService.getSlots(doctorId, clinicId, from, to);
     }
 }

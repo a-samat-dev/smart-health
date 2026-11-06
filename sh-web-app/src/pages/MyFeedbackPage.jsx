@@ -5,7 +5,7 @@ import ErrorMessage from '../components/ErrorMessage';
 import FeedbackItem from '../components/FeedbackItem';
 import { usePagedList } from '../utils/usePagedList';
 
-/** All the feedback the signed-in user wrote, newest first, to read again, edit or delete. */
+/** All the ratings and reviews the signed-in user wrote about doctors and clinics, newest first. */
 export default function MyFeedbackPage() {
   const load = useCallback((page) => feedbackApi.getMyFeedback({ page }), []);
   const list = usePagedList(load);
@@ -14,9 +14,9 @@ export default function MyFeedbackPage() {
     <section className="card">
       <div className="card-header">
         <div>
-          <h1>My feedback</h1>
+          <h1>My reviews</h1>
           <p className="hint-flush">
-            {list.items ? `${list.totalItems} ${list.totalItems === 1 ? 'feedback' : 'feedbacks'} you left about doctors` : ' '}
+            {list.items ? `${list.totalItems} ${list.totalItems === 1 ? 'review' : 'reviews'} you left about doctors and clinics` : ' '}
           </p>
         </div>
         <Link to="/doctors" className="button button-secondary">Find a doctor</Link>
@@ -25,14 +25,14 @@ export default function MyFeedbackPage() {
       {!list.items && !list.error && <p className="hint">Loading your feedback…</p>}
       {list.items?.length === 0 && (
         <div className="empty-state">
-          <p>You have not left any feedback yet.</p>
-          <p className="hint-flush">Open a doctor's page after a visit to share how it went.</p>
+          <p>You have not rated anyone yet.</p>
+          <p className="hint-flush">Open a doctor's or clinic's page after a visit to share how it went.</p>
         </div>
       )}
       {list.items?.length > 0 && (
         <div className="feedback-list">
           {list.items.map((feedback) => (
-            <FeedbackItem key={feedback.id} feedback={feedback} showDoctor onChange={list.changed} onDelete={list.removed} />
+            <FeedbackItem key={feedback.id} feedback={feedback} showSubject onChange={list.changed} onDelete={list.removed} />
           ))}
         </div>
       )}

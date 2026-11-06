@@ -24,6 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static kz.samat.smarthealth.doctorservice.TestDoctors.CARDIOLOGIST;
+import static kz.samat.smarthealth.doctorservice.TestDoctors.approve;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.DERMATOLOGIST;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.PEDIATRICIAN;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.doctorJson;
@@ -65,6 +66,7 @@ class DoctorControllerTest {
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
         registry.add("services.user-service", userService::uri);
+        registry.add("services.notification-service", userService::uri);
     }
 
     @AfterAll
@@ -248,9 +250,11 @@ class DoctorControllerTest {
             UUID pediatrician = userService.addUser("Aigerim", "Nurlanova");
             register(mvc, pediatrician, doctorJson(uniqueLicenseNumber(), PEDIATRICIAN), pdf("license"))
                     .andExpect(status().isCreated());
+            approve(mvc, pediatrician);
             UUID cardiologist = userService.addUser("Dana", "Omarova");
             register(mvc, cardiologist, doctorJson(uniqueLicenseNumber(), CARDIOLOGIST), pdf("license"))
                     .andExpect(status().isCreated());
+            approve(mvc, cardiologist);
 
             mvc.perform(get("/api/v1/doctors").param("specializationId", String.valueOf(PEDIATRICIAN)).param("size", "100"))
                     .andExpect(status().isOk())
@@ -299,9 +303,10 @@ class DoctorControllerTest {
 
         /** Patients look at it to check the doctor's credentials. */
         @Test
-        void canBeDownloadedByAnyoneSignedIn() throws Exception {
+        void canBeDownloadedByAnyoneSignedInOnceTheDoctorIsApproved() throws Exception {
             UUID userId = userService.addUser("Aigerim", "Nurlanova");
             register(mvc, userId, doctorJson(), pdf("my license")).andExpect(status().isCreated());
+            approve(mvc, userId);
 
             mvc.perform(get("/api/v1/doctors/{id}/license-file", userId).header(USER_ID_HEADER, userId))
                     .andExpect(status().isOk())

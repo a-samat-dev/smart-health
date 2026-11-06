@@ -7,6 +7,8 @@ class Appointment {
     required this.clientId,
     required this.clientName,
     required this.specializationName,
+    required this.clinicId,
+    required this.clinicName,
     required this.startTime,
     required this.endTime,
     required this.notes,
@@ -20,6 +22,8 @@ class Appointment {
         clientId: json['clientId'] as String,
         clientName: json['clientName'] as String,
         specializationName: json['specializationName'] as String,
+        clinicId: json['clinicId'] as String?,
+        clinicName: json['clinicName'] as String?,
         startTime: DateTime.parse(json['startTime'] as String).toLocal(),
         endTime: DateTime.parse(json['endTime'] as String).toLocal(),
         notes: json['notes'] as String?,
@@ -32,6 +36,10 @@ class Appointment {
   final String clientId;
   final String clientName;
   final String specializationName;
+
+  /// Where the visit is; null for the doctor's own practice.
+  final String? clinicId;
+  final String? clinicName;
   final DateTime startTime;
   final DateTime endTime;
   final String? notes;

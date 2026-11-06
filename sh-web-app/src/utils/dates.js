@@ -60,6 +60,11 @@ export function formatLongDate(date) {
   return date.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** Such as "28 October 2026", in the browser's language. */
+export function formatDate(iso) {
+  return new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 /** Such as "Monday" for MONDAY. */
 export function formatDayOfWeek(day) {
   return day.charAt(0) + day.slice(1).toLowerCase();
@@ -74,3 +79,6 @@ export function formatWeekRange(weekStart) {
   return `${weekStart.toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${
     weekEnd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
+
+/** Every time zone the browser knows, with the browser's own among them. */
+export const TIME_ZONES = [...new Set([browserTimeZone, ...Intl.supportedValuesOf('timeZone')])].sort();

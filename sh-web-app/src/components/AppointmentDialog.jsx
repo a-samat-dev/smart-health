@@ -45,6 +45,12 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
             <dd>{formatLongDate(start)}<br />{formatTimeRange(start, new Date(appointment.endTime))}</dd>
             <dt>Specialization</dt>
             <dd>{appointment.specializationName}</dd>
+            <dt>Where</dt>
+            <dd>
+              {appointment.clinicId
+                ? <Link to={`/clinics/${appointment.clinicId}`}>{appointment.clinicName}</Link>
+                : "The doctor's own practice"}
+            </dd>
             <dt>{appointment.clientId === userId ? 'Doctor' : 'Patient'}</dt>
             <dd>
               {appointment.clientId === userId

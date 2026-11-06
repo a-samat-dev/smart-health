@@ -48,13 +48,16 @@ public class SecurityConfig {
             // Sign-up, sign-in and token refresh.
             ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, "/user-service/api/v1/users",
                     "/user-service/api/v1/sessions", "/user-service/api/v1/sessions/*/tokens"),
-            // A doctor's feedback, which is public.
-            ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/feedback-service/api/v1/doctors/*/feedbacks"),
+            // Reviews of doctors and clinics, and their ratings, which are public.
+            ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/feedback-service/api/v1/doctors/*/feedbacks",
+                    "/feedback-service/api/v1/doctors/*/rating", "/feedback-service/api/v1/clinics/*/feedbacks",
+                    "/feedback-service/api/v1/clinics/*/rating"),
             ServerWebExchangeMatchers.pathMatchers(
                     "/actuator/health/**", "/actuator/info",
                     "/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                     "/user-service/v3/api-docs", "/doctor-service/v3/api-docs", "/appointment-service/v3/api-docs",
-                    "/feedback-service/v3/api-docs", "/medical-record-service/v3/api-docs"));
+                    "/feedback-service/v3/api-docs", "/medical-record-service/v3/api-docs", "/clinic-service/v3/api-docs",
+                    "/notification-service/v3/api-docs"));
 
     /** Endpoints the services offer only to each other, such as /user-service/internal/v1/users/{id}. */
     private static final String INTERNAL_PATHS = "/*/internal/**";

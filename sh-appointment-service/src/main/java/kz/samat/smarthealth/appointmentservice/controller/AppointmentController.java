@@ -13,6 +13,7 @@ import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentFilter;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentPageResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.CreateAppointmentRequest;
+import kz.samat.smarthealth.appointmentservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.appointmentservice.model.dto.UpdateAppointmentRequest;
 import kz.samat.smarthealth.appointmentservice.service.AppointmentService;
 import lombok.RequiredArgsConstructor;
@@ -43,15 +44,18 @@ public class AppointmentController {
 
     public static final String APPOINTMENTS_PATH = "/api/v1/appointments";
     public static final String USER_ID_HEADER = "X-User-Id";
+    public static final String USER_ROLES_HEADER = "X-User-Roles";
 
     private final AppointmentService appointmentService;
 
     @PostMapping
-    @Operation(summary = "Book an appointment", description = "Books one of the doctor's free slots, from GET /api/v1/slots.")
+    @Operation(summary = "Book an appointment",
+            description = "Books one of the doctor's free slots, from GET /api/v1/slots. Administrators get 403.")
     public ResponseEntity<AppointmentResponse> createAppointment(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+            @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
             @Valid @RequestBody CreateAppointmentRequest request) {
-        AppointmentResponse appointment = appointmentService.createAppointment(currentUserId, request);
+        AppointmentResponse appointment = appointmentService.createAppointment(new CurrentUser(currentUserId, roles), request);
         return ResponseEntity.created(URI.create(APPOINTMENTS_PATH + "/" + appointment.getId())).body(appointment);
     }
 

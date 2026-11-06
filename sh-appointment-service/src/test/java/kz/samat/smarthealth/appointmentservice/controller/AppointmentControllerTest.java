@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.appointmentservice.TestAppointments.CARDIOLOGIST;
 import static kz.samat.smarthealth.appointmentservice.TestAppointments.PEDIATRICIAN;
@@ -31,6 +32,7 @@ import static kz.samat.smarthealth.appointmentservice.TestAppointments.booked;
 import static kz.samat.smarthealth.appointmentservice.TestAppointments.field;
 import static kz.samat.smarthealth.appointmentservice.TestAppointments.nextMonday;
 import static kz.samat.smarthealth.appointmentservice.controller.AppointmentController.USER_ID_HEADER;
+import static kz.samat.smarthealth.appointmentservice.controller.AppointmentController.USER_ROLES_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -38,6 +40,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,6 +63,7 @@ class AppointmentControllerTest {
     static void services(DynamicPropertyRegistry registry) {
         registry.add("services.user-service", services::uri);
         registry.add("services.doctor-service", services::uri);
+        registry.add("services.clinic-service", services::uri);
     }
 
     @AfterAll
@@ -157,6 +161,22 @@ class AppointmentControllerTest {
             book(mvc, doctorId, doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("You cannot book an appointment with yourself"));
+        }
+
+        @Test
+        void administratorsCannotBook() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID adminId = newClient();
+
+            mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"doctorId": "%s", "specializationId": %d, "startTime": "%s"}
+                                    """.formatted(doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Administrators cannot book appointments"));
+
+            // The slot is still free for patients.
+            book(mvc, newClient(), doctorId, CARDIOLOGIST, at(nextMonday(), "09:00")).andExpect(status().isCreated());
         }
 
         @Test
@@ -278,6 +298,89 @@ class AppointmentControllerTest {
                             .param("cursor", cursor).param("sort", "startTime,asc"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("The cursor belongs to another sort order"));
+        }
+    }
+
+    /** A doctor sees patients at their own practice and at the clinics they work at, each with its own hours. */
+    @Nested
+    class AtClinics {
+
+        private ResultActions bookAt(UUID clientId, UUID doctorId, UUID clinicId, Instant startTime) throws Exception {
+            return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                    .content("""
+                            {"doctorId": "%s", "clinicId": "%s", "specializationId": %d, "startTime": "%s"}
+                            """.formatted(doctorId, clinicId, CARDIOLOGIST, startTime)));
+        }
+
+        @Test
+        void listsTheSlotsAtTheClinicFromTheHoursThere() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID clinicId = services.addClinic(doctorId, "Sunrise Clinic", true);
+            LocalDate monday = nextMonday();
+
+            mvc.perform(get("/api/v1/slots").header(USER_ID_HEADER, newClient())
+                            .param("doctorId", doctorId.toString()).param("clinicId", clinicId.toString())
+                            .param("from", at(monday, "00:00").toString()).param("to", at(monday.plusDays(1), "00:00").toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(8)))
+                    .andExpect(jsonPath("$[0].startTime").value(at(monday, "14:00").toString()));
+        }
+
+        @Test
+        void booksTheDoctorAtTheClinic() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID clinicId = services.addClinic(doctorId, "Sunrise Clinic", true);
+
+            bookAt(newClient(), doctorId, clinicId, at(nextMonday(), "14:30"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.clinicId").value(clinicId.toString()))
+                    .andExpect(jsonPath("$.clinicName").value("Sunrise Clinic"));
+            // The doctor's own practice opens at 09:00; the clinic only at 14:00.
+            bookAt(newClient(), doctorId, clinicId, at(nextMonday(), "09:00"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void keepsTheDoctorInOnePlaceAtATime() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID first = services.addClinic(doctorId, "First Clinic", true);
+            UUID second = services.addClinic(doctorId, "Second Clinic", true);
+
+            bookAt(newClient(), doctorId, first, at(nextMonday(), "15:00")).andExpect(status().isCreated());
+            bookAt(newClient(), doctorId, second, at(nextMonday(), "15:00")).andExpect(status().isConflict());
+        }
+
+        @Test
+        void refusesAClinicTheDoctorDoesNotWorkAtOrThatIsInactive() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID inactive = services.addClinic(doctorId, "Closed Clinic", false);
+
+            bookAt(newClient(), doctorId, UUID.randomUUID(), at(nextMonday(), "14:00"))
+                    .andExpect(status().isBadRequest());
+            bookAt(newClient(), doctorId, inactive, at(nextMonday(), "14:00"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Closed Clinic is not taking appointments"));
+        }
+
+        @Test
+        void reschedulesWithinTheSameClinic() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID clinicId = services.addClinic(doctorId, "Sunrise Clinic", true);
+            UUID clientId = newClient();
+            String id = field(bookAt(clientId, doctorId, clinicId, at(nextMonday(), "14:00"))
+                    .andReturn().getResponse().getContentAsString(), "id");
+
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "16:00"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.clinicName").value("Sunrise Clinic"));
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "10:00"))))
+                    .andExpect(status().isBadRequest());
         }
     }
 

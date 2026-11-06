@@ -5,19 +5,44 @@ sh-api-gateway, which reaches each service under its name, such as `/doctor-serv
 
 ## Screens
 
-Guests see a welcome screen with sign-up and sign-in. Signed-in users get five tabs, each keeping its own back
-stack:
+Guests see a welcome screen with sign-up, sign-in and About us. Signed-in users get five tabs, each keeping its
+own back stack:
 
 | Tab          | What it shows                                                                                   |
 |--------------|-------------------------------------------------------------------------------------------------|
 | Calendar     | Your appointments by day, week or month, like a calendar, or as a list with search by specialization, sorting, a date range and "Load more". Tapping one shows its details, with rescheduling and cancelling while it is ahead, and its medical record once it has started |
-| Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF and patients' feedback, where you can add yours. Booking shows the doctor's week of slots; tapping a free one books it, or moves the appointment you are rescheduling |
-| History      | Medical history: every visit that has started, latest first. A visit shows its details, the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes PDF, JPEG or PNG files |
-| Feedback     | The feedback you wrote, to edit or delete                                                       |
-| Profile      | Your account, to edit, with your picture; your doctor profile and license, or registering as a doctor; signing out |
+| Clinics      | Clinics searched by name and filtered by country and city. A clinic's screen has its profile, rating, doctors with their hours there and Book here, and ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change hours and remove doctors. Anyone can register a clinic |
+| Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF, rating, clinics, and patients' ratings and reviews, where you can add yours. Booking shows the doctor's week of slots at the place you pick, their practice or a clinic; tapping a free one books it, or moves the appointment you are rescheduling |
+| Alerts       | Your notifications, with the unread count on the tab; tapping one opens what it is about        |
+| Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; my reviews; my clinics for clinic admins; dark mode; About us and Help & Support; signing out |
+
+Medical history shows every visit that has started, latest first. A visit shows its details, the doctor's
+recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or
+removes PDF, JPEG or PNG files.
 
 Licenses and documents open in the app, a PDF page by page or an image to zoom, and the share button saves or
 sends them. Times are shown in the phone's time zone.
+
+### Administrators
+
+A user whose roles include `ADMIN` only administers, as the services require: they cannot book, write reviews,
+register as a doctor or register a clinic. Once their profile loads, they get three tabs instead of five:
+
+| Tab      | What it shows                                                                                       |
+|----------|-----------------------------------------------------------------------------------------------------|
+| Requests | Activation requests: tabs for Activation requests (`PENDING`), Active and Deactivated, each listing the clinics first, then the doctors, with how many there are and "Load more". A pending one is activated or rejected, an active one deactivated, a deactivated one reactivated; it then leaves the list. Doctors' licenses open from the list |
+| Alerts   | Their notifications                                                                                 |
+| Menu     | My profile, Activation requests, dark mode, About us and Help & Support, signing out                |
+
+Tapping a clinic or doctor opens its screen, which shows the same Activate and Reject, Deactivate or
+Reactivate buttons in place of booking, Book here and the review form. Every other screen, such as
+appointments, medical history, my reviews, my clinics, registering a doctor or a clinic, or booking, sends
+them to the activation requests. Their profile says Administrator instead of offering doctor registration.
+
+New doctors and clinics are `PENDING` and hidden from patients until an administrator activates them
+(`PUT /doctor-service/api/v1/doctors/{userId}/status` or `PUT /clinic-service/api/v1/clinics/{id}/status` with
+`ACTIVE`). Setting `INACTIVE` on a pending one rejects it; on an active one it deactivates it. The doctor or the
+clinic's admins are notified either way.
 
 ## How it works
 

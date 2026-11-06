@@ -21,6 +21,7 @@ import static kz.samat.smarthealth.doctorservice.TestDoctors.DERMATOLOGIST;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.PEDIATRICIAN;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.doctorJsonIn;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.pdf;
+import static kz.samat.smarthealth.doctorservice.TestDoctors.approve;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.register;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.uniqueLicenseNumber;
 import static kz.samat.smarthealth.doctorservice.controller.DoctorController.USER_ID_HEADER;
@@ -50,6 +51,7 @@ class DoctorFilterTest {
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
         registry.add("services.user-service", userService::uri);
+        registry.add("services.notification-service", userService::uri);
     }
 
     @AfterAll
@@ -66,6 +68,7 @@ class DoctorFilterTest {
         UUID userId = userService.addUser(firstName, lastName);
         register(mvc, userId, doctorJsonIn(country, city, uniqueLicenseNumber(), specializationIds), pdf("license"))
                 .andExpect(status().isCreated());
+        approve(mvc, userId);
     }
 
     private ResultActions list(String... params) throws Exception {

@@ -9,10 +9,12 @@ class AppointmentApi {
   // The largest page the API allows.
   static const _maxPageSize = 100;
 
-  /// The doctor's slots between two moments, each with whether it is still free.
-  static Future<List<Slot>> getSlots(String doctorId, DateTime from, DateTime to) async =>
+  /// The doctor's slots between two moments, each with whether it is still free: at their own practice, or at the
+  /// clinic when clinicId is given.
+  static Future<List<Slot>> getSlots(String doctorId, DateTime from, DateTime to, {String? clinicId}) async =>
       (await _client.request('GET', withQuery('/appointment-service/api/v1/slots', {
         'doctorId': doctorId,
+        'clinicId': clinicId,
         'from': from.toUtc().toIso8601String(),
         'to': to.toUtc().toIso8601String(),
       })) as List<dynamic>)
@@ -21,12 +23,14 @@ class AppointmentApi {
 
   static Future<Appointment> createAppointment({
     required String doctorId,
+    required String? clinicId,
     required int specializationId,
     required DateTime startTime,
     required String? notes,
   }) async =>
       Appointment.fromJson(await _client.request('POST', _appointmentsPath, body: {
         'doctorId': doctorId,
+        'clinicId': clinicId,
         'specializationId': specializationId,
         'startTime': startTime.toUtc().toIso8601String(),
         'notes': notes,

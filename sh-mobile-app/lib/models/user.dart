@@ -8,6 +8,7 @@ class User {
     required this.phoneNumber,
     required this.dateOfBirth,
     required this.isDoctor,
+    required this.roles,
     required this.hasProfilePicture,
     required this.createdAt,
   });
@@ -20,6 +21,7 @@ class User {
         phoneNumber: json['phoneNumber'] as String?,
         dateOfBirth: json['dateOfBirth'] == null ? null : DateTime.parse(json['dateOfBirth'] as String),
         isDoctor: json['type'] == 'DOCTOR',
+        roles: (json['roles'] as List<dynamic>? ?? const []).cast<String>(),
         hasProfilePicture: json['hasProfilePicture'] as bool? ?? false,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
       );
@@ -33,8 +35,15 @@ class User {
   /// A calendar date without a time zone.
   final DateTime? dateOfBirth;
   final bool isDoctor;
+
+  /// Such as DOCTOR, CLINIC_ADMIN and ADMIN; empty for a patient.
+  final List<String> roles;
   final bool hasProfilePicture;
   final DateTime createdAt;
+
+  bool get isClinicAdmin => roles.contains('CLINIC_ADMIN');
+
+  bool get isAdmin => roles.contains('ADMIN');
 
   User withoutPicture() => User(
         id: id,
@@ -44,6 +53,7 @@ class User {
         phoneNumber: phoneNumber,
         dateOfBirth: dateOfBirth,
         isDoctor: isDoctor,
+        roles: roles,
         hasProfilePicture: false,
         createdAt: createdAt,
       );

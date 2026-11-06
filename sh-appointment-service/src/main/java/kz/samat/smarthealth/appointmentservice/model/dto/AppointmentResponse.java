@@ -22,6 +22,11 @@ public class AppointmentResponse {
 
     private String specializationName;
 
+    /** Where the visit is: a clinic, or null for the doctor's own practice. */
+    private UUID clinicId;
+
+    private String clinicName;
+
     private Instant startTime;
 
     private Instant endTime;

@@ -16,7 +16,12 @@ import com.sun.net.httpserver.HttpServer;
  */
 public final class UpstreamStub {
 
-    public record ReceivedRequest(String method, String path, String userId) {
+    /** roles is the X-User-Roles header, or null when the gateway sent none. */
+    public record ReceivedRequest(String method, String path, String userId, String roles) {
+
+        public ReceivedRequest(String method, String path, String userId) {
+            this(method, path, userId, null);
+        }
     }
 
     public static final String JWKS_PATH = "/.well-known/jwks.json";
@@ -35,7 +40,8 @@ public final class UpstreamStub {
             server.createContext(JWKS_PATH, exchange -> respond(exchange, TestTokens.publishedKeys()));
             server.createContext("/", exchange -> {
                 stub.requests.add(new ReceivedRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
-                        exchange.getRequestHeaders().getFirst("X-User-Id")));
+                        exchange.getRequestHeaders().getFirst("X-User-Id"),
+                        exchange.getRequestHeaders().getFirst("X-User-Roles")));
                 respond(exchange, "{}");
             });
             server.start();

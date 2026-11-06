@@ -1,37 +1,52 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import NotificationBell from './NotificationBell';
+import ProfileMenu from './ProfileMenu';
 
 export default function Layout() {
-  const { isAuthenticated, signOut } = useAuth();
-  const { pathname } = useLocation();
+  const { isAuthenticated, hasRole } = useAuth();
+  const { pathname, hash } = useLocation();
+  // Administrators only administer, so they do not get the pages for finding and booking care.
+  const isAdmin = hasRole('ADMIN');
 
-  // A new page starts at its top rather than where the previous page was scrolled to.
+  // A new page starts at its top rather than where the previous page was scrolled to, or at the part the
+  // link names, such as /about#contact.
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, hash]);
 
   return (
     <>
       <header className="header">
-        <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">+</span>
-          Smart Health
-        </Link>
+        <div className="header-left">
+          <Link to="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">+</span>
+            Smart Health
+          </Link>
+          <nav className="nav" aria-label="Main">
+            {isAdmin
+              ? <NavLink to="/admin" className="nav-link">Activation requests</NavLink>
+              : (
+                <>
+                  <NavLink to="/" end className="nav-link">Home</NavLink>
+                  <NavLink to="/clinics" className="nav-link">Clinics</NavLink>
+                  <NavLink to="/doctors" className="nav-link">Doctors</NavLink>
+                </>
+              )}
+            <NavLink to="/about" className="nav-link">About us</NavLink>
+          </nav>
+        </div>
         {isAuthenticated
           ? (
-            <>
-              <nav className="nav" aria-label="Main">
-                <NavLink to="/appointments" className="nav-link">Appointments</NavLink>
-                <NavLink to="/doctors" className="nav-link">Find a doctor</NavLink>
-                <NavLink to="/visits" className="nav-link">Medical history</NavLink>
-                <NavLink to="/feedback" className="nav-link">My feedback</NavLink>
-                <NavLink to="/profile" className="nav-link">Profile</NavLink>
-              </nav>
-              <button type="button" className="button button-secondary" onClick={signOut}>
-                Sign out
-              </button>
-            </>
+            <div className="header-right">
+              <NotificationBell />
+              <ProfileMenu />
+            </div>
           )
           : (
             <div className="actions">
@@ -40,12 +55,12 @@ export default function Layout() {
             </div>
           )}
       </header>
-      <main className={pathname === '/' ? 'main main-wide' : 'main'}>
+      <main className={pathname === '/' || pathname === '/about' ? 'main main-wide' : 'main'}>
         <Outlet />
       </main>
       <footer className="footer">
         <span>© {new Date().getFullYear()} Smart Health</span>
-        <span>Care from trusted doctors</span>
+        <span><Link to="/about">About us</Link> · <Link to="/about#contact">Help &amp; Support</Link></span>
       </footer>
     </>
   );

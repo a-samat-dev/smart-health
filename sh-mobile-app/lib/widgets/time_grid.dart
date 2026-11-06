@@ -152,7 +152,8 @@ class _TimeGridState extends State<TimeGrid> {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: isToday ? BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(999)) : null,
           child: Text('${day.day}',
-              style: TextStyle(fontWeight: FontWeight.w700, color: isToday ? Colors.white : AppColors.text)),
+              style: TextStyle(
+                  fontWeight: FontWeight.w700, color: isToday ? Colors.white : Theme.of(context).colorScheme.onSurface)),
         ),
         if (note != null) Text(note, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
       ],
@@ -166,7 +167,7 @@ class _TimeGridState extends State<TimeGrid> {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: isOff ? AppColors.taken.withValues(alpha: 0.6) : AppColors.surface,
+        color: isOff ? Theme.of(context).colorScheme.surfaceContainerHighest : Theme.of(context).colorScheme.surface,
         border: const Border(left: BorderSide(color: AppColors.border)),
       ),
       child: Stack(
@@ -272,14 +273,15 @@ class MonthGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final day in days.skip(week * 7).take(7))
-                Expanded(child: _day(day, isSameDay(day, today), day.month != month.month)),
+                Expanded(child: _day(context, day, isSameDay(day, today), day.month != month.month)),
             ],
           ),
       ],
     );
   }
 
-  Widget _day(DateTime day, bool isToday, bool isOutside) {
+  Widget _day(BuildContext context, DateTime day, bool isToday, bool isOutside) {
+    final colors = Theme.of(context).colorScheme;
     final dayItems = items.where((item) => isSameDay(item.start, day)).toList();
     return Semantics(
       button: true,
@@ -290,7 +292,7 @@ class MonthGrid extends StatelessWidget {
           height: 76,
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: isOutside ? AppColors.background : AppColors.surface,
+            color: isOutside ? colors.surfaceContainerHighest : colors.surface,
             border: Border.all(color: AppColors.border, width: 0.5),
           ),
           child: Column(
@@ -304,7 +306,7 @@ class MonthGrid extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: isToday ? Colors.white : isOutside ? AppColors.muted : AppColors.text,
+                        color: isToday ? Colors.white : isOutside ? AppColors.muted : colors.onSurface,
                       )),
                 ),
               ),

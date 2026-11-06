@@ -39,6 +39,7 @@ spring:
 
 services:
   user-service: ${USER_SERVICE_URL:http://localhost:8081}
+  notification-service: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
 
 minio:
   url: ${MINIO_URL:http://localhost:9000}

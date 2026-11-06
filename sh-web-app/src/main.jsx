@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router';
 import App from './App';
 import { AuthProvider } from './auth/AuthContext';
 import './index.css';
+import { applyTheme, storedTheme, systemTheme } from './utils/theme';
+
+// Before the first paint, so a dark page does not flash white.
+applyTheme(storedTheme() ?? systemTheme());
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

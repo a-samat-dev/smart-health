@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
+const byId = (item) => item.id;
+
 /**
  * Pages through a list with "Load more". load(page) fetches one page; the list starts over when
- * load changes. Also returns helpers that keep the loaded items in step after an add, edit or delete.
+ * load changes. Also returns helpers that keep the loaded items in step after an add, edit or delete;
+ * idOf tells items apart, such as by userId for doctors.
  */
-export function usePagedList(load) {
+export function usePagedList(load, idOf = byId) {
   const [items, setItems] = useState(null);
   const [page, setPage] = useState(null);
   const [error, setError] = useState(null);
@@ -32,22 +35,22 @@ export function usePagedList(load) {
     try {
       const loaded = await load(page.page + 1);
       // Skips items that moved to the next page because new items were added meanwhile.
-      setItems((existing) => [...existing, ...loaded.items.filter((item) => !existing.some((e) => e.id === item.id))]);
+      setItems((existing) => [...existing, ...loaded.items.filter((item) => !existing.some((e) => idOf(e) === idOf(item)))]);
       setPage(loaded);
     } catch (loadError) {
       setError(loadError);
     } finally {
       setLoadingMore(false);
     }
-  }, [load, page]);
+  }, [load, page, idOf]);
 
   const added = (item) => {
     setItems((existing) => [item, ...existing]);
     setPage((existing) => ({ ...existing, totalItems: existing.totalItems + 1 }));
   };
-  const changed = (item) => setItems((existing) => existing.map((other) => (other.id === item.id ? item : other)));
+  const changed = (item) => setItems((existing) => existing.map((other) => (idOf(other) === idOf(item) ? item : other)));
   const removed = (id) => {
-    setItems((existing) => existing.filter((item) => item.id !== id));
+    setItems((existing) => existing.filter((item) => idOf(item) !== id));
     setPage((existing) => ({ ...existing, totalItems: existing.totalItems - 1 }));
   };
 

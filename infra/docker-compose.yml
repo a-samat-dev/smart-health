@@ -4,28 +4,29 @@
 name: smart-health
 
 services:
-  # Object storage for sh-doctor-service's license files, sh-user-service's profile pictures and
-  # sh-medical-record-service's documents, each in its own bucket. Each service creates its bucket on its
-  # first upload.
-  minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-    command: server /data --console-address :9001
+  # S3-compatible object storage for sh-doctor-service's license files, sh-user-service's profile pictures
+  # and sh-medical-record-service's documents, each in its own bucket. Each service creates its bucket on
+  # its first upload. The services talk to it with the MinIO Java client, hence their MINIO_* settings.
+  rustfs:
+    image: rustfs/rustfs:1.0.4
     environment:
-      # MinIO's default credentials, which the services use unless MINIO_ACCESS_KEY and MINIO_SECRET_KEY
-      # are set. For a local MinIO only.
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      # minioadmin is what the services use unless MINIO_ACCESS_KEY and MINIO_SECRET_KEY are set.
+      # For a local RustFS only.
+      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
     ports:
       - "9000:9000" # S3 API, MINIO_URL of the services
-      - "9001:9001" # Web console
+      - "9001:9001" # Web console, at /rustfs/console/
     volumes:
-      - minio-data:/data
+      - rustfs-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-sf", "http://localhost:9000/health"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
 volumes:
-  minio-data:
+  rustfs-data:

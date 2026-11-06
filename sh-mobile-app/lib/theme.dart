@@ -21,6 +21,66 @@ class AppColors {
   static const now = Color(0xFFD93025);
 }
 
+/// The dark counterparts of [AppColors], for dark mode.
+class DarkColors {
+  static const background = Color(0xFF0F1623);
+  static const surface = Color(0xFF182233);
+  static const text = Color(0xFFE6ECF5);
+  static const border = Color(0xFF2A3649);
+  static const primary = Color(0xFF6AA1FF);
+  static const primarySoft = Color(0xFF1D2D4A);
+}
+
+ThemeData buildDarkTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: DarkColors.primary,
+    brightness: Brightness.dark,
+    primary: DarkColors.primary,
+    surface: DarkColors.surface,
+  );
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+  const padding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
+  return ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: DarkColors.background,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: DarkColors.surface,
+      foregroundColor: DarkColors.text,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      titleTextStyle: TextStyle(color: DarkColors.text, fontSize: 18, fontWeight: FontWeight.w700),
+    ),
+    cardTheme: CardThemeData(
+      color: DarkColors.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: DarkColors.border)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: shape, padding: padding)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: shape, padding: padding, side: const BorderSide(color: DarkColors.border)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: DarkColors.surface,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: DarkColors.primarySoft,
+      selectedColor: DarkColors.primary,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      labelStyle: TextStyle(
+        color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? DarkColors.background : DarkColors.primary),
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(backgroundColor: DarkColors.surface, indicatorColor: DarkColors.primarySoft),
+    dividerColor: DarkColors.border,
+  );
+}
+
 ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,

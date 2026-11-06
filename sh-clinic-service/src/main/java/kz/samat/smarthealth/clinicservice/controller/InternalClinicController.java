@@ -1,0 +1,39 @@
+package kz.samat.smarthealth.clinicservice.controller;
+
+import java.util.UUID;
+
+import io.swagger.v3.oas.annotations.Hidden;
+import kz.samat.smarthealth.clinicservice.model.dto.ClinicScheduleResponse;
+import kz.samat.smarthealth.clinicservice.model.dto.ClinicSummaryResponse;
+import kz.samat.smarthealth.clinicservice.service.ClinicService;
+import kz.samat.smarthealth.clinicservice.service.MembershipService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * For the other services, such as sh-appointment-service booking a doctor at a clinic, which call it directly.
+ * sh-api-gateway refuses these paths, so clients cannot reach them; that is also why they are left out of the
+ * API docs.
+ */
+@Hidden
+@RestController
+@RequiredArgsConstructor
+public class InternalClinicController {
+
+    private final ClinicService clinicService;
+    private final MembershipService membershipService;
+
+    /** Any clinic's name, status and admins, whatever its status. */
+    @GetMapping("/internal/v1/clinics/{clinicId}")
+    public ClinicSummaryResponse getClinic(@PathVariable UUID clinicId) {
+        return clinicService.getSummary(clinicId);
+    }
+
+    /** A doctor's hours at a clinic, and whether the clinic is active; 404 when they do not work there. */
+    @GetMapping("/internal/v1/clinics/{clinicId}/doctors/{doctorId}")
+    public ClinicScheduleResponse getSchedule(@PathVariable UUID clinicId, @PathVariable UUID doctorId) {
+        return membershipService.getSchedule(clinicId, doctorId);
+    }
+}

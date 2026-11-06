@@ -4,13 +4,17 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
-import org.testcontainers.containers.MinIOContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
-/** Starts PostgreSQL and MinIO in Docker and points the service at them. */
+/** Starts PostgreSQL and RustFS, an S3-compatible store, in Docker and points the service at them. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfig {
+
+    private static final int S3_PORT = 9000;
+    private static final String ACCESS_KEY = "test-access-key";
+    private static final String SECRET_KEY = "test-secret-key";
 
     @Bean
     @ServiceConnection
@@ -19,18 +23,20 @@ public class TestcontainersConfig {
     }
 
     @Bean
-    public MinIOContainer minio() {
-        // MinIO publishes its images on quay.io; Testcontainers only knows the Docker Hub name.
-        return new MinIOContainer(DockerImageName.parse("quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z")
-                .asCompatibleSubstituteFor("minio/minio"));
+    public GenericContainer<?> rustfs() {
+        return new GenericContainer<>("rustfs/rustfs:1.0.4")
+                .withEnv("RUSTFS_ACCESS_KEY", ACCESS_KEY)
+                .withEnv("RUSTFS_SECRET_KEY", SECRET_KEY)
+                .withExposedPorts(S3_PORT)
+                .waitingFor(Wait.forHttp("/health"));
     }
 
     @Bean
-    public DynamicPropertyRegistrar minioProperties(MinIOContainer minio) {
+    public DynamicPropertyRegistrar minioProperties(GenericContainer<?> rustfs) {
         return registry -> {
-            registry.add("minio.url", minio::getS3URL);
-            registry.add("minio.access-key", minio::getUserName);
-            registry.add("minio.secret-key", minio::getPassword);
+            registry.add("minio.url", () -> "http://" + rustfs.getHost() + ":" + rustfs.getMappedPort(S3_PORT));
+            registry.add("minio.access-key", () -> ACCESS_KEY);
+            registry.add("minio.secret-key", () -> SECRET_KEY);
         };
     }
 }

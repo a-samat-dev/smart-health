@@ -15,14 +15,17 @@ import kz.samat.smarthealth.doctorservice.exception.DoctorAlreadyExistsException
 import kz.samat.smarthealth.doctorservice.exception.DoctorNotFoundException;
 import kz.samat.smarthealth.doctorservice.exception.ForbiddenException;
 import kz.samat.smarthealth.doctorservice.exception.LicenseNumberTakenException;
+import kz.samat.smarthealth.doctorservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorFilter;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.LocationResponse;
+import kz.samat.smarthealth.doctorservice.model.dto.NotificationRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.PageResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.SpecializationResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.UserDto;
 import kz.samat.smarthealth.doctorservice.model.entity.Doctor;
+import kz.samat.smarthealth.doctorservice.model.entity.DoctorStatus;
 import kz.samat.smarthealth.doctorservice.model.entity.Specialization;
 import kz.samat.smarthealth.doctorservice.repository.DoctorRepository;
 import kz.samat.smarthealth.doctorservice.repository.DoctorSpecifications;
@@ -46,14 +49,20 @@ public class DoctorService {
     private final SpecializationRepository specializationRepository;
     private final LicenseStorageService licenseStorageService;
     private final UserClient userClient;
+    private final NotificationClient notificationClient;
     private final ModelMapper modelMapper;
 
     /**
-     * Registers the user as a doctor. The user's type in sh-user-service changes to DOCTOR last, once the profile
-     * is saved: if that call fails, the profile is rolled back and the user stays a client.
+     * Registers the user as a doctor, waiting for an administrator's approval. The user's type in sh-user-service
+     * changes to DOCTOR last, once the profile is saved: if that call fails, the profile is rolled back and the
+     * user stays a client. Administrators only administer, so they cannot register.
      */
     @Transactional
-    public DoctorResponse createDoctor(UUID userId, DoctorRequest request, MultipartFile licenseFile) {
+    public DoctorResponse createDoctor(CurrentUser currentUser, DoctorRequest request, MultipartFile licenseFile) {
+        if (currentUser.isAdmin()) {
+            throw new ForbiddenException(UserClient.ADMIN_CANNOT_REGISTER);
+        }
+        UUID userId = currentUser.id();
         if (doctorRepository.existsById(userId)) {
             throw new DoctorAlreadyExistsException();
         }
@@ -72,16 +81,52 @@ public class DoctorService {
         return toResponse(saved);
     }
 
+    /** An active doctor; one waiting for approval or deactivated only for themselves and administrators. */
     @Transactional(readOnly = true)
-    public DoctorResponse getDoctor(UUID userId) {
-        return toResponse(findDoctor(userId));
+    public DoctorResponse getDoctor(UUID userId, CurrentUser currentUser) {
+        return toResponse(findVisibleDoctor(userId, currentUser));
     }
 
-    /** Doctors sorted by name, narrowed by the filter. */
+    /** Doctors sorted by name, narrowed by the filter. Only administrators see doctors that are not active. */
     @Transactional(readOnly = true)
-    public PageResponse<DoctorResponse> getDoctors(DoctorFilter filter, int page, int size) {
+    public PageResponse<DoctorResponse> getDoctors(DoctorFilter filter, CurrentUser currentUser, int page, int size) {
+        if (!currentUser.isAdmin() || filter.getStatus() == null) {
+            filter.setStatus(DoctorStatus.ACTIVE);
+        }
         return PageResponse.of(doctorRepository.findAll(DoctorSpecifications.matching(filter), PageRequest.of(page, size, BY_NAME))
                 .map(this::toResponse));
+    }
+
+    /** Approves or rejects a new doctor, or deactivates or reactivates one, and tells them. Only administrators. */
+    @Transactional
+    public DoctorResponse updateStatus(UUID userId, CurrentUser currentUser, DoctorStatus status) {
+        if (!currentUser.isAdmin()) {
+            throw new ForbiddenException("Only administrators can approve or deactivate doctors");
+        }
+        if (status == DoctorStatus.PENDING) {
+            throw new BadRequestException("The status can be set to ACTIVE or INACTIVE");
+        }
+        Doctor doctor = findDoctor(userId);
+        DoctorStatus previous = doctor.getStatus();
+        doctor.setStatus(status);
+        DoctorResponse response = toResponse(doctorRepository.saveAndFlush(doctor));
+        if (previous != status) {
+            notificationClient.notify(statusNotification(userId, previous, status));
+        }
+        return response;
+    }
+
+    private static NotificationRequest statusNotification(UUID userId, DoctorStatus previous, DoctorStatus status) {
+        if (status == DoctorStatus.ACTIVE) {
+            return new NotificationRequest(userId, "DOCTOR_APPROVED", "Your doctor profile is active",
+                    "Patients can now find you and book appointments.", "/profile");
+        }
+        if (previous == DoctorStatus.PENDING) {
+            return new NotificationRequest(userId, "DOCTOR_REJECTED", "Your doctor registration was not approved",
+                    "Check your profile and license file, then contact support to find out why.", "/profile");
+        }
+        return new NotificationRequest(userId, "DOCTOR_DEACTIVATED", "Your doctor profile was deactivated",
+                "Patients can no longer find you or book new appointments. Contact support to find out why.", "/profile");
     }
 
     /** The countries and cities where doctors practise, for choosing filters that will find someone. */
@@ -115,8 +160,8 @@ public class DoctorService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] getLicenseFile(UUID userId) {
-        return licenseStorageService.read(findDoctor(userId).getLicenseFileUrl());
+    public byte[] getLicenseFile(UUID userId, CurrentUser currentUser) {
+        return licenseStorageService.read(findVisibleDoctor(userId, currentUser).getLicenseFileUrl());
     }
 
     /** Copies the request onto the doctor, after the checks the field annotations cannot do. */
@@ -158,6 +203,15 @@ public class DoctorService {
 
     private Doctor findDoctor(UUID userId) {
         return doctorRepository.findById(userId).orElseThrow(() -> new DoctorNotFoundException(userId));
+    }
+
+    /** Hidden doctors answer 404, as if they did not exist, except to themselves and administrators. */
+    private Doctor findVisibleDoctor(UUID userId, CurrentUser currentUser) {
+        Doctor doctor = findDoctor(userId);
+        if (doctor.getStatus() != DoctorStatus.ACTIVE && !currentUser.is(userId) && !currentUser.isAdmin()) {
+            throw new DoctorNotFoundException(userId);
+        }
+        return doctor;
     }
 
     /** Doctors can only change their own profile and license file. */

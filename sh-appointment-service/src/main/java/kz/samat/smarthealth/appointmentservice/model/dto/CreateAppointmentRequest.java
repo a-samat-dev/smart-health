@@ -14,11 +14,14 @@ public class CreateAppointmentRequest {
     @NotNull
     private UUID doctorId;
 
+    /** A clinic the doctor works at, to be seen there; leave out for the doctor's own practice. */
+    private UUID clinicId;
+
     /** One of the doctor's specializations. */
     @NotNull
     private Integer specializationId;
 
-    /** The start of one of the doctor's free slots, from GET /api/v1/slots. */
+    /** The start of one of the doctor's free slots at that place, from GET /api/v1/slots. */
     @NotNull
     private Instant startTime;
 

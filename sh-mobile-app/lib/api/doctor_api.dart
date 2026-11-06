@@ -18,12 +18,14 @@ class DoctorApi {
   static Future<void> createDoctor(DoctorProfile profile, FilePart licenseFile) =>
       _client.request('POST', _doctorsPath, files: [licenseFile], jsonParts: {'doctor': profile.toJson()});
 
-  /// Doctors by name; specializationId, country and city narrow the list and combine.
+  /// Active doctors by name; specializationId, country and city narrow the list and combine. Administrators can
+  /// pass status, such as PENDING.
   static Future<PageOf<Doctor>> getDoctors({
     String? name,
     int? specializationId,
     String? country,
     String? city,
+    String? status,
     int page = 0,
     int size = 12,
   }) async =>
@@ -33,6 +35,7 @@ class DoctorApi {
             'specializationId': specializationId,
             'country': country,
             'city': city,
+            'status': status,
             'page': page,
             'size': size,
           })),
@@ -48,6 +51,10 @@ class DoctorApi {
 
   static Future<void> updateDoctor(String userId, DoctorProfile profile) =>
       _client.request('PUT', '$_doctorsPath/$userId', body: profile.toJson());
+
+  /// Administrators: ACTIVE activates or reactivates; INACTIVE rejects a new doctor or deactivates one.
+  static Future<Doctor> updateStatus(String userId, String status) async =>
+      Doctor.fromJson(await _client.request('PUT', '$_doctorsPath/$userId/status', body: {'status': status}));
 
   static Future<Uint8List> getLicenseFile(String userId) => _client.download('$_doctorsPath/$userId/license-file');
 
