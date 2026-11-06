@@ -1979,16 +1979,6 @@ a.appointment-row {
   color: var(--color-coral);
 }
 
-.menu-badge {
-  margin-left: auto;
-  padding: 0 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--color-doctor);
-  background: var(--color-doctor-soft);
-  border-radius: 999px;
-}
-
 /* An on/off switch, such as dark mode in the profile menu. */
 .switch {
   position: relative;

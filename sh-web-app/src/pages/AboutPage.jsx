@@ -41,7 +41,7 @@ export default function AboutPage() {
           <dt>Doctors</dt>
           <dd>Register from your profile; an administrator checks your license and approves you, usually within a day.</dd>
           <dt>Clinics</dt>
-          <dd>Register a clinic from My clinics; once approved, invite doctors or accept their requests to join.</dd>
+          <dd>Register a clinic from the Clinics page; once approved, invite doctors or accept their requests to join.</dd>
           <dt>Email</dt>
           <dd><a href="mailto:support@smarthealth.example">support@smarthealth.example</a></dd>
         </dl>

@@ -43,12 +43,9 @@ class MenuScreen extends StatelessWidget {
                 else ...[
                   _item(context, Icons.folder_shared_outlined, 'Medical history', '/visits'),
                   _item(context, Icons.star_outline, 'My reviews', '/feedback'),
-                  ListTile(
-                    leading: const Icon(Icons.local_hospital_outlined),
-                    title: const Text('My clinics'),
-                    trailing: CurrentUser.instance.hasRole('CLINIC_ADMIN') ? const Text('Admin') : const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/my-clinics'),
-                  ),
+                  // The clinics you manage; patients register one from the Clinics tab.
+                  if (CurrentUser.instance.hasRole('CLINIC_ADMIN'))
+                    _item(context, Icons.local_hospital_outlined, 'My clinics', '/my-clinics'),
                 ],
                 SwitchListTile(
                   secondary: const Icon(Icons.dark_mode_outlined),

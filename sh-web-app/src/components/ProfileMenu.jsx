@@ -95,10 +95,10 @@ export default function ProfileMenu() {
                 <Link role="menuitem" to="/appointments" className="menu-item"><Icon path={ICONS.calendar} />Appointments</Link>
                 <Link role="menuitem" to="/visits" className="menu-item"><Icon path={ICONS.history} />Medical history</Link>
                 <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />My reviews</Link>
-                <Link role="menuitem" to="/my-clinics" className="menu-item">
-                  <Icon path={ICONS.clinic} />My clinics
-                  {hasRole('CLINIC_ADMIN') && <span className="menu-badge">Admin</span>}
-                </Link>
+                {/* The clinics you manage; patients register one from the clinics page. */}
+                {hasRole('CLINIC_ADMIN') && (
+                  <Link role="menuitem" to="/my-clinics" className="menu-item"><Icon path={ICONS.clinic} />My clinics</Link>
+                )}
               </>
             )}
           <button type="button" role="menuitemcheckbox" aria-checked={theme === 'dark'} className="menu-item" onClick={toggleTheme}>

@@ -32,7 +32,7 @@ class AboutScreen extends StatelessWidget {
               child: DetailsList([
                 ('Patients', const Text('Questions about a booking: open it in the calendar, or contact the doctor or clinic from their page.')),
                 ('Doctors', const Text('Register from your profile; an administrator checks your license and approves you, usually within a day.')),
-                ('Clinics', const Text('Register a clinic from My clinics; once approved, invite doctors or accept their requests to join.')),
+                ('Clinics', const Text('Register a clinic from the Clinics tab; once approved, invite doctors or accept their requests to join.')),
                 (
                   'Email',
                   InkWell(
