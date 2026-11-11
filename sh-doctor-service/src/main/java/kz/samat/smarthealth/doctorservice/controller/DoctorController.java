@@ -103,12 +103,14 @@ public class DoctorController {
     }
 
     @PutMapping("/{userId}")
-    @Operation(summary = "Update your doctor profile",
-            description = "Replaces every field of the profile; only your own, any other id gets 403.")
+    @Operation(summary = "Update a doctor profile",
+            description = "Replaces every field of the profile: your own, or any doctor's for an administrator; any "
+                    + "other id gets 403.")
     public DoctorResponse updateDoctor(@PathVariable UUID userId,
                                        @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                       @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                        @Valid @RequestBody DoctorRequest request) {
-        return doctorService.updateDoctor(userId, currentUserId, request);
+        return doctorService.updateDoctor(userId, new CurrentUser(currentUserId, roles), request);
     }
 
     @GetMapping(value = "/{userId}/license-file", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -126,11 +128,13 @@ public class DoctorController {
 
     @PutMapping(value = "/{userId}/license-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Replace your license file",
-            description = "Multipart with the PDF, at most 10 MB, in the \"licenseFile\" part. Only your own.")
+    @Operation(summary = "Replace a license file",
+            description = "Multipart with the PDF, at most 10 MB, in the \"licenseFile\" part. Your own, or any "
+                    + "doctor's for an administrator.")
     public void updateLicenseFile(@PathVariable UUID userId,
                                   @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                  @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                   @RequestPart("licenseFile") MultipartFile licenseFile) {
-        doctorService.updateLicenseFile(userId, currentUserId, licenseFile);
+        doctorService.updateLicenseFile(userId, new CurrentUser(currentUserId, roles), licenseFile);
     }
 }

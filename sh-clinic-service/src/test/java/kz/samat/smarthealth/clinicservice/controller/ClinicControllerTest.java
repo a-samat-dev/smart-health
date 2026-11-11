@@ -237,6 +237,34 @@ class ClinicControllerTest {
                             .contentType(APPLICATION_JSON).content(clinicJson("Stolen")))
                     .andExpect(status().isForbidden());
         }
+
+        @Test
+        void aClinicAdminCannotManageAnotherClinic() throws Exception {
+            String id = activeClinic("Their Clinic");
+            UUID otherClinicAdmin = UUID.randomUUID();
+            create(otherClinicAdmin, clinicJson("My Clinic")).andExpect(status().isCreated());
+
+            mvc.perform(put("/api/v1/clinics/{id}", id).header(USER_ID_HEADER, otherClinicAdmin)
+                            .header(USER_ROLES_HEADER, "PATIENT,CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(clinicJson("Taken Over")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Only the clinic's admins can do this"));
+            mvc.perform(get("/api/v1/membership-requests").param("clinicId", id)
+                            .header(USER_ID_HEADER, otherClinicAdmin).header(USER_ROLES_HEADER, "PATIENT,CLINIC_ADMIN"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void anAdministratorManagesEveryClinic() throws Exception {
+            String id = pendingClinic("Waiting Clinic");
+
+            mvc.perform(put("/api/v1/clinics/{id}", id).header(USER_ID_HEADER, UUID.randomUUID())
+                            .header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content(clinicJson("Corrected Name")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.name").value("Corrected Name"))
+                    .andExpect(jsonPath("$.adminIds", contains(owner.toString())));
+        }
     }
 
     @Nested
@@ -337,6 +365,62 @@ class ClinicControllerTest {
                     .andExpect(status().isForbidden());
             mvc.perform(get("/api/v1/membership-requests").header(USER_ID_HEADER, owner))
                     .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
+    class Administrators {
+
+        private final UUID admin = UUID.randomUUID();
+
+        @Test
+        void inviteDoctorsAndAnswerApplicationsForAnyClinic() throws Exception {
+            String clinicId = activeClinic("Managed Clinic");
+            UUID invited = services.addDoctor("Aigerim", "Nurlanova");
+            UUID applicant = services.addDoctor("Dana", "Omarova");
+
+            mvc.perform(post("/api/v1/membership-requests").header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"clinicId": "%s", "doctorId": "%s"}
+                                    """.formatted(clinicId, invited)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.direction").value("INVITATION"));
+            String application = requestId(applicant, clinicId, applicant);
+
+            mvc.perform(get("/api/v1/membership-requests").param("clinicId", clinicId)
+                            .header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items", hasSize(2)));
+            mvc.perform(get("/api/v1/membership-requests").param("doctorId", applicant.toString())
+                            .header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(jsonPath("$.items", hasSize(1)));
+            mvc.perform(put("/api/v1/membership-requests/{id}", application).header(USER_ID_HEADER, admin)
+                            .header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("{\"status\": \"ACCEPTED\"}"))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/clinics/{id}/doctors", clinicId).header(USER_ID_HEADER, owner))
+                    .andExpect(jsonPath("$[*].doctorId", contains(applicant.toString())));
+        }
+
+        @Test
+        void setTheHoursOfAndRemoveAnyClinicsDoctors() throws Exception {
+            String clinicId = activeClinic("Overseen Clinic");
+            UUID doctorId = memberOf(clinicId);
+
+            mvc.perform(put("/api/v1/clinics/{c}/doctors/{d}", clinicId, doctorId)
+                            .header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"workingHours": {"start": "08:00", "end": "12:00"}, "daysOff": []}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.workingHours.start").value("08:00"));
+            mvc.perform(delete("/api/v1/clinics/{c}/doctors/{d}", clinicId, doctorId)
+                            .header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNoContent());
+
+            assertThat(services.notifications())
+                    .anyMatch(body -> body.contains(doctorId.toString()) && body.contains("CLINIC_DOCTOR_REMOVED"));
         }
     }
 

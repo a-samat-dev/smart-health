@@ -31,7 +31,7 @@ class MenuScreen extends StatelessWidget {
                 ),
                 const Divider(),
                 _item(context, Icons.person_outline, 'My profile', '/profile'),
-                // Administrators only administer: no medical history, reviews or clinics of their own.
+                // Administrators are not patients: no medical history, reviews or clinics of their own.
                 if (CurrentUser.instance.hasRole('ADMIN'))
                   ListTile(
                     leading: const Icon(Icons.admin_panel_settings_outlined),

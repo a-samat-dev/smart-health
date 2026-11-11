@@ -10,13 +10,13 @@ Owns the ratings and reviews users leave about doctors and clinics. Spring Boot,
 |--------|--------------------------------------|--------------|---------------------------------------------------|---------|
 | POST   | `/api/v1/feedbacks`                  | yes          | Rates a doctor or a clinic: `{"doctorId" or "clinicId", "rating", "text"}`; `Location` points to it | 201 |
 | GET    | `/api/v1/feedbacks/{id}`             | yes          | One feedback                                      | 200     |
-| PUT    | `/api/v1/feedbacks/{id}`             | yes          | Changes your rating and review: `{"rating", "text"}` | 200  |
-| DELETE | `/api/v1/feedbacks/{id}`             | yes          | Deletes your feedback                             | 204     |
+| PUT    | `/api/v1/feedbacks/{id}`             | yes          | Changes your rating and review, or anyone's for an administrator: `{"rating", "text"}` | 200 |
+| DELETE | `/api/v1/feedbacks/{id}`             | yes          | Deletes your feedback, or anyone's for an administrator | 204 |
 | GET    | `/api/v1/doctors/{doctorId}/feedbacks?page=&size=` | **no** | A doctor's feedback, newest first; public | 200   |
 | GET    | `/api/v1/doctors/{doctorId}/rating`  | **no**       | A doctor's average rating and how many rated them | 200     |
 | GET    | `/api/v1/clinics/{clinicId}/feedbacks?page=&size=` | **no** | A clinic's feedback, newest first; public | 200   |
 | GET    | `/api/v1/clinics/{clinicId}/rating`  | **no**       | A clinic's average rating and how many rated it   | 200     |
-| GET    | `/api/v1/users/{userId}/feedbacks?page=&size=`     | yes    | The feedback you wrote, newest first      | 200   |
+| GET    | `/api/v1/users/{userId}/feedbacks?page=&size=`     | yes    | The feedback you wrote, newest first; administrators list anyone's | 200 |
 
 A feedback is about one doctor or one clinic. It has `id`, `authorId`, `authorName`, `doctorId` and `doctorName`
 or `clinicId` and `clinicName`, `rating`, `text`, `createdAt` and `updatedAt`. The `rating` is required: whole
@@ -27,14 +27,16 @@ has rated.
 The author's and subject's names are copied in when the feedback is written, so listing feedback needs no calls
 to other services. Lists take `page` (from 0) and `size` (1 to 100, default 20).
 
-Administrators (the `ADMIN` role in the `X-User-Roles` header the gateway sets) only administer the platform, so
-they cannot rate doctors or clinics: writing a feedback gets 403.
+Writing a feedback needs the `PATIENT` or `DOCTOR` role from the `X-User-Roles` header the gateway sets: a doctor
+can do everything a patient can. Anyone else gets 403, administrators among them, who are not patients.
+Administrators manage all feedback instead: they change or delete anyone's, such as a rude review, and list
+what any user wrote.
 
 | Status | When                                                                  |
 |--------|-----------------------------------------------------------------------|
 | 400    | Invalid input, both or neither of `doctorId` and `clinicId`, feedback about yourself or a clinic you manage, or a clinic that is not active |
 | 401    | No `X-User-Id` header on a request that needs one                     |
-| 403    | Changing or deleting another user's feedback, or listing theirs; an administrator writing one |
+| 403    | Changing or deleting another user's feedback, or listing theirs, unless you are an administrator; writing one without the `PATIENT` or `DOCTOR` role |
 | 404    | A feedback, doctor or clinic that does not exist                      |
 | 503    | sh-doctor-service, sh-clinic-service or sh-user-service cannot be reached |
 

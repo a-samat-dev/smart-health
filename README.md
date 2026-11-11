@@ -5,7 +5,7 @@ Each folder here is a separate system with its own build, configuration and READ
 | System                                           | Port | What it does                                                            |
 |--------------------------------------------------|------|-------------------------------------------------------------------------|
 | [sh-api-gateway](sh-api-gateway)                 | 8080 | Checks access tokens and routes requests to the services                |
-| [sh-user-service](sh-user-service)               | 8081 | Sign-up, sign-in, token refresh, user accounts and their roles: doctor, clinic admin, administrator |
+| [sh-user-service](sh-user-service)               | 8081 | Sign-up, sign-in, token refresh, user accounts and their roles: patient, doctor, clinic admin, administrator |
 | [sh-doctor-service](sh-doctor-service)           | 8082 | Doctor profiles: license, specializations, address, working hours, approval |
 | [sh-appointment-service](sh-appointment-service) | 8083 | Doctors' slots at their practice and at clinics, and booking and listing appointments |
 | [sh-feedback-service](sh-feedback-service)     | 8084 | Ratings (0 to 5 stars) and reviews of doctors and clinics; public         |
@@ -49,12 +49,21 @@ which their READMEs list, start with `/api/v1`. It passes the signed-in user's i
 
 ## Roles
 
-Anyone can sign up as a patient. Registering as a doctor gives the `DOCTOR` role, and registering a clinic the
-`CLINIC_ADMIN` role. New doctors and clinics wait for an administrator to approve them before patients see them.
-Administrators have the `ADMIN` role: sh-user-service gives it to the emails in `ADMIN_EMAILS`. The administrator
+| Role           | Who has it                                   | What it allows                                              |
+|----------------|----------------------------------------------|-------------------------------------------------------------|
+| `PATIENT`      | Everyone who signs up                        | Booking appointments, a medical history, rating doctors and clinics |
+| `DOCTOR`       | Users who registered as a doctor, in place of `PATIENT` | Everything `PATIENT` allows, and seeing patients at their practice and clinics |
+| `CLINIC_ADMIN` | Users who registered a clinic, besides `PATIENT` or `DOCTOR` | Managing their own clinics, their doctors and join requests; not other clinics |
+| `ADMIN`        | The emails in `ADMIN_EMAILS` of sh-user-service, alone | Managing everything: users, doctors, every clinic and its doctors, appointments and feedback |
+
+New doctors and clinics wait for an administrator to approve them before patients see them. The administrator
 page lists the activation requests, the clinics and doctors waiting, to activate or reject, and deactivates and
-reactivates them later. Administrators only administer: they hold no other role, and the services refuse their
-bookings, feedback, doctor registration and clinics.
+reactivates them later. Administrators are not patients: they hold no other role, and the services refuse their
+bookings, feedback, doctor registration and clinics. Medical records stay between a visit's patient and doctor,
+and notifications with the user they are for.
+
+For testing, the SQL files in [testing-data](testing-data/README.md) clear the services' data and fill them with
+1,000,000 users, 500 clinics and their doctors and appointments.
 
 The services share no secrets. sh-user-service signs access tokens with its RSA private key and
 publishes the public key at `/.well-known/jwks.json`. sh-api-gateway verifies tokens with the keys it

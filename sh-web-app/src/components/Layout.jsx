@@ -7,7 +7,8 @@ import ProfileMenu from './ProfileMenu';
 export default function Layout() {
   const { isAuthenticated, hasRole } = useAuth();
   const { pathname, hash } = useLocation();
-  // Administrators only administer, so they do not get the pages for finding and booking care.
+  // Administrators manage the platform rather than find care: they get the activation requests, and the clinic
+  // and doctor searches to reach any of them.
   const isAdmin = hasRole('ADMIN');
 
   // A new page starts at its top rather than where the previous page was scrolled to, or at the part the
@@ -31,13 +32,9 @@ export default function Layout() {
           <nav className="nav" aria-label="Main">
             {isAdmin
               ? <NavLink to="/admin" className="nav-link">Activation requests</NavLink>
-              : (
-                <>
-                  <NavLink to="/" end className="nav-link">Home</NavLink>
-                  <NavLink to="/clinics" className="nav-link">Clinics</NavLink>
-                  <NavLink to="/doctors" className="nav-link">Doctors</NavLink>
-                </>
-              )}
+              : <NavLink to="/" end className="nav-link">Home</NavLink>}
+            <NavLink to="/clinics" className="nav-link">Clinics</NavLink>
+            <NavLink to="/doctors" className="nav-link">Doctors</NavLink>
             <NavLink to="/about" className="nav-link">About us</NavLink>
           </nav>
         </div>

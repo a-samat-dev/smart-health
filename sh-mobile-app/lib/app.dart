@@ -34,9 +34,20 @@ const _guestPaths = {'/', '/sign-in', '/sign-up', '/sign-up/doctor'};
 // Open to everyone; every other screen needs the user to be signed in.
 const _publicPaths = {..._guestPaths, '/about'};
 
-// Administrators only administer: every other screen, such as booking, appointments or registering a clinic, sends
-// them to the activation requests.
-const _adminPaths = {'/admin', '/notifications', '/menu', '/profile', '/about', '/doctors/:doctorId', '/clinics/:clinicId'};
+// Administrators are not patients: every other screen, such as booking, appointments or registering a clinic, sends
+// them to the activation requests. They find and manage any clinic or doctor, as a clinic's admins would.
+const _adminPaths = {
+  '/admin',
+  '/notifications',
+  '/menu',
+  '/profile',
+  '/about',
+  '/clinics',
+  '/clinics/:clinicId',
+  '/clinics/:clinicId/edit',
+  '/doctors',
+  '/doctors/:doctorId',
+};
 
 final _router = GoRouter(
   initialLocation: '/',
@@ -204,6 +215,12 @@ class _TabsScaffold extends StatelessWidget {
                           selectedIcon: Icon(Icons.admin_panel_settings),
                           label: 'Requests'),
                     ),
+                    (
+                      1,
+                      const NavigationDestination(
+                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: 'Clinics'),
+                    ),
+                    (2, const NavigationDestination(icon: Icon(Icons.search), label: 'Doctors')),
                     (3, alerts),
                     (4, menu),
                   ]

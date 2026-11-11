@@ -22,7 +22,7 @@ import '../widgets/working_hours_sheet.dart';
 import 'clinics_screen.dart';
 
 /// A clinic's profile, doctors and reviews. Its admins manage it here, doctors ask to join, and administrators
-/// activate or deactivate it; they do not book or review.
+/// activate or deactivate it and manage it as its admins do; they do not book or review.
 class ClinicScreen extends StatefulWidget {
   const ClinicScreen({super.key, required this.clinicId});
 
@@ -81,13 +81,15 @@ class _ClinicScreenState extends State<ClinicScreen> {
       );
     }
     final isManager = clinic.isManagedBy(_userId);
+    // Administrators manage every clinic as its admins do; a clinic admin manages only their own.
     final isAdmin = CurrentUser.instance.hasRole('ADMIN');
+    final canManage = isManager || isAdmin;
     final isMember = doctors.any((membership) => membership.doctorId == _userId);
     return Scaffold(
       appBar: AppBar(
         title: Text(clinic.name),
         actions: [
-          if (isManager)
+          if (canManage)
             IconButton(
               tooltip: 'Edit clinic',
               icon: const Icon(Icons.edit_outlined),
@@ -166,7 +168,7 @@ class _ClinicScreenState extends State<ClinicScreen> {
                   _ClinicDoctorTile(
                     clinic: clinic,
                     membership: membership,
-                    isManager: isManager,
+                    isManager: canManage,
                     onChanged: (changed) => setState(() => _doctors =
                         [for (final d in doctors) d.doctorId == changed.doctorId ? changed : d]),
                     onRemoved: (doctorId) =>
@@ -175,8 +177,13 @@ class _ClinicScreenState extends State<ClinicScreen> {
               ],
             ),
           ),
-          if (isManager) _ManageRequests(clinic: clinic, members: doctors, onJoined: _load),
-          if (clinic.isActive) Reviews(clinicId: clinic.id, name: clinic.name, canReview: !isManager && !isAdmin),
+          if (canManage) _ManageRequests(clinic: clinic, members: doctors, onJoined: _load),
+          if (clinic.isActive)
+            Reviews(
+                clinicId: clinic.id,
+                name: clinic.name,
+                canReview: !isManager && CurrentUser.instance.isPatient,
+                canModerate: isAdmin),
         ],
       ),
     );
@@ -273,7 +280,7 @@ class _ClinicDoctorTileState extends State<_ClinicDoctorTile> {
           Wrap(
             spacing: 8,
             children: [
-              if (widget.clinic.isActive && !isYou && !CurrentUser.instance.hasRole('ADMIN'))
+              if (widget.clinic.isActive && !isYou && CurrentUser.instance.isPatient)
                 TextButton(
                   onPressed: () => context.push('/doctors/${membership.doctorId}/book?clinic=${widget.clinic.id}'),
                   child: const Text('Book here'),

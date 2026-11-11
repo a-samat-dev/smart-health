@@ -47,8 +47,8 @@ public class FeedbackController {
 
     @PostMapping
     @Operation(summary = "Rate a doctor or a clinic",
-            description = "0 to 5 stars, with an optional review, about doctorId or clinicId. You cannot rate yourself "
-                    + "or a clinic you manage, and administrators cannot rate at all.")
+            description = "0 to 5 stars, with an optional review, about doctorId or clinicId. Needs the PATIENT or "
+                    + "DOCTOR role, so administrators cannot rate. You cannot rate yourself or a clinic you manage.")
     public ResponseEntity<FeedbackResponse> createFeedback(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
             @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
@@ -64,18 +64,21 @@ public class FeedbackController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Change your rating and review", description = "Only your own; any other gets 403.")
+    @Operation(summary = "Change a rating and review",
+            description = "Your own, or any for an administrator; any other gets 403.")
     public FeedbackResponse updateFeedback(@PathVariable UUID id,
                                            @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                           @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                            @Valid @RequestBody UpdateFeedbackRequest request) {
-        return feedbackService.updateFeedback(id, currentUserId, request);
+        return feedbackService.updateFeedback(id, new CurrentUser(currentUserId, roles), request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Delete your feedback", description = "Only your own; any other gets 403.")
+    @Operation(summary = "Delete a feedback", description = "Your own, or any for an administrator; any other gets 403.")
     public void deleteFeedback(@PathVariable UUID id,
-                               @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        feedbackService.deleteFeedback(id, currentUserId);
+                               @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                               @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        feedbackService.deleteFeedback(id, new CurrentUser(currentUserId, roles));
     }
 }

@@ -34,6 +34,7 @@ import static kz.samat.smarthealth.doctorservice.TestDoctors.register;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.registerDoctor;
 import static kz.samat.smarthealth.doctorservice.TestDoctors.uniqueLicenseNumber;
 import static kz.samat.smarthealth.doctorservice.controller.DoctorController.USER_ID_HEADER;
+import static kz.samat.smarthealth.doctorservice.controller.DoctorController.USER_ROLES_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
@@ -295,6 +296,30 @@ class DoctorControllerTest {
                             .contentType(APPLICATION_JSON).content(doctorJson()))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.message").value("You can only access your own doctor profile"));
+            mvc.perform(put("/api/v1/doctors/{id}", userId).header(USER_ID_HEADER, UUID.randomUUID())
+                            .header(USER_ROLES_HEADER, "DOCTOR,CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(doctorJson()))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void canBeChangedByAnAdministrator() throws Exception {
+            UUID userId = userService.addUser("Aigerim", "Nurlanova");
+            registerDoctor(mvc, userId);
+
+            mvc.perform(put("/api/v1/doctors/{id}", userId).header(USER_ID_HEADER, UUID.randomUUID())
+                            .header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content(doctorJson("KZ-" + userId, PEDIATRICIAN)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.licenseNumber").value("KZ-" + userId));
+            mvc.perform(multipart(HttpMethod.PUT, "/api/v1/doctors/{id}/license-file", userId)
+                            .file(new MockMultipartFile("licenseFile", "checked.pdf", "application/pdf", pdf("checked")))
+                            .header(USER_ID_HEADER, UUID.randomUUID())
+                            .header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/v1/doctors/{id}/license-file", userId).header(USER_ID_HEADER, userId))
+                    .andExpect(content().bytes(pdf("checked")));
         }
     }
 

@@ -156,11 +156,14 @@ export default function ProfilePage() {
       </section>
       <section className="card">
         {profile.roles?.includes('ADMIN') && (
-          // Administrators only administer, so they cannot register as doctors.
+          // Administrators are not patients, so they cannot register as doctors.
           <div className="card-header">
             <div>
               <h2>You are an administrator</h2>
-              <p className="hint hint-flush">You activate new doctors and clinics, and deactivate them when needed.</p>
+              <p className="hint hint-flush">
+                You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its
+                doctors, and remove reviews.
+              </p>
             </div>
             <Link to="/admin" className="button">Activation requests</Link>
           </div>

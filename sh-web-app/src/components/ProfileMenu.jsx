@@ -87,7 +87,7 @@ export default function ProfileMenu() {
           </div>
           <div className="menu-separator" />
           <Link role="menuitem" to="/profile" className="menu-item"><Icon path={ICONS.profile} />My profile</Link>
-          {/* Administrators only administer: no appointments, medical history, reviews or clinics of their own. */}
+          {/* Administrators are not patients: no appointments, medical history, reviews or clinics of their own. */}
           {hasRole('ADMIN')
             ? <Link role="menuitem" to="/admin" className="menu-item"><Icon path={ICONS.admin} />Activation requests</Link>
             : (

@@ -27,7 +27,10 @@ public class UserResponse {
     /** DOCTOR for users with the DOCTOR role, otherwise CLIENT. */
     private UserType type;
 
-    /** In the order DOCTOR, CLINIC_ADMIN, ADMIN; empty for a patient. */
+    /**
+     * In the order PATIENT, DOCTOR, CLINIC_ADMIN, ADMIN: PATIENT or DOCTOR for everyone but an administrator,
+     * who has ADMIN alone.
+     */
     private List<Role> roles;
 
     /** Whether GET /api/v1/users/{id}/profile-picture has a picture to return. */

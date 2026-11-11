@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.appointmentservice.controller.AppointmentController.USER_ID_HEADER;
+import static kz.samat.smarthealth.appointmentservice.controller.AppointmentController.USER_ROLES_HEADER;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,9 +39,11 @@ public final class TestAppointments {
         return ZonedDateTime.of(date, LocalTime.parse(time), ALMATY).toInstant();
     }
 
+    /** Books as a patient. */
     public static ResultActions book(MockMvc mvc, UUID clientId, UUID doctorId, int specializationId, Instant startTime)
             throws Exception {
-        return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+        return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, clientId).header(USER_ROLES_HEADER, "PATIENT")
+                .contentType(APPLICATION_JSON)
                 .content("""
                         {"doctorId": "%s", "specializationId": %d, "startTime": "%s", "notes": "Headache for a week"}
                         """.formatted(doctorId, specializationId, startTime)));

@@ -75,7 +75,7 @@ public class ClinicService {
         return toResponse(findVisibleClinic(id, currentUser));
     }
 
-    /** Replaces the clinic's profile. Only its admins. */
+    /** Replaces the clinic's profile. Only its admins and administrators. */
     @Transactional
     public ClinicResponse updateClinic(UUID id, CurrentUser currentUser, ClinicRequest request) {
         Clinic clinic = findManagedClinic(id, currentUser);
@@ -129,16 +129,16 @@ public class ClinicService {
     /** An active clinic; one awaiting approval or deactivated only for its admins and administrators. */
     Clinic findVisibleClinic(UUID id, CurrentUser currentUser) {
         Clinic clinic = findClinic(id);
-        if (clinic.getStatus() != ClinicStatus.ACTIVE && !clinic.isAdministeredBy(currentUser.id()) && !currentUser.isAdmin()) {
+        if (clinic.getStatus() != ClinicStatus.ACTIVE && !currentUser.manages(clinic)) {
             throw new ClinicNotFoundException(id);
         }
         return clinic;
     }
 
-    /** A clinic the caller manages. */
+    /** A clinic the caller manages: one of their own, or any clinic for an administrator. */
     Clinic findManagedClinic(UUID id, CurrentUser currentUser) {
         Clinic clinic = findVisibleClinic(id, currentUser);
-        if (!clinic.isAdministeredBy(currentUser.id())) {
+        if (!currentUser.manages(clinic)) {
             throw new ForbiddenException("Only the clinic's admins can do this");
         }
         return clinic;

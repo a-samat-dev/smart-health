@@ -7,6 +7,15 @@ import java.util.UUID;
 public record CurrentUser(UUID id, String roles) {
 
     public boolean isAdmin() {
-        return roles != null && Arrays.asList(roles.split(",")).contains("ADMIN");
+        return hasRole("ADMIN");
+    }
+
+    /** Patients book appointments, and so do doctors, who can do everything a patient can. */
+    public boolean isPatient() {
+        return hasRole("PATIENT") || hasRole("DOCTOR");
+    }
+
+    private boolean hasRole(String role) {
+        return roles != null && Arrays.asList(roles.split(",")).contains(role);
     }
 }

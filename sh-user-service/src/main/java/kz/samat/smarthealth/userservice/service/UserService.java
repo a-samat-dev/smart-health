@@ -12,6 +12,7 @@ import kz.samat.smarthealth.userservice.exception.ProfilePictureNotFoundExceptio
 import kz.samat.smarthealth.userservice.exception.RoleConflictException;
 import kz.samat.smarthealth.userservice.exception.UserNotFoundException;
 import kz.samat.smarthealth.userservice.model.dto.CreateUserRequest;
+import kz.samat.smarthealth.userservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.userservice.model.dto.ProfilePicture;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
@@ -40,7 +41,7 @@ public class UserService {
     private final ProfilePictureStorageService profilePictureStorageService;
     private final AdminProperties adminProperties;
 
-    /** Signs the user up. */
+    /** Signs the user up as a patient, or as an administrator when their email is configured as one. */
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         String email = EmailUtils.normalize(request.getEmail());
@@ -51,21 +52,19 @@ public class UserService {
         User user = modelMapper.map(request, User.class);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        if (adminEmails().contains(email)) {
-            user.getRoles().add(Role.ADMIN);
-        }
+        user.getRoles().add(adminEmails().contains(email) ? Role.ADMIN : Role.PATIENT);
         // Flushing sets createdAt and updatedAt before the response is built.
         return toResponse(userRepository.saveAndFlush(user));
     }
 
     @Transactional(readOnly = true)
-    public UserResponse getUser(UUID id, UUID currentUserId) {
-        return toResponse(findOwnUser(id, currentUserId));
+    public UserResponse getUser(UUID id, CurrentUser currentUser) {
+        return toResponse(findManagedUser(id, currentUser));
     }
 
     @Transactional
-    public UserResponse updateUser(UUID id, UUID currentUserId, UpdateUserRequest request) {
-        User user = findOwnUser(id, currentUserId);
+    public UserResponse updateUser(UUID id, CurrentUser currentUser, UpdateUserRequest request) {
+        User user = findManagedUser(id, currentUser);
         modelMapper.map(request, user);
         // Flushing sets updatedAt before the response is built.
         return toResponse(userRepository.saveAndFlush(user));
@@ -85,7 +84,7 @@ public class UserService {
 
     /**
      * For other services, such as sh-clinic-service, which makes a user a clinic admin. Adding a role twice is
-     * fine; an administrator holds no other role.
+     * fine, and so is adding PATIENT to a doctor, who is one already; an administrator holds no other role.
      */
     @Transactional
     public UserResponse addRole(UUID id, Role role) {
@@ -94,13 +93,16 @@ public class UserService {
             throw new RoleConflictException();
         }
         user.getRoles().add(role);
+        keepPatientRole(user);
         return toResponse(userRepository.saveAndFlush(user));
     }
 
+    /** Removing DOCTOR or ADMIN leaves a patient; every user but an administrator stays one. */
     @Transactional
     public UserResponse removeRole(UUID id, Role role) {
         User user = findUser(id);
         user.getRoles().remove(role);
+        keepPatientRole(user);
         return toResponse(userRepository.saveAndFlush(user));
     }
 
@@ -110,6 +112,7 @@ public class UserService {
         adminEmails().forEach(email -> userRepository.findByEmail(email).ifPresent(user -> {
             if (canAdd(user, Role.ADMIN)) {
                 user.getRoles().add(Role.ADMIN);
+                keepPatientRole(user);
             } else {
                 log.warn("{} is a doctor or a clinic admin, so it is not made an administrator", email);
             }
@@ -118,8 +121,8 @@ public class UserService {
 
     /** Deletes the user; the database removes their sessions with them. */
     @Transactional
-    public void deleteUser(UUID id, UUID currentUserId) {
-        User user = findOwnUser(id, currentUserId);
+    public void deleteUser(UUID id, CurrentUser currentUser) {
+        User user = findManagedUser(id, currentUser);
         userRepository.delete(user);
         if (user.getProfilePictureType() != null) {
             profilePictureStorageService.delete(id);
@@ -128,8 +131,8 @@ public class UserService {
 
     /** Sets or replaces the user's profile picture: a JPEG, PNG or WebP image. */
     @Transactional
-    public UserResponse updateProfilePicture(UUID id, UUID currentUserId, MultipartFile file) {
-        User user = findOwnUser(id, currentUserId);
+    public UserResponse updateProfilePicture(UUID id, CurrentUser currentUser, MultipartFile file) {
+        User user = findManagedUser(id, currentUser);
         String contentType = ImageUtils.imageType(file)
                 .orElseThrow(() -> new BadRequestException("The profile picture must be a JPEG, PNG or WebP image"));
         profilePictureStorageService.store(id, file, contentType);
@@ -148,8 +151,8 @@ public class UserService {
     }
 
     @Transactional
-    public void deleteProfilePicture(UUID id, UUID currentUserId) {
-        User user = findOwnUser(id, currentUserId);
+    public void deleteProfilePicture(UUID id, CurrentUser currentUser) {
+        User user = findManagedUser(id, currentUser);
         if (user.getProfilePictureType() == null) {
             throw new ProfilePictureNotFoundException(id);
         }
@@ -157,9 +160,9 @@ public class UserService {
         user.setProfilePictureType(null);
     }
 
-    /** Users can only see and change their own account. */
-    private User findOwnUser(UUID id, UUID currentUserId) {
-        if (!id.equals(currentUserId)) {
+    /** Users can only see and change their own account; administrators manage everyone's. */
+    private User findManagedUser(UUID id, CurrentUser currentUser) {
+        if (!id.equals(currentUser.id()) && !currentUser.isAdmin()) {
             throw new ForbiddenException("You can only access your own account");
         }
         return findUser(id);
@@ -173,10 +176,28 @@ public class UserService {
         return response;
     }
 
-    /** An administrator only administers: they cannot also be a doctor or a clinic admin, nor the other way round. */
+    /**
+     * An administrator only administers: they cannot also be a patient, a doctor or a clinic admin. A patient can
+     * become one, and stops being a patient; a doctor or a clinic admin cannot.
+     */
     private static boolean canAdd(User user, Role role) {
         Set<Role> roles = user.getRoles();
-        return role == Role.ADMIN ? roles.stream().allMatch(Role.ADMIN::equals) : !roles.contains(Role.ADMIN);
+        return role == Role.ADMIN
+                ? roles.stream().allMatch(held -> held == Role.ADMIN || held == Role.PATIENT)
+                : !roles.contains(Role.ADMIN);
+    }
+
+    /**
+     * Every user but an administrator is a patient: they hold PATIENT, or DOCTOR, which allows everything PATIENT
+     * does and so takes its place.
+     */
+    private static void keepPatientRole(User user) {
+        Set<Role> roles = user.getRoles();
+        if (roles.contains(Role.ADMIN) || roles.contains(Role.DOCTOR)) {
+            roles.remove(Role.PATIENT);
+        } else {
+            roles.add(Role.PATIENT);
+        }
     }
 
     private List<String> adminEmails() {

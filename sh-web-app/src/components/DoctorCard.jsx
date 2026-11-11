@@ -5,9 +5,9 @@ import Avatar from './Avatar';
 
 /**
  * A doctor in a list. The whole card opens the doctor's page; it also links to booking an appointment,
- * unless it is the signed-in user.
+ * unless it is the signed-in user or canBook is false, such as for an administrator.
  */
-export default function DoctorCard({ doctor, isYou }) {
+export default function DoctorCard({ doctor, isYou, canBook = true }) {
   const { pathname, search } = useLocation();
   const workingDays = DAYS_OF_WEEK.filter((day) => !doctor.daysOff.includes(day))
     .map((day) => formatDayOfWeek(day).slice(0, 3));
@@ -33,9 +33,8 @@ export default function DoctorCard({ doctor, isYou }) {
       <p className="doctor-meta">
         {workingDays.join(', ')} · {doctor.workingHours.start} – {doctor.workingHours.end}
       </p>
-      {isYou
-        ? <p className="doctor-meta doctor-you">This is you</p>
-        : <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
+      {isYou && <p className="doctor-meta doctor-you">This is you</p>}
+      {!isYou && canBook && <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
     </article>
   );
 }

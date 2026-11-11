@@ -55,11 +55,16 @@ public class AppointmentService {
     private final AppointmentProperties properties;
     private final ModelMapper modelMapper;
 
-    /** Books one of the doctor's free slots for the client. Administrators only administer, so they cannot book. */
+    /**
+     * Books one of the doctor's free slots for the client. Patients and doctors book; administrators are not
+     * patients, so they cannot.
+     */
     @Transactional
     public AppointmentResponse createAppointment(CurrentUser currentUser, CreateAppointmentRequest request) {
-        if (currentUser.isAdmin()) {
-            throw new ForbiddenException("Administrators cannot book appointments");
+        if (!currentUser.isPatient()) {
+            throw new ForbiddenException(currentUser.isAdmin()
+                    ? "Administrators cannot book appointments"
+                    : "Only patients and doctors can book appointments");
         }
         UUID clientId = currentUser.id();
         if (request.getDoctorId().equals(clientId)) {
@@ -132,14 +137,17 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
-    public AppointmentResponse getAppointment(UUID id, UUID userId) {
-        return toResponse(findOwnAppointment(id, userId));
+    public AppointmentResponse getAppointment(UUID id, CurrentUser currentUser) {
+        return toResponse(findManagedAppointment(id, currentUser));
     }
 
-    /** Moves the appointment to another free slot of the same doctor. Its patient or doctor may do this. */
+    /**
+     * Moves the appointment to another free slot of the same doctor. Its patient, its doctor or an administrator
+     * may do this.
+     */
     @Transactional
-    public AppointmentResponse updateAppointment(UUID id, UUID userId, UpdateAppointmentRequest request) {
-        Appointment appointment = findOwnAppointment(id, userId);
+    public AppointmentResponse updateAppointment(UUID id, CurrentUser currentUser, UpdateAppointmentRequest request) {
+        Appointment appointment = findManagedAppointment(id, currentUser);
         checkNotStarted(appointment);
         DoctorDto doctor = doctorClient.getDoctor(appointment.getDoctorId());
         Instant endTime = checkSlot(schedule(doctor, appointment.getClinicId()), request.getStartTime());
@@ -153,10 +161,10 @@ public class AppointmentService {
         return toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
-    /** Cancels the appointment, which frees its slot. Its patient or doctor may do this. */
+    /** Cancels the appointment, which frees its slot. Its patient, its doctor or an administrator may do this. */
     @Transactional
-    public void deleteAppointment(UUID id, UUID userId) {
-        Appointment appointment = findOwnAppointment(id, userId);
+    public void deleteAppointment(UUID id, CurrentUser currentUser) {
+        Appointment appointment = findManagedAppointment(id, currentUser);
         checkNotStarted(appointment);
         appointmentRepository.delete(appointment);
     }
@@ -201,11 +209,11 @@ public class AppointmentService {
         }
     }
 
-    /** Only an appointment's patient and doctor can see and change it. */
-    private Appointment findOwnAppointment(UUID id, UUID userId) {
+    /** An appointment's patient and doctor see and change it, and so do administrators, who manage every one. */
+    private Appointment findManagedAppointment(UUID id, CurrentUser currentUser) {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new AppointmentNotFoundException(id));
-        if (!appointment.hasParticipant(userId)) {
+        if (!appointment.hasParticipant(currentUser.id()) && !currentUser.isAdmin()) {
             throw new ForbiddenException("You can only access your own appointments");
         }
         return appointment;

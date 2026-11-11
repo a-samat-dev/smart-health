@@ -261,7 +261,7 @@ function JoinClinic({ clinic, onJoined }) {
 /** A clinic's profile, doctors and reviews; its admins manage it here, and administrators approve it. */
 export default function ClinicPage() {
   const { clinicId } = useParams();
-  const { hasRole } = useAuth();
+  const { hasRole, isPatient } = useAuth();
   const userId = tokenStorage.getUserId();
   const [clinic, setClinic] = useState(null);
   const [doctors, setDoctors] = useState(null);
@@ -295,8 +295,10 @@ export default function ClinicPage() {
   }
 
   const isManager = clinic.adminIds.includes(userId);
-  // Administrators check and activate clinics here; they do not book or review.
+  // Administrators check and activate clinics here, and manage every clinic as its admins do; they do not book
+  // or review. A clinic admin manages only their own clinics.
   const isAdmin = hasRole('ADMIN');
+  const canManage = isManager || isAdmin;
   const isMember = doctors?.some((member) => member.doctorId === userId);
   const { address } = clinic;
   return (
@@ -312,7 +314,7 @@ export default function ClinicPage() {
           </div>
         </div>
         <div className="actions doctor-hero-actions">
-          {isManager && <Link to={`/clinics/${clinic.id}/edit`} className="button button-secondary">Edit clinic</Link>}
+          {canManage && <Link to={`/clinics/${clinic.id}/edit`} className="button button-secondary">Edit clinic</Link>}
           {isAdmin && (
             <StatusActions status={clinic.status}
                            onSetStatus={async (status) => setClinic(await clinicApi.updateStatus(clinicId, status))} />
@@ -363,8 +365,8 @@ export default function ClinicPage() {
           {doctors?.length > 0 && (
             <ul className="item-list">
               {doctors.map((membership) => (
-                <ClinicDoctor key={membership.doctorId} clinic={clinic} membership={membership} isManager={isManager}
-                              canBook={!isAdmin}
+                <ClinicDoctor key={membership.doctorId} clinic={clinic} membership={membership} isManager={canManage}
+                              canBook={isPatient}
                               onChanged={(changed) => setDoctors(doctors.map((d) => (d.doctorId === changed.doctorId ? changed : d)))}
                               onRemoved={(doctorId) => setDoctors(doctors.filter((d) => d.doctorId !== doctorId))} />
               ))}
@@ -373,9 +375,10 @@ export default function ClinicPage() {
         </section>
       </div>
 
-      {isManager && doctors && <ManageRequests clinic={clinic} members={doctors} onJoined={loadDoctors} />}
+      {canManage && doctors && <ManageRequests clinic={clinic} members={doctors} onJoined={loadDoctors} />}
 
-      {clinic.status === 'ACTIVE' && <Reviews about={{ clinicId: clinic.id }} name={clinic.name} canReview={!isManager && !isAdmin}
+      {clinic.status === 'ACTIVE' && <Reviews about={{ clinicId: clinic.id }} name={clinic.name} canReview={!isManager && isPatient}
+                                                    canModerate={isAdmin}
                                                     onRating={setRating} />}
     </section>
   );

@@ -24,7 +24,7 @@ import '../widgets/status_badge.dart';
 import '../widgets/working_hours_sheet.dart';
 
 /// Everything about one doctor: specializations, practice, clinics, contacts, working hours, license and reviews.
-/// Administrators check and activate or deactivate doctors here; they do not book or review them.
+/// Administrators check and activate or deactivate doctors here and remove reviews; they do not book or review them.
 class DoctorScreen extends StatefulWidget {
   const DoctorScreen({super.key, required this.doctorId});
 
@@ -82,7 +82,11 @@ class _DoctorScreenState extends State<DoctorScreen> {
                       Hint('On Smart Health since ${DateFormat.yMMMM().format(doctor.createdAt)}',
                           padding: EdgeInsets.zero),
                       if (doctor.status == 'ACTIVE')
-                        Reviews(doctorId: doctor.userId, name: 'Dr. ${doctor.lastName}', canReview: !_isYou && !_isAdmin),
+                        Reviews(
+                            doctorId: doctor.userId,
+                            name: 'Dr. ${doctor.lastName}',
+                            canReview: !_isYou && CurrentUser.instance.isPatient,
+                            canModerate: _isAdmin),
                     ],
                   ),
           );
@@ -129,7 +133,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
               StatusActions(status: doctor.status, onSetStatus: _setStatus)
             else if (_isYou)
               OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: const Text('Edit doctor profile'))
-            else
+            else if (CurrentUser.instance.isPatient)
               FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: const Text('Book an appointment')),
           ],
         ),
@@ -154,7 +158,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                         '${membership.clinicAddress.city}\n${describeHours(membership)}'),
                     isThreeLine: true,
                     onTap: () => context.push('/clinics/${membership.clinicId}'),
-                    trailing: !_isYou && !_isAdmin && membership.clinicStatus == 'ACTIVE'
+                    trailing: !_isYou && CurrentUser.instance.isPatient && membership.clinicStatus == 'ACTIVE'
                         ? TextButton(
                             onPressed: () => context.push('/doctors/${doctor.userId}/book?clinic=${membership.clinicId}'),
                             child: const Text('Book here'),

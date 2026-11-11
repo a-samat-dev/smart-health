@@ -36,17 +36,17 @@ export default function App() {
         <Route path="/profile" element={<RequireAuth allowAdmin><ProfilePage /></RequireAuth>} />
         <Route path="/doctor-registration" element={<RequireAuth><DoctorRegistrationPage /></RequireAuth>} />
         <Route path="/doctor-profile/edit" element={<RequireAuth><DoctorEditPage /></RequireAuth>} />
-        <Route path="/doctors" element={<RequireAuth><DoctorsPage /></RequireAuth>} />
+        <Route path="/doctors" element={<RequireAuth allowAdmin><DoctorsPage /></RequireAuth>} />
         <Route path="/doctors/:doctorId" element={<RequireAuth allowAdmin><DoctorPage /></RequireAuth>} />
         <Route path="/doctors/:doctorId/book" element={<RequireAuth><BookingPage /></RequireAuth>} />
         <Route path="/appointments" element={<RequireAuth><AppointmentsPage /></RequireAuth>} />
         <Route path="/feedback" element={<RequireAuth><MyFeedbackPage /></RequireAuth>} />
         <Route path="/visits" element={<RequireAuth><VisitsPage /></RequireAuth>} />
         <Route path="/visits/:appointmentId" element={<RequireAuth><VisitPage /></RequireAuth>} />
-        <Route path="/clinics" element={<RequireAuth><ClinicsPage /></RequireAuth>} />
+        <Route path="/clinics" element={<RequireAuth allowAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="/clinics/new" element={<RequireAuth><ClinicFormPage /></RequireAuth>} />
         <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />
-        <Route path="/clinics/:clinicId/edit" element={<RequireAuth><ClinicFormPage /></RequireAuth>} />
+        <Route path="/clinics/:clinicId/edit" element={<RequireAuth allowAdmin><ClinicFormPage /></RequireAuth>} />
         <Route path="/my-clinics" element={<RequireAuth><MyClinicsPage /></RequireAuth>} />
         <Route path="/notifications" element={<RequireAuth allowAdmin><NotificationsPage /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth role="ADMIN"><AdminPage /></RequireAuth>} />

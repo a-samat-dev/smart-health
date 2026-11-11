@@ -36,13 +36,15 @@ public class FeedbackService {
     private final ModelMapper modelMapper;
 
     /**
-     * Saves the author's rating of an active doctor or clinic. Nobody can rate themselves or a clinic they
-     * manage, and administrators, who only administer, cannot rate at all.
+     * Saves the author's rating of an active doctor or clinic. Patients and doctors rate; nobody can rate
+     * themselves or a clinic they manage. Administrators are not patients, so they cannot rate at all.
      */
     @Transactional
     public FeedbackResponse createFeedback(CurrentUser author, FeedbackRequest request) {
-        if (author.isAdmin()) {
-            throw new ForbiddenException("Administrators cannot leave feedback");
+        if (!author.isPatient()) {
+            throw new ForbiddenException(author.isAdmin()
+                    ? "Administrators cannot leave feedback"
+                    : "Only patients and doctors can leave feedback");
         }
         UUID authorId = author.id();
         Feedback feedback = new Feedback();
@@ -78,16 +80,16 @@ public class FeedbackService {
     }
 
     @Transactional
-    public FeedbackResponse updateFeedback(UUID id, UUID currentUserId, UpdateFeedbackRequest request) {
-        Feedback feedback = findOwnFeedback(id, currentUserId);
+    public FeedbackResponse updateFeedback(UUID id, CurrentUser currentUser, UpdateFeedbackRequest request) {
+        Feedback feedback = findManagedFeedback(id, currentUser);
         feedback.setRating(request.getRating());
         feedback.setText(text(request.getText()));
         return toResponse(feedbackRepository.saveAndFlush(feedback));
     }
 
     @Transactional
-    public void deleteFeedback(UUID id, UUID currentUserId) {
-        feedbackRepository.delete(findOwnFeedback(id, currentUserId));
+    public void deleteFeedback(UUID id, CurrentUser currentUser) {
+        feedbackRepository.delete(findManagedFeedback(id, currentUser));
     }
 
     /** A doctor's feedback, newest first. Anyone can read it, signed in or not. */
@@ -114,20 +116,20 @@ public class FeedbackService {
         return rating(feedbackRepository.rateClinic(clinicId));
     }
 
-    /** The feedback a user wrote, newest first. Only the user can list theirs. */
+    /** The feedback a user wrote, newest first. Only the user and administrators can list it. */
     @Transactional(readOnly = true)
-    public PageResponse<FeedbackResponse> getAuthorFeedback(UUID authorId, UUID currentUserId, int page, int size) {
-        if (!authorId.equals(currentUserId)) {
+    public PageResponse<FeedbackResponse> getAuthorFeedback(UUID authorId, CurrentUser currentUser, int page, int size) {
+        if (!authorId.equals(currentUser.id()) && !currentUser.isAdmin()) {
             throw new ForbiddenException("You can only list your own feedback");
         }
         return PageResponse.of(feedbackRepository.findByAuthorId(authorId, PageRequest.of(page, size, NEWEST_FIRST))
                 .map(this::toResponse));
     }
 
-    /** Only the author can change or delete their feedback. */
-    private Feedback findOwnFeedback(UUID id, UUID currentUserId) {
+    /** The author changes or deletes their feedback, and administrators, who manage all of it, can too. */
+    private Feedback findManagedFeedback(UUID id, CurrentUser currentUser) {
         Feedback feedback = findFeedback(id);
-        if (!feedback.getAuthorId().equals(currentUserId)) {
+        if (!feedback.getAuthorId().equals(currentUser.id()) && !currentUser.isAdmin()) {
             throw new ForbiddenException("You can only change your own feedback");
         }
         return feedback;

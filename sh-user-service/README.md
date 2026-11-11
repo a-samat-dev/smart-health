@@ -12,35 +12,40 @@ gateway) or http://localhost:8081/swagger-ui.html.
 | Method | Path                           | Access token | What it does                                         | Success |
 |--------|--------------------------------|--------------|------------------------------------------------------|---------|
 | POST   | `/api/v1/users`                | no           | Signs up: creates the account; `Location` points to it | 201   |
-| GET    | `/api/v1/users/{id}`           | yes          | The user's profile                                   | 200     |
+| GET    | `/api/v1/users/{id}`           | yes          | Your profile, or anyone's for an administrator       | 200     |
 | PUT    | `/api/v1/users/{id}`           | yes          | Replaces the editable profile fields; a field left out is cleared | 200 |
 | DELETE | `/api/v1/users/{id}`           | yes          | Deletes the account, its sessions and its picture    | 204     |
-| PUT    | `/api/v1/users/{id}/profile-picture` | yes    | Sets your picture: multipart, a JPEG, PNG or WebP of at most 5 MB in the `file` part | 200 |
+| PUT    | `/api/v1/users/{id}/profile-picture` | yes    | Sets the picture: multipart, a JPEG, PNG or WebP of at most 5 MB in the `file` part | 200 |
 | GET    | `/api/v1/users/{id}/profile-picture` | yes    | Any user's picture, for anyone signed in             | 200     |
-| DELETE | `/api/v1/users/{id}/profile-picture` | yes    | Removes your picture                                 | 204     |
+| DELETE | `/api/v1/users/{id}/profile-picture` | yes    | Removes the picture                                  | 204     |
 | POST   | `/api/v1/sessions`             | no           | Signs in with email and password; `Location` points to the new session | 201 |
 | POST   | `/api/v1/sessions/{id}/tokens` | no           | Refreshes the session's tokens with its refresh token | 200    |
 | DELETE | `/api/v1/sessions/{id}`        | yes          | Signs out of the session                             | 204     |
 
-Users can only reach their own account and end their own sessions. Signing in returns the user's id
-(`userId`) along with the session id.
+Users reach their own account and end their own sessions. Administrators (the `ADMIN` role in `X-User-Roles`)
+manage everyone's account: they can read, change and delete it, and set or remove its picture. Signing in
+returns the user's id (`userId`) along with the session id.
 
-Every user has `roles`, empty when they sign up. Users cannot change their roles themselves:
+Every user has `roles`. Users cannot change their roles themselves:
 
 | Role           | Who has it                                                                       |
 |----------------|----------------------------------------------------------------------------------|
-| `DOCTOR`       | Users who registered as a doctor with sh-doctor-service                          |
-| `CLINIC_ADMIN` | Users who manage a clinic in sh-clinic-service; whoever registers a clinic gets it |
-| `ADMIN`        | Platform administrators, who approve and deactivate doctors and clinics           |
+| `PATIENT`      | Everyone who signs up: they book appointments, keep a medical history and rate doctors and clinics |
+| `DOCTOR`       | Users who registered as a doctor with sh-doctor-service. A doctor can do everything a patient can, so `DOCTOR` takes the place of `PATIENT` |
+| `CLINIC_ADMIN` | Users who manage a clinic in sh-clinic-service; whoever registers a clinic gets it. They manage their own clinics only |
+| `ADMIN`        | Platform administrators, who manage everything: users, doctors, every clinic and its doctors, appointments and feedback |
 
-A user can be a doctor and a clinic admin at once, but an administrator holds no other role: they only
-administer, and the other services refuse their bookings, feedback, doctor registration and clinics. Giving
-`DOCTOR` or `CLINIC_ADMIN` to an administrator, or `ADMIN` to a doctor or clinic admin, is 409.
+So every user but an administrator holds `PATIENT` or `DOCTOR`, and maybe `CLINIC_ADMIN` too. Becoming a
+doctor replaces `PATIENT`, and losing `DOCTOR` gives it back. Adding `PATIENT` to a doctor, or removing it from a
+patient, changes nothing. An administrator holds no other role: they are not a patient, and the other
+services refuse their bookings, feedback, doctor registration and clinics. Giving `PATIENT`, `DOCTOR` or
+`CLINIC_ADMIN` to an administrator, or `ADMIN` to a doctor or clinic admin, is 409.
 
-Administrators are the accounts whose email is in `ADMIN_EMAILS`. They get the role when they sign up, or at
-startup if they already have an account; an existing account that is a doctor or a clinic admin is skipped at
-startup, with a warning in the log. The profile still has `type`, `DOCTOR` for doctors and `CLIENT` for
-everyone else, for clients that read it. Access tokens carry the roles in a `roles` claim.
+Administrators are the accounts whose email is in `ADMIN_EMAILS`. They get the role instead of `PATIENT` when
+they sign up, or at startup if they already have an account, which then stops being a patient. An existing
+account that is a doctor or a clinic admin is skipped at startup, with a warning in the log. The profile still
+has `type`, `DOCTOR` for doctors and `CLIENT` for everyone else, for clients that read it. Access tokens carry
+the roles in a `roles` claim.
 
 ### Internal endpoints
 
@@ -52,7 +57,7 @@ reach them, and they are left out of Swagger.
 | GET    | `/internal/v1/users/{id}`      | sh-doctor-service, sh-appointment-service | Any user's profile, for their name | 200 |
 | PUT    | `/internal/v1/users/{id}/type` | sh-doctor-service             | Sets the type, as `{"type": "DOCTOR"}`, which gives the `DOCTOR` role | 200 |
 | POST   | `/internal/v1/users/{id}/roles` | sh-clinic-service            | Adds a role, as `{"role": "CLINIC_ADMIN"}`; adding one the user has changes nothing; 409 when it would make an administrator anything else | 200 |
-| DELETE | `/internal/v1/users/{id}/roles/{role}` | –                     | Removes a role                        | 200     |
+| DELETE | `/internal/v1/users/{id}/roles/{role}` | –                     | Removes a role; a user left without `DOCTOR` or `ADMIN` is a `PATIENT` again | 200 |
 
 Errors have one shape: `{"timestamp", "status", "error", "message", "path", "details"}`, where `details`
 lists rejected fields. The statuses:
@@ -61,7 +66,7 @@ lists rejected fields. The statuses:
 |--------|-------------------------------------------------------------------------------|
 | 400    | Invalid input, or a profile picture that is not a JPEG, PNG or WebP image                                                                |
 | 401    | Wrong email or password, an invalid or expired refresh token, or no `X-User-Id` |
-| 403    | Another user's account or session                                             |
+| 403    | Another user's account, unless you are an administrator, or another user's session |
 | 404    | A user, session or profile picture that does not exist                                         |
 | 409    | An email that is already taken, or a role an administrator cannot combine with |
 
@@ -97,8 +102,9 @@ must sign with the same key.
 
 ### What this service expects from the gateway
 
-- For the endpoints that need an access token, the gateway passes the user's id in the `X-User-Id` header.
-  This service trusts that header, so it must not be reachable except through the gateway.
+- For the endpoints that need an access token, the gateway passes the user's id in the `X-User-Id` header and
+  their roles in `X-User-Roles`. This service trusts those headers, so it must not be reachable except through
+  the gateway.
 
 ## Running
 

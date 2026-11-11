@@ -1,0 +1,21 @@
+[project]
+name = "sh-medical-record-analyzer"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Samat", email = "a.samat.dev@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]>=0.162.4",
+    "langchain>=1.4.10",
+    "langgraph>=1.2.20",
+]
+
+[project.scripts]
+sh-medical-record-analyzer = "sh_medical_record_analyzer:main"
+
+[build-system]
+requires = ["uv_build>=0.12.1,<0.13.0"]
+build-backend = "uv_build"

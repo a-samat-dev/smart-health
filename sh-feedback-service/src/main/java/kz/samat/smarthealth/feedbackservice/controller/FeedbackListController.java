@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import kz.samat.smarthealth.feedbackservice.config.OpenApiConfig;
+import kz.samat.smarthealth.feedbackservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.feedbackservice.model.dto.FeedbackResponse;
 import kz.samat.smarthealth.feedbackservice.model.dto.PageResponse;
 import kz.samat.smarthealth.feedbackservice.model.dto.RatingResponse;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import static kz.samat.smarthealth.feedbackservice.controller.FeedbackController.USER_ID_HEADER;
+import static kz.samat.smarthealth.feedbackservice.controller.FeedbackController.USER_ROLES_HEADER;
 
 /** Feedback listed by the doctor or clinic it is about, or by the user who wrote it; newest first. */
 @RestController
@@ -60,11 +62,13 @@ public class FeedbackListController {
 
     @GetMapping("/api/v1/users/{userId}/feedbacks")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "List the feedback you wrote", description = "Only your own; any other user id gets 403.")
+    @Operation(summary = "List the feedback a user wrote",
+            description = "Your own, or anyone's for an administrator; any other user id gets 403.")
     public PageResponse<FeedbackResponse> getAuthorFeedback(@PathVariable UUID userId,
                                                             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                                            @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                                             @RequestParam(defaultValue = "0") @Min(0) int page,
                                                             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return feedbackService.getAuthorFeedback(userId, currentUserId, page, size);
+        return feedbackService.getAuthorFeedback(userId, new CurrentUser(currentUserId, roles), page, size);
     }
 }

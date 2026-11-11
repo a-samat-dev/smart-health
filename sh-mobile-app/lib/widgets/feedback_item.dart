@@ -15,10 +15,19 @@ const maxFeedbackLength = 2000;
 /// One rating and review. On a doctor's or clinic's page it shows its author; in your own list (showSubject) the
 /// doctor or clinic it is about. Its author can edit or delete it in place.
 class FeedbackItem extends StatefulWidget {
-  const FeedbackItem({super.key, required this.feedback, this.showSubject = false, required this.onChanged, required this.onDeleted});
+  const FeedbackItem(
+      {super.key,
+      required this.feedback,
+      this.showSubject = false,
+      this.canModerate = false,
+      required this.onChanged,
+      required this.onDeleted});
 
   final DoctorFeedbackItem feedback;
   final bool showSubject;
+
+  /// Lets an administrator delete it, whoever wrote it; only its author edits it.
+  final bool canModerate;
   final ValueChanged<DoctorFeedbackItem> onChanged;
   final ValueChanged<String> onDeleted;
 
@@ -147,7 +156,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
             ),
           ],
           ErrorMessage(_error),
-          if (isOwn && draft == null)
+          if ((isOwn || widget.canModerate) && draft == null)
             _confirming
                 ? ConfirmBox(
                     question: 'Delete this review? This cannot be undone.',
@@ -159,13 +168,14 @@ class _FeedbackItemState extends State<FeedbackItem> {
                   )
                 : Row(
                     children: [
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _draft = TextEditingController(text: feedback.text);
-                          _draftStars = feedback.rating;
-                        }),
-                        child: const Text('Edit'),
-                      ),
+                      if (isOwn)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _draft = TextEditingController(text: feedback.text);
+                            _draftStars = feedback.rating;
+                          }),
+                          child: const Text('Edit'),
+                        ),
                       TextButton(
                         style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
                         onPressed: () => setState(() => _confirming = true),

@@ -130,11 +130,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     ),
-                    // Administrators only administer, so they cannot register as doctors.
+                    // Administrators are not patients, so they cannot register as doctors.
                     if (profile.isAdmin)
                       SectionCard(
                         title: 'You are an administrator',
-                        subtitle: 'You activate new doctors and clinics, and deactivate them when needed.',
+                        subtitle: 'You manage the platform: you activate and deactivate doctors and clinics, manage any '
+                            'clinic and its doctors, and remove reviews.',
                         child: Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: FilledButton(onPressed: () => context.go('/admin'), child: const Text('Activation requests')),

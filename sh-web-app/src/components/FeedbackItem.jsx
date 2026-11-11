@@ -16,9 +16,10 @@ const wasEdited = (feedback) => new Date(feedback.updatedAt) - new Date(feedback
 
 /**
  * One rating and review. On a doctor's or clinic's page it shows its author; in your own list (showSubject) the
- * doctor or clinic it is about. Its author can edit or delete it in place.
+ * doctor or clinic it is about. Its author can edit or delete it in place; with canModerate, an administrator can
+ * delete anyone's.
  */
-export default function FeedbackItem({ feedback, showSubject = false, onChange, onDelete }) {
+export default function FeedbackItem({ feedback, showSubject = false, canModerate = false, onChange, onDelete }) {
   const [draft, setDraft] = useState(null);
   const [draftStars, setDraftStars] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -100,7 +101,7 @@ export default function FeedbackItem({ feedback, showSubject = false, onChange, 
 
       <ErrorMessage error={error} />
 
-      {isOwn && draft === null && (
+      {(isOwn || canModerate) && draft === null && (
         confirming
           ? (
             <div className="confirm feedback-confirm">
@@ -116,10 +117,12 @@ export default function FeedbackItem({ feedback, showSubject = false, onChange, 
           )
           : (
             <div className="feedback-actions">
-              <button type="button" className="link-button" onClick={() => {
-                setDraft(feedback.text ?? '');
-                setDraftStars(feedback.rating);
-              }}>Edit</button>
+              {isOwn && (
+                <button type="button" className="link-button" onClick={() => {
+                  setDraft(feedback.text ?? '');
+                  setDraftStars(feedback.rating);
+                }}>Edit</button>
+              )}
               <button type="button" className="link-button link-button-danger" onClick={() => setConfirming(true)}>
                 Delete
               </button>

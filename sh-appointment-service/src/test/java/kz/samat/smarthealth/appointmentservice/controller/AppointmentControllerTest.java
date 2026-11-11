@@ -180,6 +180,27 @@ class AppointmentControllerTest {
         }
 
         @Test
+        void doctorsBookLikePatientsButOtherRolesCannot() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID otherDoctorId = newDoctor();
+            String json = """
+                    {"doctorId": "%s", "specializationId": %d, "startTime": "%s"}
+                    """.formatted(doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+
+            mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, newClient()).header(USER_ROLES_HEADER, "CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Only patients and doctors can book appointments"));
+            mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, newClient())
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, otherDoctorId).header(USER_ROLES_HEADER, "DOCTOR,CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.clientId").value(otherDoctorId.toString()));
+        }
+
+        @Test
         void answersServiceUnavailableWhenTheDoctorServiceIsDown() throws Exception {
             UUID doctorId = newDoctor();
             services.setFailing(true);
@@ -306,7 +327,8 @@ class AppointmentControllerTest {
     class AtClinics {
 
         private ResultActions bookAt(UUID clientId, UUID doctorId, UUID clinicId, Instant startTime) throws Exception {
-            return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+            return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, clientId).header(USER_ROLES_HEADER, "PATIENT")
+                    .contentType(APPLICATION_JSON)
                     .content("""
                             {"doctorId": "%s", "clinicId": "%s", "specializationId": %d, "startTime": "%s"}
                             """.formatted(doctorId, clinicId, CARDIOLOGIST, startTime)));
@@ -450,6 +472,25 @@ class AppointmentControllerTest {
                     .andExpect(status().isForbidden());
             mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
                     .andExpect(status().isOk());
+        }
+
+        @Test
+        void isManagedByAnAdministrator() throws Exception {
+            UUID clientId = newClient();
+            String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
+            UUID admin = UUID.randomUUID();
+
+            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.clientId").value(clientId.toString()));
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:30"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.clientId").value(clientId.toString()));
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNoContent());
         }
 
         @Test

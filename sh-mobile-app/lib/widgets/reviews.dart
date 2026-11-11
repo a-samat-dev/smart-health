@@ -10,12 +10,16 @@ import 'stars.dart';
 /// Everyone's ratings and reviews of a doctor (doctorId) or a clinic (clinicId), newest first, with the average, and
 /// a form to add yours unless canReview is false, such as on your own page.
 class Reviews extends StatefulWidget {
-  const Reviews({super.key, this.doctorId, this.clinicId, required this.name, required this.canReview});
+  const Reviews(
+      {super.key, this.doctorId, this.clinicId, required this.name, required this.canReview, this.canModerate = false});
 
   final String? doctorId;
   final String? clinicId;
   final String name;
   final bool canReview;
+
+  /// For administrators, who can delete anyone's review.
+  final bool canModerate;
 
   @override
   State<Reviews> createState() => _ReviewsState();
@@ -105,6 +109,7 @@ class _ReviewsState extends State<Reviews> {
                 FeedbackItem(
                   key: ValueKey(feedback.id),
                   feedback: feedback,
+                  canModerate: widget.canModerate,
                   onChanged: (changed) {
                     _list.changed(changed);
                     _refreshRating();

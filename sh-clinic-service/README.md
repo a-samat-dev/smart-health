@@ -28,14 +28,14 @@ most one request per doctor and clinic is pending at a time.
 | POST   | `/api/v1/clinics`                                 | Registers a clinic; it waits for an administrator's approval    | 201     |
 | GET    | `/api/v1/clinics?name&country&city&status&managed&page&size` | Active clinics by name and place; `managed=true` lists the ones you manage, in any status; `status` is for administrators | 200 |
 | GET    | `/api/v1/clinics/{id}`                            | A clinic                                                        | 200     |
-| PUT    | `/api/v1/clinics/{id}`                            | Clinic admin: changes the profile                               | 200     |
+| PUT    | `/api/v1/clinics/{id}`                            | Its clinic admins or an administrator: changes the profile      | 200     |
 | PUT    | `/api/v1/clinics/{id}/status`                     | Administrator: `{"status": "ACTIVE" \| "INACTIVE"}`             | 200     |
 | GET    | `/api/v1/clinics/{id}/doctors`                    | The clinic's doctors with their hours there                     | 200     |
-| PUT    | `/api/v1/clinics/{clinicId}/doctors/{doctorId}`   | The doctor or a clinic admin: `{"workingHours": {"start", "end"}, "daysOff"}` | 200 |
-| DELETE | `/api/v1/clinics/{clinicId}/doctors/{doctorId}`   | A clinic admin removes the doctor, or the doctor leaves         | 204     |
+| PUT    | `/api/v1/clinics/{clinicId}/doctors/{doctorId}`   | The doctor, a clinic admin or an administrator: `{"workingHours": {"start", "end"}, "daysOff"}` | 200 |
+| DELETE | `/api/v1/clinics/{clinicId}/doctors/{doctorId}`   | A clinic admin or an administrator removes the doctor, or the doctor leaves | 204 |
 | GET    | `/api/v1/doctors/{doctorId}/clinics`              | The clinics a doctor works at, with their hours at each         | 200     |
-| POST   | `/api/v1/membership-requests`                     | `{"clinicId", "doctorId", "message"}`: an invitation when a clinic admin sends it, an application when the doctor does | 201 |
-| GET    | `/api/v1/membership-requests?clinicId\|doctorId&status&page&size` | A clinic's requests (its admins) or a doctor's (the doctor), newest first | 200 |
+| POST   | `/api/v1/membership-requests`                     | `{"clinicId", "doctorId", "message"}`: an invitation when a clinic admin or an administrator sends it, an application when the doctor does | 201 |
+| GET    | `/api/v1/membership-requests?clinicId\|doctorId&status&page&size` | A clinic's requests (its admins) or a doctor's (the doctor), newest first; administrators see any | 200 |
 | PUT    | `/api/v1/membership-requests/{id}`                | `{"status"}`: the asked side `ACCEPTED` or `DECLINED`, the asking side `CANCELLED` | 200 |
 
 For other services only (the gateway refuses `/internal/**`):
@@ -55,8 +55,11 @@ For other services only (the gateway refuses `/internal/**`):
   the clinic, `INACTIVE` rejects it. Later they deactivate (`INACTIVE`) or reactivate (`ACTIVE`) it the same way.
   The clinic's admins are notified: `CLINIC_APPROVED`, `CLINIC_REJECTED` or `CLINIC_DEACTIVATED`. Anyone else
   gets 403, and `PENDING` cannot be set (400).
-- **Administrators only administer**: they cannot register or manage a clinic, so they never invite doctors or
-  answer requests either.
+- **Clinic admins manage their own clinics only**: the profile, the doctors and their hours there, invitations
+  and requests. Acting on another clinic is 403.
+- **Administrators manage every clinic**: everything a clinic's admins can do, for any clinic, without being
+  one of its admins. They invite doctors and answer requests on the clinic's side. They are not patients, so
+  they cannot register a clinic of their own.
 - **Doctors**: a clinic's admins invite active doctors, and doctors ask to join active clinics. Accepting copies
   the doctor's usual hours and days off; the doctor or the clinic's admins change them afterwards. Either side
   ends the membership.
@@ -67,7 +70,7 @@ For other services only (the gateway refuses `/internal/**`):
 |--------|----------------------------------------------------------------------------------------|
 | 400    | Invalid input, or a clinic or doctor that is not active                                 |
 | 401    | No `X-User-Id` header                                                                  |
-| 403    | Acting on a clinic you do not manage, or on another doctor's behalf; an administrator registering a clinic; anyone else changing a status |
+| 403    | Acting on a clinic you do not manage, unless you are an administrator, or on another doctor's behalf; an administrator registering a clinic; anyone else changing a status |
 | 404    | An unknown or hidden clinic, doctor, membership or request                              |
 | 409    | The doctor already works there, a request is already pending, or it was decided meanwhile |
 | 503    | sh-user-service or sh-doctor-service cannot be reached                                 |

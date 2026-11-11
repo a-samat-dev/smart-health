@@ -18,6 +18,9 @@ class CurrentUser extends ChangeNotifier {
 
   bool hasRole(String role) => profile?.roles.contains(role) ?? false;
 
+  /// Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
+  bool get isPatient => hasRole('PATIENT') || hasRole('DOCTOR');
+
   Future<void> reload() async {
     try {
       profile = await UserApi.getProfile();

@@ -15,12 +15,13 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 | GET    | `/api/v1/slots?doctorId=&clinicId=&from=&to=` | A doctor's upcoming slots in a period at their practice, or at a clinic, and whether each is free | 200 |
 | POST   | `/api/v1/appointments`                    | Books a free slot; `Location` points to the appointment      | 201     |
 | GET    | `/api/v1/appointments`                    | One page of your appointments (see below)                    | 200     |
-| GET    | `/api/v1/appointments/{id}`               | One of your appointments                                     | 200     |
+| GET    | `/api/v1/appointments/{id}`               | One of your appointments, or any for an administrator        | 200     |
 | PUT    | `/api/v1/appointments/{id}`               | Moves it to another free slot of the same doctor, and replaces the notes; only before it starts | 200 |
 | DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot; only before it starts      | 204     |
 
 An appointment belongs to its patient, who booked it, and its doctor: both can see, reschedule and cancel
-it. Nobody else can.
+it. Administrators (the `ADMIN` role in `X-User-Roles`) manage every appointment, so they can too. Nobody else
+can.
 
 ### Slots
 
@@ -52,8 +53,9 @@ the doctor nor the patient may have another appointment then. A unique index on 
 time stops two bookings of the same slot that race each other. The names of the doctor, the patient and the
 specialization are copied onto the appointment, so listing appointments calls no other service.
 
-Administrators (the `ADMIN` role in `X-User-Roles`) only administer the platform, so they cannot book: they get
-403. With no bookings of their own, they have no visits and no medical records either.
+Booking needs the `PATIENT` role, or `DOCTOR`: a doctor can do everything a patient can, so doctors book
+other doctors too. Anyone else gets 403, administrators among them: they are not patients, so with no bookings
+of their own they have no visits and no medical records either.
 
 ### Listing
 
@@ -89,7 +91,7 @@ lists rejected fields.
 |--------|-------------------------------------------------------------------------------------------|
 | 400    | Invalid input, a time that is not a future slot of the doctor, a clinic the doctor does not work at or that is not taking appointments, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
 | 401    | No `X-User-Id` header                                                                     |
-| 403    | Another user's appointment, or an administrator booking                                   |
+| 403    | Another user's appointment, unless you are an administrator, or booking without the `PATIENT` or `DOCTOR` role |
 | 404    | An appointment, doctor or user that does not exist                                       |
 | 409    | A slot that is taken, or a patient who has another appointment then                      |
 | 503    | sh-doctor-service, sh-clinic-service or sh-user-service cannot be reached                 |

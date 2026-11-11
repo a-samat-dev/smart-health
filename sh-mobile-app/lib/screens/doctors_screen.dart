@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api/doctor_api.dart';
 import '../api/token_storage.dart';
+import '../auth/current_user.dart';
 import '../models/doctor.dart';
 import '../models/page.dart';
 import '../theme.dart';
@@ -171,7 +172,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           ErrorMessage(_error),
           if (doctors == null && _error == null) const Hint('Loading doctors…'),
           if (doctors != null && doctors.items.isEmpty) const EmptyState('No doctors match these filters.'),
-          for (final doctor in doctors?.items ?? const <Doctor>[]) DoctorCard(doctor: doctor, isYou: doctor.userId == userId),
+          for (final doctor in doctors?.items ?? const <Doctor>[]) DoctorCard(doctor: doctor, isYou: doctor.userId == userId, canBook: CurrentUser.instance.isPatient),
           if (doctors != null && doctors.totalPages > 1)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -193,12 +194,14 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   }
 }
 
-/// A doctor in a list. Tapping the card opens the doctor's page; it also offers booking, unless it is you.
+/// A doctor in a list. Tapping the card opens the doctor's page; it also offers booking, unless it is you or
+/// canBook is false, such as for an administrator.
 class DoctorCard extends StatelessWidget {
-  const DoctorCard({super.key, required this.doctor, required this.isYou});
+  const DoctorCard({super.key, required this.doctor, required this.isYou, this.canBook = true});
 
   final Doctor doctor;
   final bool isYou;
+  final bool canBook;
 
   @override
   Widget build(BuildContext context) {
@@ -233,7 +236,7 @@ class DoctorCard extends StatelessWidget {
               Hint('${workingDays.join(', ')} · ${doctor.workStart} – ${doctor.workEnd}'),
               if (isYou)
                 const Text('This is you', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600))
-              else
+              else if (canBook)
                 FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: const Text('Book an appointment')),
             ],
           ),

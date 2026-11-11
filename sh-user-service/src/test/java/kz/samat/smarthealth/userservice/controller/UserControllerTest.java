@@ -16,6 +16,7 @@ import static kz.samat.smarthealth.userservice.TestUsers.field;
 import static kz.samat.smarthealth.userservice.TestUsers.newUserJson;
 import static kz.samat.smarthealth.userservice.TestUsers.uniqueEmail;
 import static kz.samat.smarthealth.userservice.controller.UserController.USER_ID_HEADER;
+import static kz.samat.smarthealth.userservice.controller.UserController.USER_ROLES_HEADER;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
@@ -182,6 +183,37 @@ class UserControllerTest {
             mvc.perform(get("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, otherUserId))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.firstName").value("Aigerim"));
+        }
+
+        @Test
+        void isManagedByAnAdministrator() throws Exception {
+            String adminId = field(createUser(mvc, uniqueEmail()), "id");
+            String otherUserId = field(createUser(mvc, uniqueEmail()), "id");
+
+            mvc.perform(get("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.roles[0]").value("PATIENT"));
+            mvc.perform(put("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"firstName": "Aidana", "lastName": "Sarsenova"}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.firstName").value("Aidana"));
+            mvc.perform(delete("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void isNotManagedByADoctorOrAClinicAdmin() throws Exception {
+            String userId = field(createUser(mvc, uniqueEmail()), "id");
+            String otherUserId = field(createUser(mvc, uniqueEmail()), "id");
+
+            mvc.perform(get("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, userId)
+                            .header(USER_ROLES_HEADER, "DOCTOR,CLINIC_ADMIN"))
+                    .andExpect(status().isForbidden());
         }
     }
 }

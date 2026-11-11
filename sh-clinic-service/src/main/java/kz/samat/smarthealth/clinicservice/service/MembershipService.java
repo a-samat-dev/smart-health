@@ -79,14 +79,17 @@ public class MembershipService {
                 .toList();
     }
 
-    /** Sets a doctor's hours at a clinic. The doctor or the clinic's admins may; the other side is told. */
+    /**
+     * Sets a doctor's hours at a clinic. The doctor, the clinic's admins or an administrator may; the other side
+     * is told.
+     */
     @Transactional
     public ClinicDoctorResponse updateWorkingHours(UUID clinicId, UUID doctorId, CurrentUser currentUser,
                                                    WorkingHoursRequest request) {
         ClinicDoctor membership = findMembership(clinicId, doctorId);
         Clinic clinic = membership.getClinic();
         boolean byDoctor = currentUser.is(doctorId);
-        if (!byDoctor && !clinic.isAdministeredBy(currentUser.id())) {
+        if (!byDoctor && !currentUser.manages(clinic)) {
             throw new ForbiddenException("Only the doctor and the clinic's admins can change the doctor's hours there");
         }
         WorkingHoursDto hours = request.getWorkingHours();
@@ -109,13 +112,13 @@ public class MembershipService {
         return response;
     }
 
-    /** A doctor leaves a clinic, or one of its admins removes them; the other side is told. */
+    /** A doctor leaves a clinic, or one of its admins or an administrator removes them; the other side is told. */
     @Transactional
     public void removeDoctor(UUID clinicId, UUID doctorId, CurrentUser currentUser) {
         ClinicDoctor membership = findMembership(clinicId, doctorId);
         Clinic clinic = membership.getClinic();
         boolean byDoctor = currentUser.is(doctorId);
-        if (!byDoctor && !clinic.isAdministeredBy(currentUser.id())) {
+        if (!byDoctor && !currentUser.manages(clinic)) {
             throw new ForbiddenException("Only the doctor and the clinic's admins can end the doctor's work there");
         }
         clinicDoctorRepository.delete(membership);
@@ -130,14 +133,15 @@ public class MembershipService {
     }
 
     /**
-     * The clinic's admins invite a doctor, or a doctor asks to join a clinic. Both must be active, the doctor must
-     * not work there already, and there may be one pending request per doctor and clinic.
+     * The clinic's admins, or an administrator for any clinic, invite a doctor, or a doctor asks to join a clinic.
+     * Both must be active, the doctor must not work there already, and there may be one pending request per
+     * doctor and clinic.
      */
     @Transactional
     public MembershipRequestResponse createRequest(CreateMembershipRequest request, CurrentUser currentUser) {
         Clinic clinic = clinicService.findVisibleClinic(request.getClinicId(), currentUser);
         RequestDirection direction;
-        if (clinic.isAdministeredBy(currentUser.id())) {
+        if (currentUser.manages(clinic)) {
             direction = RequestDirection.INVITATION;
         } else if (currentUser.is(request.getDoctorId())) {
             direction = RequestDirection.APPLICATION;
@@ -178,8 +182,8 @@ public class MembershipService {
     }
 
     /**
-     * A clinic's requests, when its admin asks, or a doctor's, when the doctor asks: both directions, newest
-     * first, optionally of one status.
+     * A clinic's requests, when its admin asks, or a doctor's, when the doctor asks; administrators see any
+     * clinic's and doctor's. Both directions, newest first, optionally of one status.
      */
     @Transactional(readOnly = true)
     public PageResponse<MembershipRequestResponse> getRequests(UUID clinicId, UUID doctorId, RequestStatus status,
@@ -195,7 +199,7 @@ public class MembershipService {
                     ? requestRepository.findByClinicId(clinicId, pageable)
                     : requestRepository.findByClinicIdAndStatus(clinicId, status, pageable);
         } else {
-            if (!currentUser.is(doctorId)) {
+            if (!currentUser.is(doctorId) && !currentUser.isAdmin()) {
                 throw new ForbiddenException("You can only see your own requests");
             }
             found = status == null
@@ -206,8 +210,9 @@ public class MembershipService {
     }
 
     /**
-     * Answers a pending request: the side that was asked accepts or declines, the side that asked cancels.
-     * Accepting adds the doctor to the clinic with their usual hours, which either side can change later.
+     * Answers a pending request: the side that was asked accepts or declines, the side that asked cancels. An
+     * administrator answers for the clinic. Accepting adds the doctor to the clinic with their usual hours, which
+     * either side can change later.
      */
     @Transactional
     public MembershipRequestResponse decide(UUID requestId, RequestStatus decision, CurrentUser currentUser) {
@@ -215,7 +220,7 @@ public class MembershipService {
                 .orElseThrow(() -> new RequestNotFoundException(requestId));
         Clinic clinic = request.getClinic();
         boolean isDoctor = currentUser.is(request.getDoctorId());
-        boolean isClinicAdmin = clinic.isAdministeredBy(currentUser.id());
+        boolean isClinicAdmin = currentUser.manages(clinic);
         if (!isDoctor && !isClinicAdmin) {
             throw new RequestNotFoundException(requestId);
         }

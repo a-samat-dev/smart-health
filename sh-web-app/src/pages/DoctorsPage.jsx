@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { doctorApi } from '../api/doctorApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { useAuth } from '../auth/AuthContext';
 import DoctorCard from '../components/DoctorCard';
 import ErrorMessage from '../components/ErrorMessage';
 import { flagOf } from '../utils/locations';
@@ -26,6 +27,7 @@ const flagFor = (country) => (FLAGS.has(country) ? `${flagOf(FLAGS.get(country))
  * the URL, so going back from a doctor's page or a booking returns to the same list.
  */
 export default function DoctorsPage() {
+  const { isPatient } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = Object.fromEntries(FILTERS.map((key) => [key, searchParams.get(key) ?? '']));
   const page = Number(searchParams.get('page') ?? 0);
@@ -146,7 +148,8 @@ export default function DoctorsPage() {
         <>
           <div className="doctor-grid">
             {doctors.items.map((doctor) => (
-              <DoctorCard key={doctor.userId} doctor={doctor} isYou={doctor.userId === tokenStorage.getUserId()} />
+              <DoctorCard key={doctor.userId} doctor={doctor} isYou={doctor.userId === tokenStorage.getUserId()}
+                          canBook={isPatient} />
             ))}
           </div>
           {doctors.totalPages > 1 && (

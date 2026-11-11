@@ -18,14 +18,15 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 | GET    | `/api/v1/doctors?name=&specializationId=&country=&city=&status=&page=&size=` | Active doctors by name, filtered (see below); `status` is for administrators | 200 |
 | GET    | `/api/v1/locations`                     | The countries, each with its cities, that have doctors          | 200     |
 | GET    | `/api/v1/doctors/{userId}`              | A doctor's profile                                              | 200     |
-| PUT    | `/api/v1/doctors/{userId}`              | Replaces your profile                                           | 200     |
+| PUT    | `/api/v1/doctors/{userId}`              | Replaces your profile, or any doctor's for an administrator     | 200     |
 | GET    | `/api/v1/doctors/{userId}/license-file` | Downloads a doctor's license PDF                                | 200     |
-| PUT    | `/api/v1/doctors/{userId}/license-file` | Replaces your license PDF                                       | 204     |
+| PUT    | `/api/v1/doctors/{userId}/license-file` | Replaces your license PDF, or any doctor's for an administrator | 204     |
 | PUT    | `/api/v1/doctors/{userId}/status`       | Administrator: activates, rejects, deactivates or reactivates, `{"status": "ACTIVE" \| "INACTIVE"}` | 200 |
 
-A doctor profile is identified by the doctor's user id: a user has at most one. Only the doctor can change
-their profile or replace its license file. Administrators only administer, so they cannot register as doctors
-(403).
+A doctor profile is identified by the doctor's user id: a user has at most one. The doctor changes their
+profile and replaces its license file; administrators manage everything, so they can do both for any doctor.
+Administrators are not patients or doctors themselves, so they cannot register as doctors (403). Registering
+replaces the user's `PATIENT` role with `DOCTOR`, which allows everything `PATIENT` does.
 
 ### Approval
 
@@ -94,7 +95,7 @@ lists rejected fields.
 |--------|-----------------------------------------------------------------------------------------|
 | 400    | Invalid input, an unknown specialization or time zone, or a license file that is not a PDF |
 | 401    | No `X-User-Id` header on a request that needs one                                       |
-| 403    | Changing another doctor's profile or license file, a status without the `ADMIN` role, or an administrator registering |
+| 403    | Changing another doctor's profile or license file without the `ADMIN` role, a status without it, or an administrator registering |
 | 404    | A doctor, or a registering user, that does not exist, or a doctor not yet approved      |
 | 409    | Registering twice, or a license number another doctor has                               |
 | 413    | A license file over 10 MB                                                               |

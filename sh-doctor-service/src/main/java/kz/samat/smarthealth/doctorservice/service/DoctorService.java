@@ -142,16 +142,16 @@ public class DoctorService {
     }
 
     @Transactional
-    public DoctorResponse updateDoctor(UUID userId, UUID currentUserId, DoctorRequest request) {
-        Doctor doctor = findOwnDoctor(userId, currentUserId);
+    public DoctorResponse updateDoctor(UUID userId, CurrentUser currentUser, DoctorRequest request) {
+        Doctor doctor = findManagedDoctor(userId, currentUser);
         applyRequest(request, doctor);
         // Flushing sets updatedAt before the response is built.
         return toResponse(doctorRepository.saveAndFlush(doctor));
     }
 
     @Transactional
-    public void updateLicenseFile(UUID userId, UUID currentUserId, MultipartFile licenseFile) {
-        Doctor doctor = findOwnDoctor(userId, currentUserId);
+    public void updateLicenseFile(UUID userId, CurrentUser currentUser, MultipartFile licenseFile) {
+        Doctor doctor = findManagedDoctor(userId, currentUser);
         checkLicenseFile(licenseFile);
         doctor.setLicenseFileUrl(licenseStorageService.store(userId, licenseFile));
         // The link stays the same, so this is what marks the profile as changed.
@@ -214,9 +214,9 @@ public class DoctorService {
         return doctor;
     }
 
-    /** Doctors can only change their own profile and license file. */
-    private Doctor findOwnDoctor(UUID userId, UUID currentUserId) {
-        if (!userId.equals(currentUserId)) {
+    /** Doctors change their own profile and license file; administrators manage every doctor's. */
+    private Doctor findManagedDoctor(UUID userId, CurrentUser currentUser) {
+        if (!currentUser.is(userId) && !currentUser.isAdmin()) {
             throw new ForbiddenException("You can only access your own doctor profile");
         }
         return findDoctor(userId);

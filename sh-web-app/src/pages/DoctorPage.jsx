@@ -78,9 +78,9 @@ export default function DoctorPage() {
   const [error, setError] = useState(null);
   const [clinics, setClinics] = useState([]);
   const [rating, setRating] = useState(null);
-  const { hasRole } = useAuth();
+  const { hasRole, isPatient } = useAuth();
   const isYou = doctorId === tokenStorage.getUserId();
-  // Administrators check and activate doctors here; they do not book or review them.
+  // Administrators check and activate doctors here and remove reviews; they do not book or review them.
   const isAdmin = hasRole('ADMIN');
   // Back to the list the doctor was picked from, with its specialization and page.
   const backTo = location.state?.backTo ?? (isAdmin ? '/admin' : '/doctors');
@@ -138,7 +138,7 @@ export default function DoctorPage() {
                            onSetStatus={async (status) => setDoctor(await doctorApi.updateStatus(doctor.userId, status))} />
           )}
           {isYou && <Link to="/doctor-profile/edit" className="button button-secondary">Edit doctor profile</Link>}
-          {!isYou && !isAdmin && <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
+          {!isYou && isPatient && <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
           <Link to={backTo} className="button button-secondary">Back</Link>
         </div>
       </div>
@@ -168,7 +168,7 @@ export default function DoctorPage() {
                       <p className="item-meta">{membership.clinicAddress.street} {membership.clinicAddress.houseNumber}, {membership.clinicAddress.city}</p>
                       <p className="item-meta">{describeHours(membership)}</p>
                     </div>
-                    {!isYou && !isAdmin && membership.clinicStatus === 'ACTIVE' && (
+                    {!isYou && isPatient && membership.clinicStatus === 'ACTIVE' && (
                       <Link to={`/doctors/${doctor.userId}/book?clinic=${membership.clinicId}`} className="button button-secondary">
                         Book here
                       </Link>
@@ -210,7 +210,7 @@ export default function DoctorPage() {
       </div>
 
       {doctor.status === 'ACTIVE' && (
-        <Reviews about={{ doctorId: doctor.userId }} name={`Dr. ${doctor.lastName}`} canReview={!isYou && !isAdmin}
+        <Reviews about={{ doctorId: doctor.userId }} name={`Dr. ${doctor.lastName}`} canReview={!isYou && isPatient} canModerate={isAdmin}
                  onRating={setRating} />
       )}
     </section>

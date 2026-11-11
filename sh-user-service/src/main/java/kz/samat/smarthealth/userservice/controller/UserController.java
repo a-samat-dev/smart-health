@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kz.samat.smarthealth.userservice.config.OpenApiConfig;
 import kz.samat.smarthealth.userservice.model.dto.CreateUserRequest;
+import kz.samat.smarthealth.userservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.userservice.model.dto.ProfilePicture;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
@@ -34,7 +35,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Signing up, and user accounts. Except for sign-up, sh-api-gateway checks the access token and passes the
- * caller's id in the X-User-Id header, so this service must only be reachable through the gateway.
+ * caller's id in the X-User-Id header and their roles in X-User-Roles, so this service must only be reachable
+ * through the gateway. Users manage their own account; administrators manage everyone's.
  */
 @RestController
 @RequestMapping(UserController.USERS_PATH)
@@ -44,6 +46,7 @@ public class UserController {
 
     public static final String USERS_PATH = "/api/v1/users";
     public static final String USER_ID_HEADER = "X-User-Id";
+    public static final String USER_ROLES_HEADER = "X-User-Roles";
 
     private final UserService userService;
 
@@ -56,39 +59,46 @@ public class UserController {
 
     @GetMapping("/{id}")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Get a user's profile", description = "Only your own; any other id gets 403.")
+    @Operation(summary = "Get a user's profile", description = "Your own, or anyone's for an administrator; "
+            + "any other id gets 403.")
     public UserResponse getUser(@PathVariable UUID id,
-                                @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        return userService.getUser(id, currentUserId);
+                                @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        return userService.getUser(id, new CurrentUser(currentUserId, roles));
     }
 
     @PutMapping("/{id}")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Update a user's profile", description = "Only your own; any other id gets 403.")
+    @Operation(summary = "Update a user's profile", description = "Your own, or anyone's for an administrator; "
+            + "any other id gets 403.")
     public UserResponse updateUser(@PathVariable UUID id,
                                    @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                   @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                    @Valid @RequestBody UpdateUserRequest request) {
-        return userService.updateUser(id, currentUserId, request);
+        return userService.updateUser(id, new CurrentUser(currentUserId, roles), request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Delete a user's account", description = "Only your own; any other id gets 403.")
+    @Operation(summary = "Delete a user's account", description = "Your own, or anyone's for an administrator; "
+            + "any other id gets 403.")
     public void deleteUser(@PathVariable UUID id,
-                           @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        userService.deleteUser(id, currentUserId);
+                           @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                           @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        userService.deleteUser(id, new CurrentUser(currentUserId, roles));
     }
 
     @PutMapping(value = "/{id}/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     @Operation(summary = "Set your profile picture",
             description = "Multipart with a JPEG, PNG or WebP image, at most 5 MB, in the \"file\" part. "
-                    + "Replaces any earlier picture. Only your own; any other id gets 403.")
+                    + "Replaces any earlier picture. Your own, or anyone's for an administrator; any other id gets 403.")
     public UserResponse updateProfilePicture(@PathVariable UUID id,
                                              @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                             @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                              @RequestPart("file") MultipartFile file) {
-        return userService.updateProfilePicture(id, currentUserId, file);
+        return userService.updateProfilePicture(id, new CurrentUser(currentUserId, roles), file);
     }
 
     @GetMapping("/{id}/profile-picture")
@@ -106,9 +116,11 @@ public class UserController {
     @DeleteMapping("/{id}/profile-picture")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Remove your profile picture", description = "Only your own; any other id gets 403.")
+    @Operation(summary = "Remove your profile picture", description = "Your own, or anyone's for an administrator; "
+            + "any other id gets 403.")
     public void deleteProfilePicture(@PathVariable UUID id,
-                                     @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        userService.deleteProfilePicture(id, currentUserId);
+                                     @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                     @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        userService.deleteProfilePicture(id, new CurrentUser(currentUserId, roles));
     }
 }

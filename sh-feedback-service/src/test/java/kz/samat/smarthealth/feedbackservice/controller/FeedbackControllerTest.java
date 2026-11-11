@@ -72,8 +72,10 @@ class FeedbackControllerTest {
         return rate(authorId, "doctorId", doctorId, 4, text);
     }
 
+    /** Rates as a patient. */
     private ResultActions rate(UUID authorId, String about, UUID id, int rating, String text) throws Exception {
-        return mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, authorId).contentType(APPLICATION_JSON)
+        return mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, authorId).header(USER_ROLES_HEADER, "PATIENT")
+                .contentType(APPLICATION_JSON)
                 .content("""
                         {"%s": "%s", "rating": %d, "text": %s}
                         """.formatted(about, id, rating, text == null ? "null" : "\"" + text + "\"")));
@@ -130,6 +132,22 @@ class FeedbackControllerTest {
         }
 
         @Test
+        void doctorsRateLikePatientsButOtherRolesCannot() throws Exception {
+            UUID doctorId = newDoctor();
+            String json = """
+                    {"doctorId": "%s", "rating": 5}
+                    """.formatted(doctorId);
+
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newDoctor()).header(USER_ROLES_HEADER, "DOCTOR")
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isCreated());
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).header(USER_ROLES_HEADER, "CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Only patients and doctors can leave feedback"));
+        }
+
+        @Test
         void rejectsFeedbackAboutYourself() throws Exception {
             UUID doctorId = newDoctor();
 
@@ -147,8 +165,8 @@ class FeedbackControllerTest {
             rate(newPatient(), "doctorId", newDoctor(), 6, "   ")
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.details", contains("rating: must be less than or equal to 5")));
-            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).contentType(APPLICATION_JSON)
-                            .content("{\"rating\": 3}"))
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).header(USER_ROLES_HEADER, "PATIENT")
+                            .contentType(APPLICATION_JSON).content("{\"rating\": 3}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.details", contains("aboutOneThing: give either doctorId or clinicId")));
         }
@@ -205,6 +223,25 @@ class FeedbackControllerTest {
                     .andExpect(jsonPath("$.message").value("You can only change your own feedback"));
             mvc.perform(delete("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, someoneElse))
                     .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void anAdministratorManagesAnyFeedback() throws Exception {
+            UUID authorId = newPatient();
+            String id = leftFeedbackId(authorId, newDoctor(), "Rude words");
+            UUID admin = UUID.randomUUID();
+
+            mvc.perform(get("/api/v1/users/{id}/feedbacks", authorId).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items", hasSize(1)));
+            mvc.perform(put("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN")
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"rating": 4, "text": null}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.authorId").value(authorId.toString()));
+            mvc.perform(delete("/api/v1/feedbacks/{id}", id).header(USER_ID_HEADER, admin).header(USER_ROLES_HEADER, "ADMIN"))
+                    .andExpect(status().isNoContent());
         }
     }
 

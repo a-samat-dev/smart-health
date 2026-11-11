@@ -12,7 +12,7 @@ const MAX_LENGTH = 2000;
  * average, and a form to add yours unless canReview is false, such as on your own page. onRating gets the
  * average each time it loads, for the page to show it too.
  */
-export default function Reviews({ about, name, canReview, onRating }) {
+export default function Reviews({ about, name, canReview, canModerate = false, onRating }) {
   const isClinic = Boolean(about.clinicId);
   const id = about.clinicId ?? about.doctorId;
   const load = useCallback((page) => (isClinic
@@ -97,7 +97,7 @@ export default function Reviews({ about, name, canReview, onRating }) {
       {list.items?.length > 0 && (
         <div className="feedback-list">
           {list.items.map((feedback) => (
-            <FeedbackItem key={feedback.id} feedback={feedback}
+            <FeedbackItem key={feedback.id} feedback={feedback} canModerate={canModerate}
                           onChange={(changed) => { list.changed(changed); refreshRating(); }}
                           onDelete={(removedId) => { list.removed(removedId); refreshRating(); }} />
           ))}

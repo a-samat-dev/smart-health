@@ -4,8 +4,9 @@ import { useAuth } from './AuthContext';
 /**
  * Sends signed-out visitors to the sign-in page, remembering where they wanted to go, unless they just
  * logged out: whoever signs in next starts afresh. With a role, users without it go home instead; nothing
- * shows while their profile loads. Administrators only administer, so pages for patients, doctors and clinic
- * admins send them to the activation requests, unless allowAdmin says the page is for them too.
+ * shows while their profile loads. Administrators are not patients, so pages for patients, doctors and clinic
+ * admins send them to the activation requests, unless allowAdmin says the page is for them too, such as the
+ * clinic and doctor pages they manage.
  */
 export function RequireAuth({ children, role, allowAdmin = false }) {
   const { isAuthenticated, signedOut, profile, hasRole } = useAuth();

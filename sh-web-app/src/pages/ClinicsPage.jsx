@@ -72,7 +72,7 @@ export default function ClinicsPage() {
             {hasRole('DOCTOR') && ' · Open a clinic to ask to join it'}
           </p>
         </div>
-        <Link to="/clinics/new" className="button button-secondary">Register a clinic</Link>
+        {!hasRole('ADMIN') && <Link to="/clinics/new" className="button button-secondary">Register a clinic</Link>}
       </div>
 
       <div className="filters" role="search">

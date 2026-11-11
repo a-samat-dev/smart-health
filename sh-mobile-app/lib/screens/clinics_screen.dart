@@ -80,7 +80,9 @@ class _ClinicsScreenState extends State<ClinicsScreen> {
       appBar: AppBar(
         title: const Text('Clinics'),
         actions: [
-          TextButton.icon(onPressed: () => context.push('/clinics/new'), icon: const Icon(Icons.add), label: const Text('Register')),
+          // Administrators are not patients, so they cannot register a clinic of their own.
+          if (!CurrentUser.instance.hasRole('ADMIN'))
+            TextButton.icon(onPressed: () => context.push('/clinics/new'), icon: const Icon(Icons.add), label: const Text('Register')),
         ],
       ),
       body: PageBody(

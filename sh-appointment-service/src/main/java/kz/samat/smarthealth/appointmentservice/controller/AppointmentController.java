@@ -50,7 +50,8 @@ public class AppointmentController {
 
     @PostMapping
     @Operation(summary = "Book an appointment",
-            description = "Books one of the doctor's free slots, from GET /api/v1/slots. Administrators get 403.")
+            description = "Books one of the doctor's free slots, from GET /api/v1/slots. Needs the PATIENT or DOCTOR "
+                    + "role; anyone else, such as an administrator, gets 403.")
     public ResponseEntity<AppointmentResponse> createAppointment(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
             @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
@@ -70,27 +71,31 @@ public class AppointmentController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get an appointment", description = "Only your own; any other id gets 403.")
+    @Operation(summary = "Get an appointment", description = "Your own, or any for an administrator; any other id gets 403.")
     public AppointmentResponse getAppointment(@PathVariable UUID id,
-                                              @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        return appointmentService.getAppointment(id, currentUserId);
+                                              @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                              @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        return appointmentService.getAppointment(id, new CurrentUser(currentUserId, roles));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Reschedule an appointment",
-            description = "Moves it to another free slot of the same doctor and replaces the notes. Only your own, and "
-                    + "only before it starts.")
+            description = "Moves it to another free slot of the same doctor and replaces the notes. Your own, or any "
+                    + "for an administrator, and only before it starts.")
     public AppointmentResponse updateAppointment(@PathVariable UUID id,
                                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                                 @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                                  @Valid @RequestBody UpdateAppointmentRequest request) {
-        return appointmentService.updateAppointment(id, currentUserId, request);
+        return appointmentService.updateAppointment(id, new CurrentUser(currentUserId, roles), request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Cancel an appointment", description = "Frees its slot. Only your own, and only before it starts.")
+    @Operation(summary = "Cancel an appointment",
+            description = "Frees its slot. Your own, or any for an administrator, and only before it starts.")
     public void deleteAppointment(@PathVariable UUID id,
-                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
-        appointmentService.deleteAppointment(id, currentUserId);
+                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                  @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        appointmentService.deleteAppointment(id, new CurrentUser(currentUserId, roles));
     }
 }

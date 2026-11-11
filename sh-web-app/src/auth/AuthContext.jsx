@@ -45,6 +45,8 @@ export function AuthProvider({ children }) {
     reloadProfile,
     // Roles change on the server, such as becoming a clinic admin, so they are read from the profile.
     hasRole: (role) => Boolean(profile?.roles?.includes(role)),
+    // Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
+    isPatient: Boolean(profile?.roles?.some((role) => role === 'PATIENT' || role === 'DOCTOR')),
 
     // Creates the account, then signs in with it.
     signUp: async (account) => {
