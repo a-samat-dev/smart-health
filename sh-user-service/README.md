@@ -111,7 +111,7 @@ must sign with the same key.
 You need Java 21, Maven, and PostgreSQL with a `smart_health` database:
 
 ```bash
-psql -h localhost -p 5436 -U postgres -c "CREATE DATABASE smart_health"
+psql -h localhost -p 5439 -U postgres -c "CREATE DATABASE smart_health"
 ```
 
 ```bash
@@ -120,8 +120,8 @@ mvn spring-boot:run
 
 | Variable                                                   | Default                                  |
 |------------------------------------------------------------|------------------------------------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`                            | `localhost`, `5436`, `smart_health`      |
-| `DB_USERNAME`, `DB_PASSWORD`                               | `postgres`, empty                        |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`                            | `localhost`, `5439`, `smart_health`      |
+| `DB_USERNAME`, `DB_PASSWORD`                               | `postgres`, `postgres`                        |
 | `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | `http://localhost:9000`, `minioadmin`, `minioadmin`, `user-profile-pictures`; where profile pictures are kept |
 | `JWT_PRIVATE_KEY_LOCATION`                                 | empty: a temporary key is generated (see above) |
 | `ADMIN_EMAILS`                                             | empty; comma-separated emails of the platform administrators |

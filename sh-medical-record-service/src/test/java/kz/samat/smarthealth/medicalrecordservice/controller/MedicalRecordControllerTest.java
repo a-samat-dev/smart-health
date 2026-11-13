@@ -3,15 +3,24 @@ package kz.samat.smarthealth.medicalrecordservice.controller;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 import kz.samat.smarthealth.medicalrecordservice.AppointmentServiceStub;
 import kz.samat.smarthealth.medicalrecordservice.TestcontainersConfig;
+import kz.samat.smarthealth.medicalrecordservice.config.RabbitMqConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -23,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.medicalrecordservice.controller.MedicalRecordController.USER_ID_HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -168,6 +178,85 @@ class MedicalRecordControllerTest {
             appointments.setFailing(true);
 
             recommend(doctorId, appointmentId, "Rest").andExpect(status().isServiceUnavailable());
+        }
+    }
+
+    @Nested
+    class SavedMessage {
+
+        @Autowired
+        private AmqpAdmin amqpAdmin;
+
+        @Autowired
+        private RabbitTemplate rabbitTemplate;
+
+        /** Stands in for sh-notification-service's queue. */
+        private String queue;
+
+        @BeforeEach
+        void bindQueue() {
+            // Named and kept until deleteQueue, unlike a server-named queue, which is exclusive to one channel.
+            queue = "test.medical-record-saved." + UUID.randomUUID();
+            amqpAdmin.declareQueue(new Queue(queue, false, false, false));
+            amqpAdmin.declareBinding(BindingBuilder.bind(new Queue(queue))
+                    .to(new TopicExchange(RabbitMqConfig.MEDICAL_RECORDS_EXCHANGE))
+                    .with(RabbitMqConfig.MEDICAL_RECORD_SAVED_ROUTING_KEY));
+        }
+
+        @AfterEach
+        void deleteQueue() {
+            amqpAdmin.deleteQueue(queue);
+        }
+
+        @Test
+        void isSentEachTimeTheDoctorSavesTheRecord() throws Exception {
+            UUID appointmentId = startedVisit();
+            String body = recommend(doctorId, appointmentId, "Rest").andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            String recordId = JsonPath.read(body, "$.id");
+
+            // The whole record, as the API returned it.
+            String sent = receive();
+            assertThat(JsonPath.<String>read(sent, "$.id")).isEqualTo(recordId);
+            assertThat(JsonPath.<String>read(sent, "$.appointmentId")).isEqualTo(appointmentId.toString());
+            assertThat(JsonPath.<String>read(sent, "$.doctorId")).isEqualTo(doctorId.toString());
+            assertThat(JsonPath.<String>read(sent, "$.clientId")).isEqualTo(clientId.toString());
+            assertThat(JsonPath.<String>read(sent, "$.recommendation")).isEqualTo("Rest");
+            assertThat(JsonPath.<List<?>>read(sent, "$.documents")).isEmpty();
+            assertThat(JsonPath.<String>read(sent, "$.createdAt")).isNotBlank();
+            assertThat(JsonPath.<String>read(sent, "$.updatedAt")).isNotBlank();
+
+            recommend(doctorId, appointmentId, "Rest and drink water").andExpect(status().isOk());
+            String changed = receive();
+            assertThat(JsonPath.<String>read(changed, "$.id")).isEqualTo(recordId);
+            assertThat(JsonPath.<String>read(changed, "$.recommendation")).isEqualTo("Rest and drink water");
+        }
+
+        @Test
+        void includesTheRecordsDocuments() throws Exception {
+            UUID appointmentId = startedVisit();
+            attach(doctorId, appointmentId, pdf()).andExpect(status().isCreated());
+
+            recommend(doctorId, appointmentId, "Rest").andExpect(status().isOk());
+
+            String sent = receive();
+            assertThat(JsonPath.<String>read(sent, "$.documents[0].fileName")).isEqualTo("blood-test.pdf");
+            assertThat(JsonPath.<String>read(sent, "$.documents[0].contentType")).isEqualTo("application/pdf");
+        }
+
+        @Test
+        void isNotSentWhenSavingFails() throws Exception {
+            UUID appointmentId = startedVisit();
+
+            recommend(clientId, appointmentId, "Rest").andExpect(status().isForbidden());
+
+            assertThat(rabbitTemplate.receive(queue, 500)).isNull();
+        }
+
+        private String receive() {
+            Message message = rabbitTemplate.receive(queue, 5000);
+            assertThat(message).as("a saved record message").isNotNull();
+            return new String(message.getBody(), StandardCharsets.UTF_8);
         }
     }
 

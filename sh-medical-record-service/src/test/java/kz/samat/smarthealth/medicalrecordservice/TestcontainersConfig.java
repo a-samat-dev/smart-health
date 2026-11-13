@@ -7,8 +7,9 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/** Starts PostgreSQL and RustFS, an S3-compatible store, in Docker and points the service at them. */
+/** Starts PostgreSQL, RabbitMQ and RustFS, an S3-compatible store, in Docker and points the service at them. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfig {
 
@@ -20,6 +21,12 @@ public class TestcontainersConfig {
     @ServiceConnection
     public PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:18-alpine");
+    }
+
+    @Bean
+    @ServiceConnection
+    public RabbitMQContainer rabbitmq() {
+        return new RabbitMQContainer("rabbitmq:4.1.4-management");
     }
 
     @Bean

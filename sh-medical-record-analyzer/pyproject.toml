@@ -1,13 +1,14 @@
 [project]
 name = "sh-medical-record-analyzer"
 version = "0.1.0"
-description = "Add your description here"
+description = "Analyzes saved medical records from RabbitMQ and sends the results on"
 readme = "README.md"
 authors = [
     { name = "Samat", email = "a.samat.dev@gmail.com" }
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "aio-pika>=10.2.3",
     "fastapi[standard]>=0.162.4",
     "langchain>=1.4.10",
     "langgraph>=1.2.20",
@@ -19,3 +20,14 @@ sh-medical-record-analyzer = "sh_medical_record_analyzer:main"
 [build-system]
 requires = ["uv_build>=0.12.1,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

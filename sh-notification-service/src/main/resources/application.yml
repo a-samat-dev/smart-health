@@ -5,9 +5,9 @@ spring:
   application:
     name: sh-notification-service
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5436}/${DB_NAME:smart_health}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5439}/${DB_NAME:smart_health}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:postgres}
   jpa:
     open-in-view: false
     hibernate:
@@ -18,6 +18,25 @@ spring:
   flyway:
     schemas: notification_service
     default-schema: notification_service
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 2s
+    listener:
+      simple:
+        # Keeps the sender's trace id on the work a message starts.
+        observation-enabled: true
+        # A message that fails is retried three times, after 1, 2 and 4 seconds, and then rejected, which moves
+        # it to its queue's dead-letter queue instead of putting it back.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 10s
 
 openapi:
   # Swagger UI sends "Try it out" requests here: through the gateway, which reaches this service under

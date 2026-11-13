@@ -98,7 +98,7 @@ mvn spring-boot:run
 
 | Variable                   | Default                 |
 |----------------------------|-------------------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5436`, `smart_health`, `postgres`, empty |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5439`, `smart_health`, `postgres`, `postgres` |
 | `USER_SERVICE_URL`         | `http://localhost:8081` |
 | `DOCTOR_SERVICE_URL`       | `http://localhost:8082` |
 | `NOTIFICATION_SERVICE_URL` | `http://localhost:8087` |

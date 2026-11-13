@@ -32,9 +32,32 @@ The senders today are sh-clinic-service (requests, decisions, hours, departures,
 sh-doctor-service (doctor approval and deactivation). They send best effort: a notification that cannot be sent
 does not undo the change it is about.
 
+## Messages
+
+It also reads medical record events from RabbitMQ, exchange `medical-records` (topic), from queues it declares.
+
+Each medical record a doctor saves, which sh-medical-record-service sends whole: routing key
+`medical-record.saved`, queue `notification-service.medical-record-saved`. Each becomes a `MEDICAL_RECORD_SAVED`
+notification for the visit's patient (`clientId`), linking to `/visits/{appointmentId}`, where the app offers to
+analyze the record (`POST .../medical-record/analysis` on sh-medical-record-service). Every save notifies again.
+
+The analyses that sh-medical-record-analyzer sends: routing key `medical-record.analyzed`, queue
+`notification-service.medical-record-analyzed`:
+
+```json
+{"medicalRecordId": "…", "appointmentId": "…", "doctorId": "…", "clientId": "…", "riskLevel": "LOW",
+ "summary": "…", "recommendations": ["…"], "analyzedAt": "2026-11-11T10:00:00Z"}
+```
+
+Each one becomes a `MEDICAL_RECORD_ANALYZED` notification for the visit's patient (`clientId`): the summary as
+its message, linking to `/visits/{appointmentId}`. For both queues, if storing the notification fails, the message is retried three times, after 1, 2 and 4
+seconds, and then moved to the queue's `.dlq`; one without a record id, visit, patient (or, for an analysis, a
+summary) moves there at once. Delivery is at least once, so a redelivered message can notify the patient twice.
+
 ## Running
 
-You need Java 21, Maven and PostgreSQL with a `smart_health` database. It calls no other service.
+You need Java 21, Maven, PostgreSQL with a `smart_health` database and RabbitMQ (`infra/docker-compose.yml` starts
+it). It calls no other service.
 
 ```bash
 mvn spring-boot:run
@@ -42,7 +65,8 @@ mvn spring-boot:run
 
 | Variable      | Default                 |
 |---------------|-------------------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5436`, `smart_health`, `postgres`, empty |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5439`, `smart_health`, `postgres`, `postgres` |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `localhost`, `5672`, `guest`, `guest` |
 | `GATEWAY_URL` | `http://localhost:8080`, the server Swagger UI sends requests to |
 
 ## Tests
@@ -51,4 +75,4 @@ mvn spring-boot:run
 mvn test
 ```
 
-The tests start PostgreSQL in Docker with Testcontainers.
+The tests start PostgreSQL and RabbitMQ in Docker with Testcontainers.

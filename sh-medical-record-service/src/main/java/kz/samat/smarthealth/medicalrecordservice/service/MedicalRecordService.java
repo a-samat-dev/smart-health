@@ -12,6 +12,7 @@ import kz.samat.smarthealth.medicalrecordservice.model.dto.DocumentFile;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordDocumentResponse;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordRequest;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordResponse;
+import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordSavedMessage;
 import kz.samat.smarthealth.medicalrecordservice.model.entity.MedicalRecord;
 import kz.samat.smarthealth.medicalrecordservice.model.entity.MedicalRecordDocument;
 import kz.samat.smarthealth.medicalrecordservice.repository.MedicalRecordDocumentRepository;
@@ -19,6 +20,7 @@ import kz.samat.smarthealth.medicalrecordservice.repository.MedicalRecordReposit
 import kz.samat.smarthealth.medicalrecordservice.util.FileUtils;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -37,6 +39,7 @@ public class MedicalRecordService {
     private final AppointmentClient appointmentClient;
     private final DocumentStorageService storageService;
     private final ModelMapper modelMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** The record and whether saving it created it. */
     public record SavedRecord(MedicalRecordResponse record, boolean created) {
@@ -56,8 +59,9 @@ public class MedicalRecordService {
         record.setRecommendation(StringUtils.hasText(request.getRecommendation())
                 ? request.getRecommendation().strip()
                 : null);
-        // Flushing sets createdAt and updatedAt before the response is built.
-        return new SavedRecord(toResponse(recordRepository.saveAndFlush(record)), created);
+        MedicalRecordResponse response = toResponse(recordRepository.saveAndFlush(record));
+        eventPublisher.publishEvent(new MedicalRecordSavedMessage(response));
+        return new SavedRecord(response, created);
     }
 
     /** Attaches a PDF, JPEG or PNG to the visit's record, creating the record if it has none yet. */
@@ -99,7 +103,7 @@ public class MedicalRecordService {
     }
 
     /** Reading needs no call to sh-appointment-service: the record knows the visit's doctor and patient. */
-    private MedicalRecord findVisibleRecord(UUID appointmentId, UUID currentUserId) {
+    MedicalRecord findVisibleRecord(UUID appointmentId, UUID currentUserId) {
         MedicalRecord record = recordRepository.findByAppointmentId(appointmentId)
                 .orElseThrow(() -> new MedicalRecordNotFoundException(appointmentId));
         if (!record.hasParticipant(currentUserId)) {
@@ -138,7 +142,7 @@ public class MedicalRecordService {
                 .orElseThrow(() -> new DocumentNotFoundException(documentId));
     }
 
-    private MedicalRecordResponse toResponse(MedicalRecord record) {
+    MedicalRecordResponse toResponse(MedicalRecord record) {
         MedicalRecordResponse response = modelMapper.map(record, MedicalRecordResponse.class);
         response.setDocuments(documentRepository.findByMedicalRecordIdOrderByCreatedAt(record.getId()).stream()
                 .map(this::toResponse)

@@ -24,6 +24,8 @@ All paths are under the visit: `/api/v1/appointments/{appointmentId}/medical-rec
 | POST   | `.../medical-record/documents` | Doctor: attaches a file, multipart with a `file` part              | 201      |
 | GET    | `.../medical-record/documents/{documentId}` | Downloads a document                                  | 200      |
 | DELETE | `.../medical-record/documents/{documentId}` | Doctor: removes a document                            | 204      |
+| POST   | `.../medical-record/analysis` | Patient: asks for the record to be analyzed; sends it to sh-medical-record-analyzer. Asking again analyzes it anew | 202, status `REQUESTED` |
+| GET    | `.../medical-record/analysis` | The analysis: `status` (`REQUESTED`, then `COMPLETED`), `riskLevel`, `summary`, `recommendations`, `requestedAt`, `analyzedAt` | 200, 404 until the patient asks |
 
 A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at most 4000 characters, or null),
 `documents`, `createdAt` and `updatedAt`. A document has `id`, `fileName`, `contentType`, `fileSize` and
@@ -57,10 +59,48 @@ record, and changing one that exists, call no other service: the record keeps th
 sh-appointment-service does not let a visit be moved or cancelled once it has started, so a record's visit
 stays as it was.
 
+## Messages
+
+All on the `medical-records` topic exchange, as JSON.
+
+| Direction | Routing key | For | When |
+|-----------|-------------|-----|------|
+| Sends | `medical-record.saved` | sh-notification-service, which offers the patient an analysis | the doctor saves the recommendation |
+| Sends | `medical-record.analysis-requested` | sh-medical-record-analyzer | the patient asks for the analysis |
+| Reads | `medical-record.analyzed`, queue `medical-record-service.medical-record-analyzed`, which it declares | – | the analyzer's result, stored for `GET .../analysis` |
+
+Both messages it sends carry the whole record, as `GET /api/v1/appointments/{appointmentId}/medical-record`
+returns it, once the change is committed:
+
+```json
+{"id": "…", "appointmentId": "…", "doctorId": "…", "clientId": "…", "recommendation": "Rest",
+ "documents": [{"id": "…", "fileName": "blood-test.pdf", "contentType": "application/pdf", "fileSize": 102400,
+                "createdAt": "…"}],
+ "createdAt": "2026-11-11T10:00:00Z", "updatedAt": "2026-11-11T10:05:00Z"}
+```
+
+Attaching or removing a document sends nothing; the next save of the recommendation sends the record with its
+documents then.
+
+Sending is retried three times with backoff (200 ms, 400 ms, 800 ms). If RabbitMQ still cannot be reached, the
+change stays saved and the service logs an error: a request does not fail because of a message. The consumers
+declare the queues the messages go to, so they must have started once before; until then RabbitMQ drops them.
+
+The analyzer's result looks like this:
+
+```json
+{"medicalRecordId": "…", "appointmentId": "…", "doctorId": "…", "clientId": "…", "riskLevel": "LOW",
+ "summary": "…", "recommendations": ["…"], "analyzedAt": "2026-11-11T10:00:00Z"}
+```
+
+If storing it fails, it is retried three times, after 1, 2 and 4 seconds, and then moved to
+`medical-record-service.medical-record-analyzed.dlq`; one without a record id or summary, or for a record that
+does not exist, moves there at once.
+
 ## Running
 
-You need Java 21, Maven, PostgreSQL with a `smart_health` database, RustFS (`infra/docker-compose.yml` starts it)
-and sh-appointment-service running.
+You need Java 21, Maven, PostgreSQL with a `smart_health` database, RustFS and RabbitMQ (`infra/docker-compose.yml`
+starts them) and sh-appointment-service running.
 
 ```bash
 mvn spring-boot:run
@@ -68,10 +108,11 @@ mvn spring-boot:run
 
 | Variable                  | Default                 |
 |---------------------------|-------------------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5436`, `smart_health`, `postgres`, empty |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5439`, `smart_health`, `postgres`, `postgres` |
 | `APPOINTMENT_SERVICE_URL` | `http://localhost:8083` |
 | `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | `http://localhost:9000`, `minioadmin`, `minioadmin` |
 | `MINIO_BUCKET`            | `medical-documents`     |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `localhost`, `5672`, `guest`, `guest` |
 | `GATEWAY_URL`             | `http://localhost:8080`, the server Swagger UI sends requests to |
 
 ## Tests
@@ -80,5 +121,5 @@ mvn spring-boot:run
 mvn test
 ```
 
-The tests start PostgreSQL and RustFS in Docker with Testcontainers and stand in for sh-appointment-service with a
+The tests start PostgreSQL, RabbitMQ and RustFS in Docker with Testcontainers and stand in for sh-appointment-service with a
 stub.

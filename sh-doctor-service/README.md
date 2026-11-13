@@ -157,8 +157,8 @@ mvn spring-boot:run
 
 | Variable                                  | Default                                   |
 |-------------------------------------------|-------------------------------------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`           | `localhost`, `5436`, `smart_health`       |
-| `DB_USERNAME`, `DB_PASSWORD`              | `postgres`, empty                         |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`           | `localhost`, `5439`, `smart_health`       |
+| `DB_USERNAME`, `DB_PASSWORD`              | `postgres`, `postgres`                         |
 | `USER_SERVICE_URL`                        | `http://localhost:8081`                   |
 | `NOTIFICATION_SERVICE_URL`                | `http://localhost:8087`                   |
 | `MINIO_URL`                               | `http://localhost:9000`                   |

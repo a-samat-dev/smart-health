@@ -12,14 +12,15 @@ $$
     END
 $$;
 
--- How many users there are, the percentage of them who are doctors, and how many clinics. User 1 is the
--- administrator and the others not doctors are patients. Every clinic's admin is a patient.
+-- How many test users there are, how many patients there are for each doctor, and how many clinics. The test
+-- users are doctors and patients in that ratio: 1,000,000 are 9,900 doctors and 990,100 patients. Every clinic's
+-- admin is one of the patients. The administrator, admin@test.com, comes on top of them.
 CREATE TEMP TABLE seed_counts ON COMMIT DROP AS
 SELECT users,
        clinics,
-       users * doctor_percent / 100         AS doctors,
-       users - 1 - users * doctor_percent / 100 AS patients
-FROM (VALUES (1000000, 1, 500)) AS settings (users, doctor_percent, clinics);
+       users / (patients_per_doctor + 1)         AS doctors,
+       users - users / (patients_per_doctor + 1) AS patients
+FROM (VALUES (1000000, 100, 500)) AS settings (users, patients_per_doctor, clinics);
 
 DO
 $$
@@ -62,19 +63,28 @@ $$;
 
 -- Users ------------------------------------------------------------------------------------------------------------
 
--- User n has the id that ends in n, so test-42@test.com is 00000000-0000-0000-0000-000000000042. User 1 is the
--- administrator, the next ones are the doctors, and the rest are patients.
+-- Test user n has the id that ends in n, so test-42@test.com is 00000000-0000-0000-0000-000000000042. The first
+-- ones are the doctors and the rest are patients.
 CREATE TEMP TABLE seed_users ON COMMIT DROP AS
 SELECT n,
        ('00000000-0000-0000-0000-' || lpad(n::TEXT, 12, '0'))::UUID AS id,
        'test-' || n                                                 AS name,
        CASE
-           WHEN n = 1 THEN 'ADMIN'
-           WHEN n <= 1 + doctors THEN 'DOCTOR'
+           WHEN n <= doctors THEN 'DOCTOR'
            ELSE 'PATIENT'
            END                                                      AS role
 FROM seed_counts,
      generate_series(1, users) AS n;
+
+-- The one administrator, with an id of its own after 0002 and the ADMIN role alone.
+INSERT INTO user_service.users (id, email, password_hash, first_name, last_name, created_at, updated_at)
+VALUES ('00000000-0000-0000-0002-000000000001', 'admin@test.com',
+        -- Test1111!, hashed with BCrypt.
+        '$2a$10$NGtlBBAaYJB.cbv4JYvT5uvOCd6lYK4lAg4KQ/brChNw/zipKhO/e',
+        'admin', 'admin', now() - INTERVAL '700 days', now() - INTERVAL '700 days');
+
+INSERT INTO user_service.user_roles (user_id, role)
+VALUES ('00000000-0000-0000-0002-000000000001', 'ADMIN');
 
 CREATE TEMP TABLE seed_patients ON COMMIT DROP AS
 SELECT seed_users.*, row_number() OVER (ORDER BY n) - 1 AS position
@@ -96,7 +106,7 @@ SELECT id,
        joined
 FROM (SELECT *, now() - INTERVAL '400 days' - random() * INTERVAL '300 days' AS joined FROM seed_users) AS users;
 
--- ADMIN alone, DOCTOR (which includes everything PATIENT allows) or PATIENT.
+-- DOCTOR (which includes everything PATIENT allows) or PATIENT.
 INSERT INTO user_service.user_roles (user_id, role)
 SELECT id, role
 FROM seed_users;
@@ -208,8 +218,8 @@ CREATE TEMP TABLE seed_specializations ON COMMIT DROP AS
 SELECT row_number() OVER (ORDER BY id) - 1 AS position, id, name
 FROM doctor_service.specializations;
 
--- Doctor d is user d + 2. Doctors take the specializations in turn, so each has as many doctors as the others, give
--- or take one.
+-- Doctor d is test user d + 1. Doctors take the specializations in turn, so each has as many doctors as the others,
+-- give or take one.
 CREATE TEMP TABLE seed_doctors ON COMMIT DROP AS
 SELECT d,
        seed_users.id,
@@ -222,7 +232,7 @@ SELECT d,
 FROM seed_counts
          CROSS JOIN generate_series(0, seed_counts.doctors - 1) AS d
          JOIN seed_city_doctors AS city ON d >= city.first_doctor AND d < city.first_doctor + city.doctors
-         JOIN seed_users ON seed_users.n = d + 2
+         JOIN seed_users ON seed_users.n = d + 1
          JOIN seed_specializations AS specialization
               ON specialization.position = d % (SELECT count(*) FROM seed_specializations);
 

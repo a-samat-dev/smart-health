@@ -5,9 +5,9 @@ spring:
   application:
     name: sh-medical-record-service
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5436}/${DB_NAME:smart_health}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5439}/${DB_NAME:smart_health}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:postgres}
   jpa:
     open-in-view: false
     hibernate:
@@ -23,6 +23,36 @@ spring:
       max-file-size: 10MB
       # Room for the JSON part next to a 10 MB file.
       max-request-size: 11MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 2s
+    template:
+      # Keeps the trace id on the messages it sends.
+      observation-enabled: true
+      # Sending a record is retried three times, after 200 ms, 400 ms and 800 ms, so a short outage of RabbitMQ
+      # does not hold the user's request for long.
+      retry:
+        enabled: true
+        max-retries: 3
+        initial-interval: 200ms
+        multiplier: 2
+        max-interval: 1s
+    listener:
+      simple:
+        # Keeps the sender's trace id on the work a message starts.
+        observation-enabled: true
+        # An analysis that fails to be stored is retried three times, after 1, 2 and 4 seconds, and then rejected,
+        # which moves it to its queue's dead-letter queue instead of putting it back.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 10s
   http:
     clients:
       connect-timeout: 2s

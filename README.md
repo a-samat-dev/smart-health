@@ -12,6 +12,7 @@ Each folder here is a separate system with its own build, configuration and READ
 | [sh-medical-record-service](sh-medical-record-service) | 8085 | A medical record for each visit: the doctor's recommendation, blood tests and other documents |
 | [sh-clinic-service](sh-clinic-service)           | 8086 | Clinic profiles and admins, their doctors with hours there, invitations and requests to join |
 | [sh-notification-service](sh-notification-service) | 8087 | Notifications the services send users, such as an invitation or an approval |
+| [sh-medical-record-analyzer](sh-medical-record-analyzer) | –  | Python worker that analyzes the medical records patients ask about |
 | [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, reviews, notifications, administration |
 | [sh-mobile-app](sh-mobile-app)                   | –    | Flutter app for iOS and Android with the same features as sh-web-app      |
 
@@ -35,11 +36,34 @@ browser, mobile app ──► sh-api-gateway ──┬──► sh-user-service 
                                          ├──► sh-medical-record-service ─► PostgreSQL (schema medical_record_service), RustFS
                                          │        └─► sh-appointment-service
                                          └──► sh-notification-service ─► PostgreSQL (schema notification_service)
+
+Through RabbitMQ (exchange medical-records):
+
+sh-medical-record-service ── medical-record.saved ──────────────► sh-notification-service
+sh-medical-record-service ── medical-record.analysis-requested ──► sh-medical-record-analyzer
+sh-medical-record-analyzer ── medical-record.analyzed ───────────► sh-notification-service, sh-medical-record-service
 ```
 
 Each service owns its schema; no service reads another's tables. The services call each other directly over
 HTTP, with retries and circuit breakers. The services' `/internal/**` endpoints are only for each other: the
 gateway refuses those paths.
+
+Medical record analysis runs through RabbitMQ instead, so no request waits for it:
+
+1. A doctor saves a visit's medical record. Once it is committed, sh-medical-record-service sends the whole
+   record, as its API returns it, to the `medical-records` topic exchange as `medical-record.saved`.
+2. sh-notification-service reads it and tells the visit's patient, offering to analyze the record.
+3. The patient agrees: `POST /api/v1/appointments/{appointmentId}/medical-record/analysis` on
+   sh-medical-record-service, which answers 202 and sends the whole record as `medical-record.analysis-requested`.
+4. sh-medical-record-analyzer reads it from its queue, analyzes it and sends the result, with the visit and its
+   doctor and patient, as `medical-record.analyzed`.
+5. sh-notification-service tells the patient what the analysis found, and sh-medical-record-service stores it,
+   for `GET .../medical-record/analysis`.
+
+Each consumer declares its own durable queue and a dead-letter queue next to it (`<queue>.dlq`). A message that
+still fails after retries with exponential backoff, or that no retry can fix, moves there to be looked at
+instead of being lost or retried forever. Delivery is at least once, so a redelivered result can notify the
+patient twice. Each service's README has the details.
 
 Clients reach each service through the gateway under the service's name: `/user-service/**`,
 `/doctor-service/**`, `/appointment-service/**`, `/feedback-service/**`, `/medical-record-service/**`,
@@ -63,7 +87,7 @@ bookings, feedback, doctor registration and clinics. Medical records stay betwee
 and notifications with the user they are for.
 
 For testing, the SQL files in [testing-data](testing-data/README.md) clear the services' data and fill them with
-1,000,000 users, 500 clinics and their doctors and appointments.
+1,000,000 users, 500 clinics and their doctors and appointments, and one administrator, `admin@test.com`.
 
 The services share no secrets. sh-user-service signs access tokens with its RSA private key and
 publishes the public key at `/.well-known/jwks.json`. sh-api-gateway verifies tokens with the keys it
@@ -71,16 +95,21 @@ fetches from there.
 
 ## Running everything locally
 
-You need PostgreSQL with a `smart_health` database on port 5436, and RustFS, an S3-compatible store,
-on port 9000, which `infra/docker-compose.yml` starts:
+You need PostgreSQL with a `smart_health` database on port 5439, RustFS, an S3-compatible store, on port
+9000, and RabbitMQ on port 5672, which `infra/docker-compose.yml` starts:
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d
 ```
 
+The services sign in to its PostgreSQL as `postgres` with the password `postgres`. If another PostgreSQL already
+uses port 5439, stop it, or set `DB_PORT` both for `docker compose` and for the services. To use only some of the
+containers, name them, such as `docker compose -f infra/docker-compose.yml up -d rustfs rabbitmq`.
+
 The RustFS console is at http://localhost:9001/rustfs/console/ (`minioadmin` / `minioadmin`). Then start
 sh-notification-service and sh-user-service, then sh-doctor-service, sh-clinic-service, sh-appointment-service,
-sh-feedback-service and sh-medical-record-service, then sh-api-gateway, then sh-web-app, each as its README
-describes, and open http://localhost:5173. Set `ADMIN_EMAILS` for sh-user-service to the email of the account
+sh-feedback-service and sh-medical-record-service, then sh-medical-record-analyzer, then sh-api-gateway, then
+sh-web-app, each as its README describes. Start sh-notification-service and sh-medical-record-analyzer once before
+saving medical records: they declare the queues, and until then RabbitMQ has nowhere to put the messages. Then open http://localhost:5173. Set `ADMIN_EMAILS` for sh-user-service to the email of the account
 that should approve doctors and clinics. For the mobile app, see
 [sh-mobile-app](sh-mobile-app/README.md).
