@@ -1,5 +1,6 @@
 import '../api/auth_api.dart';
 import '../api/token_storage.dart';
+import '../utils/push_notifications.dart';
 
 /// Signing up, in and out. Whether the user is signed in is TokenStorage.instance.hasTokens.
 class Auth {
@@ -22,6 +23,8 @@ class Auth {
   /// Ending the session on the server needs the access token, so it happens before the tokens are cleared. It
   /// is best effort: this device is signed out either way.
   static Future<void> signOut() async {
+    // Push notifications for this user stop coming to this phone.
+    await PushNotifications.instance.unregister();
     final sessionId = _tokens.sessionId;
     if (sessionId != null) {
       try {

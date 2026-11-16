@@ -49,6 +49,10 @@ public class MedicalRecordAnalysis {
 
     private Instant analyzedAt;
 
+    private UUID requestId;
+
+    private Instant recordUpdatedAt;
+
     /** Starts it again, forgetting the previous result, as the record may have changed since. */
     public void request() {
         status = AnalysisStatus.REQUESTED;
@@ -57,5 +61,6 @@ public class MedicalRecordAnalysis {
         recommendations = null;
         analyzedAt = null;
         requestedAt = Instant.now();
+        requestId = UUID.randomUUID();
     }
 }

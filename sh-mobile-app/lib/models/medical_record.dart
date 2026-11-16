@@ -27,18 +27,32 @@ class MedicalRecordDocument {
 
 /// What the doctor wrote and attached for one visit.
 class MedicalRecord {
-  const MedicalRecord({required this.recommendation, required this.documents});
+  const MedicalRecord({required this.recommendation, required this.documents, this.aiRecommendation});
 
   factory MedicalRecord.fromJson(Map<String, dynamic> json) => MedicalRecord(
         recommendation: json['recommendation'] as String?,
+        aiRecommendation: json['aiRecommendation'] as String?,
         documents: (json['documents'] as List<dynamic>)
             .map((item) => MedicalRecordDocument.fromJson(item as Map<String, dynamic>))
             .toList(),
       );
 
   final String? recommendation;
+  final String? aiRecommendation;
   final List<MedicalRecordDocument> documents;
 
   MedicalRecord withDocuments(List<MedicalRecordDocument> documents) =>
-      MedicalRecord(recommendation: recommendation, documents: documents);
+      MedicalRecord(recommendation: recommendation, aiRecommendation: aiRecommendation, documents: documents);
+}
+
+class MedicalRecordAnalysis {
+  const MedicalRecordAnalysis({required this.status, this.recommendation});
+
+  factory MedicalRecordAnalysis.fromJson(Map<String, dynamic> json) => MedicalRecordAnalysis(
+        status: json['status'] as String,
+        recommendation: json['recommendation'] as String?,
+      );
+
+  final String status;
+  final String? recommendation;
 }

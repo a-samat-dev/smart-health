@@ -145,6 +145,7 @@ class _AppointmentListState extends State<AppointmentList> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _sort,
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Sort'),
           items: [for (final (value, label) in _sorts) DropdownMenuItem(value: value, child: Text(label))],
           onChanged: (value) {

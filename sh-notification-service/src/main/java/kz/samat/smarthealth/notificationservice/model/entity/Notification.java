@@ -44,6 +44,19 @@ public class Notification {
     /** When the user marked it read; null while unread. */
     private Instant readAt;
 
+    private UUID medicalRecordId;
+
+    /** Null for ordinary in-app notifications; future reminders are hidden until this time. */
+    private Instant scheduledAt;
+
+    private Instant sentAt;
+
+    private Instant cancelledAt;
+
+    private Instant nextAttemptAt;
+
+    private int attempts;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

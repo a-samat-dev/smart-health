@@ -19,7 +19,7 @@ class MedicalRecordNotificationPublisher:
                 analysis.to_json(),
                 content_type="application/json",
                 delivery_mode=DeliveryMode.PERSISTENT,
-                message_id=str(analysis.medical_record_id),
+                message_id=str(analysis.record.request_id),
             ),
             routing_key=config.MEDICAL_RECORD_ANALYZED_ROUTING_KEY,
         )

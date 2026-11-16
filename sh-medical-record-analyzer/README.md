@@ -1,57 +1,83 @@
 # sh-medical-record-analyzer
 
-Analyzes a medical record when its patient asks for it, and sends the result on, for sh-medical-record-service
-to store and sh-notification-service to tell the patient. A Python worker with no HTTP API: it only talks to RabbitMQ. For now the analysis is mock data, the same
-result each time for the same record.
+Python RabbitMQ worker that uses OpenAI to explain the doctor's recommendation after the patient consents.
+There is no HTTP API and no mock analysis. Only recommendation text, the current time and the patient's time zone
+are sent to OpenAI; patient identifiers and attached documents are not sent. The model uses `temperature=0`,
+structured output, a 60-second timeout and SDK retries.
+
+## Result
+
+The model returns exactly this shape:
+
+```json
+{
+  "recommendation": "A clear explanation of the doctor's instructions.",
+  "notifications": [
+    {"datetime": "2026-11-14T20:00:00+05:00", "text": "Time for the evening walk your doctor recommended."}
+  ]
+}
+```
+
+`recommendation` is at most 4000 characters, so it fits `medical_records.ai_recommendation VARCHAR(4000)` and
+also stays below the requested 4000-word maximum. Input is limited to 4000 words (the medical-record API already
+limits the doctor's text to 4000 characters). Reminders must come from actionable instructions in the doctor's
+text; without them `notifications` is empty. The prompt forbids invented medicines, doses, frequencies and
+durations. Ambiguous medicine instructions should be clarified with the doctor rather than scheduled.
+
+Reminders need an explicit UTC offset. The worker rejects past times, blank text, more than 1000 reminders and
+times beyond the configured horizon, and deduplicates and sorts valid reminders. The default horizon is seven
+future days, even for open-ended instructions; an earlier treatment end date must be respected.
 
 ## Messages
 
-All on the `medical-records` topic exchange, as JSON.
+All use the durable `medical-records` topic exchange and JSON.
 
-| Direction | Routing key              | Queue                                             | Body |
-|-----------|--------------------------|---------------------------------------------------|------|
-| Reads     | `medical-record.analysis-requested` | `medical-record-analyzer.medical-record-analysis-requested`, which it declares | the whole record from sh-medical-record-service: `"id"`, `"appointmentId"`, `"doctorId"`, `"clientId"`, `"recommendation"`, `"documents"`, `"createdAt"`, `"updatedAt"` |
-| Sends     | `medical-record.analyzed` | sh-medical-record-service's and sh-notification-service's | `"medicalRecordId"` and the record's `"appointmentId"`, `"doctorId"` and `"clientId"`, and `"riskLevel"` (`LOW`, `MEDIUM` or `HIGH`), `"summary"`, `"recommendations"`, `"analyzedAt"` |
+- Reads `medical-record.analysis-requested` from its own durable queue
+  `medical-record-analyzer.medical-record-analysis-requested`. The flat record contains `id`, `appointmentId`,
+  `doctorId`, `clientId`, `recommendation`, `documents`, `createdAt`, `updatedAt`, plus `requestId`, `requestedAt`
+  and `timeZone` (IANA, such as `Asia/Almaty`). The service loads this record from its database when consent arrives.
+- Publishes `medical-record.analyzed`: the result above plus `requestId`, `medicalRecordId`, `appointmentId`,
+  `doctorId`, `clientId`, `recordUpdatedAt`, `requestedAt` and `analyzedAt`. Medical-record-service saves the AI
+  recommendation; notification-service stores the reminders and sends due pushes every minute.
 
-A message is acknowledged once RabbitMQ has confirmed the result. If analyzing the record or sending the result
-fails, such as when no queue takes the result because neither sh-medical-record-service nor sh-notification-service has ever started, it is tried four
-times in all, after 1, 2 and 4 seconds, and then moved to `medical-record-analyzer.medical-record-analysis-requested.dlq`. A
-message that is not a medical record, such as one without a record id, moves there at once. If RabbitMQ goes away,
-the worker connects again by itself, and at start it waits for RabbitMQ with growing pauses.
+A message is acknowledged only after RabbitMQ confirms its result. Failed analysis or publishing is retried with
+exponential backoff (four attempts by default), then rejected to
+`medical-record-analyzer.medical-record-analysis-requested.dlq`. Malformed requests go there at once. A publish
+retry reuses the completed analysis instead of calling OpenAI again. A refusal or invalid model output is never
+replaced with fabricated advice. The RabbitMQ connection is restored automatically after disconnects.
 
-It logs each record it analyzes, each retry and each message it gives up on.
-
-Once the cause is fixed, such as by starting sh-medical-record-service and sh-notification-service, move the
-records in the dead-letter queue back to be analyzed again: in the RabbitMQ management UI
-(http://localhost:15672), open `medical-record-analyzer.medical-record-analysis-requested.dlq` and use "Move
-messages" to `medical-record-analyzer.medical-record-analysis-requested`.
-
-The code: `medical_record_listener.py` reads the queue and retries, `incoming_messages.py` parses the record,
-`medical_record_analyzer.py` analyzes it and `medical_record_notification_publisher.py` sends the result.
+Start medical-record-service and notification-service once before sending work, so their result queues exist.
+After fixing a failed request's cause, move it from the `.dlq` back to the original queue through RabbitMQ's
+management UI at `http://localhost:15672`. Old mock result messages use the previous contract and are rejected by
+the updated Java consumers; deploy the three services together and request a fresh analysis.
 
 ## Running
 
-You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.14) and RabbitMQ (`infra/docker-compose.yml`
-starts it).
+You need uv (Python 3.14), RabbitMQ and an OpenAI API key. Configure the analyzer's `.env` from `.env.example`:
 
-```bash
-uv run sh-medical-record-analyzer
+```dotenv
+OPENAI_API_KEY=your-key
+OPENAI_MODEL=gpt-4.1-mini
+REMINDER_HORIZON_DAYS=7
 ```
 
-| Variable                      | Default                               |
-|-------------------------------|---------------------------------------|
-| `RABBITMQ_URL`                | `amqp://guest:guest@localhost:5672/`  |
-| `PREFETCH_COUNT`              | `10`, how many records it works on at once |
-| `RETRY_MAX_ATTEMPTS`          | `4`, tries in all before the dead-letter queue |
+```bash
+uv sync
+uv run --env-file .env sh-medical-record-analyzer
+```
+
+`python -m sh_medical_record_analyzer` is supported too.
+
+| Variable | Default |
+|----------|---------|
+| `OPENAI_API_KEY` | required; missing keys cause analysis to fail rather than returning mock data |
+| `OPENAI_MODEL` | `gpt-4.1-mini`; use a model supporting structured Chat Completions and temperature 0 |
+| `REMINDER_HORIZON_DAYS` | `7`, bounded to 1–30 |
+| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` |
+| `PREFETCH_COUNT` | `10` |
+| `RETRY_MAX_ATTEMPTS` | `4` |
 | `RETRY_INITIAL_DELAY_SECONDS`, `RETRY_MULTIPLIER`, `RETRY_MAX_DELAY_SECONDS` | `1`, `2`, `10` |
-| `LOG_LEVEL`                   | `INFO`                                |
-
-To read them from `.env`, run `uv run --env-file .env sh-medical-record-analyzer`.
-
-`python -m sh_medical_record_analyzer` starts it too, which is how a debugger launches it. In VS Code, run
-`uv sync` once, then start `Python-MedicalRecordAnalyzer<sh-medical-record-analyzer>` from Run and Debug (F5 to
-debug with breakpoints, Ctrl+F5 to just run). Its `(DEBUG logs)` variant also sets `LOG_LEVEL=DEBUG` and steps
-into libraries such as aio-pika.
+| `LOG_LEVEL` | `INFO` |
 
 ## Tests
 
@@ -59,4 +85,4 @@ into libraries such as aio-pika.
 uv run pytest
 ```
 
-The tests stand in for RabbitMQ with fakes.
+Tests fake OpenAI and RabbitMQ; they do not send medical data externally or incur API charges.

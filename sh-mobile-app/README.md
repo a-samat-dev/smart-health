@@ -10,7 +10,7 @@ own back stack:
 
 | Tab          | What it shows                                                                                   |
 |--------------|-------------------------------------------------------------------------------------------------|
-| Calendar     | Your appointments by day, week or month, like a calendar, or as a list with search by specialization, sorting, a date range and "Load more". Tapping one shows its details, with rescheduling and cancelling while it is ahead, and its medical record once it has started |
+| Calendar     | Your appointments as a chronological list for the selected day, week or month, with Today and previous/next controls. The List option has search by specialization, sorting, a date range and "Load more". Tapping one shows its details, with rescheduling and cancelling while it is ahead, and its medical record once it has started |
 | Clinics      | Clinics searched by name and filtered by country and city. A clinic's screen has its profile, rating, doctors with their hours there and Book here, and ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change hours and remove doctors. Anyone can register a clinic |
 | Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF, rating, clinics, and patients' ratings and reviews, where you can add yours. Booking shows the doctor's week of slots at the place you pick, their practice or a clinic; tapping a free one books it, or moves the appointment you are rescheduling |
 | Alerts       | Your notifications, with the unread count on the tab; tapping one opens what it is about        |
@@ -19,6 +19,13 @@ own back stack:
 Medical history shows every visit that has started, latest first. A visit shows its details, the doctor's
 recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or
 removes PDF, JPEG or PNG files.
+
+When a doctor changes a recommendation, the patient's Android push asks "You got recommendations from a doctor,
+do you want us to analyze it?" Yes requests analysis from medical-record-service using the phone's time zone;
+No only dismisses the push. The visit screen also offers Yes/No consent, shows the AI recommendation, and polls
+while analysis is pending. Only the recommendation text is sent to OpenAI. Scheduled reminder pushes follow the
+doctor's explicit instructions. The services need restarting for their new Flyway migrations; reload the mobile
+app after updating its Dart code.
 
 Licenses and documents open in the app, a PDF page by page or an image to zoom, and the share button saves or
 sends them. Times are shown in the phone's time zone.
@@ -54,6 +61,13 @@ clinic's admins are notified either way.
 - **Code**: `lib/api` has one class per service and the HTTP client, `lib/models` the API's data,
   `lib/screens` one file per screen, `lib/widgets` the parts several screens share, such as the calendar
   grids, and `lib/utils` dates, files and lists.
+- **Push notifications** (Android, patients only): after a patient signs in, the app registers its Firebase
+  Cloud Messaging token with sh-notification-service, and removes it on sign-out. The server sends data-only
+  messages, which `lib/utils/push_notifications.dart` shows itself, so they can have buttons. The server also
+  decides the buttons (up to three): one with a request opens the app, which sends it through the gateway as
+  the signed-in user, and one without only dismisses the notification. Only paths of the services behind the
+  gateway are called (`lib/utils/push_actions.dart`). A push, or a tap, for anyone but the signed-in user is
+  ignored.
 - **Countries, cities and phone numbers** come with the app (`country_state_city`, `phone_numbers_parser`), as
   the web app's do.
 
@@ -72,6 +86,10 @@ is how the emulator reaches the computer. A real phone needs the computer's addr
 ```bash
 flutter run --dart-define=API_URL=http://192.168.1.20:8080
 ```
+
+Push notifications need the Firebase project's `google-services.json` (Firebase console → Project settings →
+your Android app, package `kz.samat.smarthealth.sh_mobile_app`) in `android/app/`. Without it the app builds and
+runs, only without push notifications. The Android emulator needs a system image with Google Play.
 
 Debug builds may use plain HTTP to reach a local gateway; release builds need HTTPS, except to local
 addresses on iOS.

@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.medicalrecordservice.service;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 import kz.samat.smarthealth.medicalrecordservice.exception.BadRequestException;
@@ -53,14 +54,17 @@ public class MedicalRecordService {
     /** Sets the doctor's recommendation, creating the visit's record if it has none yet. */
     @Transactional
     public SavedRecord saveMedicalRecord(UUID appointmentId, UUID currentUserId, MedicalRecordRequest request) {
-        MedicalRecord record = recordRepository.findByAppointmentId(appointmentId).orElse(null);
+        MedicalRecord record = recordRepository.findByAppointmentIdForUpdate(appointmentId).orElse(null);
         boolean created = record == null;
         record = findWritableRecord(appointmentId, currentUserId, record);
-        record.setRecommendation(StringUtils.hasText(request.getRecommendation())
+        String recommendation = StringUtils.hasText(request.getRecommendation())
                 ? request.getRecommendation().strip()
-                : null);
+                : null;
+        boolean changed = !Objects.equals(record.getRecommendation(), recommendation);
+        record.setRecommendation(recommendation);
+        if (changed) record.setAiRecommendation(null);
         MedicalRecordResponse response = toResponse(recordRepository.saveAndFlush(record));
-        eventPublisher.publishEvent(new MedicalRecordSavedMessage(response));
+        if (changed) eventPublisher.publishEvent(new MedicalRecordSavedMessage(response));
         return new SavedRecord(response, created);
     }
 

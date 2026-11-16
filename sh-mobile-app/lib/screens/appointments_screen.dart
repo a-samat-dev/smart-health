@@ -10,11 +10,10 @@ import '../utils/dates.dart';
 import '../widgets/appointment_list.dart';
 import '../widgets/appointment_sheet.dart';
 import '../widgets/common.dart';
-import '../widgets/time_grid.dart';
 
 enum CalendarView { day, week, month, list }
 
-/// Where to open the screen after booking or moving an appointment: its week, with a message about it.
+/// Where to open the screen after booking or moving an appointment: its week's list, with a message about it.
 class AppointmentFocus {
   const AppointmentFocus(this.date, this.message);
 
@@ -22,11 +21,11 @@ class AppointmentFocus {
   final String message;
 }
 
-/// The first day a calendar view shows and how many days it shows.
-(DateTime, int) _range(CalendarView view, DateTime date) => switch (view) {
-      CalendarView.day => (startOfDay(date), 1),
-      CalendarView.week => (startOfWeek(date), 7),
-      _ => (startOfWeek(startOfMonth(date)), 42),
+/// The selected period, from its first day up to the start of the next period.
+(DateTime, DateTime) _range(CalendarView view, DateTime date) => switch (view) {
+      CalendarView.day => (startOfDay(date), addDays(startOfDay(date), 1)),
+      CalendarView.week => (startOfWeek(date), addDays(startOfWeek(date), 7)),
+      _ => (startOfMonth(date), addMonths(date, 1)),
     };
 
 /// How far the arrows move a calendar view.
@@ -42,7 +41,7 @@ String _title(CalendarView view, DateTime date) => switch (view) {
       _ => DateFormat.yMMMM().format(date),
     };
 
-/// The user's appointments as patient and as doctor, by day, week or month like a calendar, or as a list.
+/// The user's appointments as a list for a day, week or month, or with search, sorting and date filters.
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key, this.focus});
 
@@ -90,13 +89,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Future<void> _load() async {
     if (_view == CalendarView.list) return;
     final request = ++_request;
-    final (start, days) = _range(_view, _date);
+    final (start, end) = _range(_view, _date);
     setState(() {
       _appointments = null;
       _error = null;
     });
     try {
-      final loaded = await AppointmentApi.getAllAppointments(start, addDays(start, days));
+      final loaded = await AppointmentApi.getAllAppointments(start, end);
       if (mounted && request == _request) setState(() => _appointments = loaded);
     } catch (error) {
       if (mounted && request == _request) setState(() => _error = error);
@@ -123,29 +122,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     }
   }
 
-  List<GridItem> _items(String? userId) => [
-        for (final appointment in _appointments ?? const <Appointment>[])
-          GridItem(
-            key: appointment.id,
-            start: appointment.startTime,
-            end: appointment.endTime,
-            label: _view == CalendarView.month
-                ? formatTime(appointment.startTime)
-                : '${formatTime(appointment.startTime)} ${appointment.otherParty(userId)}',
-            detail: appointment.specializationName,
-            color: roleColor(appointment.isPatient(userId)),
-            background: roleSoftColor(appointment.isPatient(userId)),
-            onTap: () => _select(appointment),
-            semanticLabel: '${formatTimeRange(appointment.startTime, appointment.endTime)}, '
-                '${appointment.otherParty(userId)}, ${appointment.specializationName}',
-          ),
-      ];
-
   @override
   Widget build(BuildContext context) {
     final userId = currentUserId;
     final hasPatients = _appointments?.any((appointment) => !appointment.isPatient(userId)) ?? false;
-    final (start, days) = _range(_view, _date);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Appointments'),
@@ -204,14 +184,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 children: [_Legend(AppColors.primary, 'You booked'), _Legend(AppColors.doctor, 'Your patients')],
               ),
             ErrorMessage(_error),
-            if (_view == CalendarView.month)
-              MonthGrid(
-                month: startOfMonth(_date),
-                items: _items(userId),
-                onSelectDay: (day) => _show(view: CalendarView.day, date: day),
-              )
-            else
-              TimeGrid(days: [for (var i = 0; i < days; i++) addDays(start, i)], items: _items(userId)),
+            for (final appointment in _appointments ?? const <Appointment>[])
+              AppointmentRow(
+                key: ValueKey(appointment.id),
+                appointment: appointment,
+                userId: userId,
+                showYear: true,
+                onTap: () => _select(appointment),
+              ),
             if (_appointments?.isEmpty ?? false)
               EmptyState(
                 'No appointments ${_view == CalendarView.day ? 'on this day' : 'this ${_view.name}'}.',

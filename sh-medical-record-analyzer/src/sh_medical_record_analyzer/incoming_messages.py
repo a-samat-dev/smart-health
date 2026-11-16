@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 
 class InvalidMessageError(ValueError):
@@ -45,21 +46,36 @@ class MedicalRecord:
     documents: list[MedicalRecordDocument]
     created_at: datetime
     updated_at: datetime
+    request_id: UUID
+    requested_at: datetime
+    time_zone: str
 
     @staticmethod
     def from_dict(data: dict) -> "MedicalRecord":
+        recommendation = data.get("recommendation")
+        if not isinstance(recommendation, str) or not recommendation.strip() or len(recommendation.split()) > 4000:
+            raise ValueError("A doctor's recommendation of at most 4000 words is required")
+        time_zone = data.get("timeZone", "UTC")
+        ZoneInfo(time_zone)
+        requested_at = datetime.fromisoformat(data["requestedAt"])
+        updated_at = datetime.fromisoformat(data["updatedAt"])
+        if requested_at.tzinfo is None or updated_at.tzinfo is None:
+            raise ValueError("Request and record timestamps must include a time zone")
         return MedicalRecord(
             id=UUID(data["id"]),
             appointment_id=UUID(data["appointmentId"]),
             doctor_id=UUID(data["doctorId"]),
             client_id=UUID(data["clientId"]),
-            recommendation=data.get("recommendation"),
+            recommendation=recommendation,
             documents=[
                 MedicalRecordDocument.from_dict(document)
                 for document in data.get("documents") or []
             ],
             created_at=datetime.fromisoformat(data["createdAt"]),
-            updated_at=datetime.fromisoformat(data["updatedAt"]),
+            updated_at=updated_at,
+            request_id=UUID(data["requestId"]),
+            requested_at=requested_at,
+            time_zone=time_zone,
         )
 
     @staticmethod

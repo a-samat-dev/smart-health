@@ -1,4 +1,4 @@
-package kz.samat.smarthealth.medicalrecordservice.controller;
+package kz.samat.smarthealth.medicalrecordservice.listener;
 
 import kz.samat.smarthealth.medicalrecordservice.config.RabbitMqConfig;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordAnalyzedMessage;
@@ -29,7 +29,8 @@ public class MedicalRecordAnalysisListener {
         }
         log.info("Received the analysis of medical record {}", message.medicalRecordId());
         if (analysisService.saveResult(message).isEmpty()) {
-            throw new AmqpRejectAndDontRequeueException("No medical record " + message.medicalRecordId());
+            log.info("Ignored duplicate or outdated analysis of medical record {}", message.medicalRecordId());
+            return;
         }
         log.info("Stored the analysis of medical record {}", message.medicalRecordId());
     }

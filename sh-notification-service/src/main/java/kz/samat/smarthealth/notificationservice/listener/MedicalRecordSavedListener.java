@@ -2,7 +2,6 @@ package kz.samat.smarthealth.notificationservice.listener;
 
 import kz.samat.smarthealth.notificationservice.config.RabbitMqConfig;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordSavedMessage;
-import kz.samat.smarthealth.notificationservice.model.dto.NotificationResponse;
 import kz.samat.smarthealth.notificationservice.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,8 +28,6 @@ public class MedicalRecordSavedListener {
             throw new AmqpRejectAndDontRequeueException("Incomplete medical record: " + message);
         }
         log.info("Received saved medical record {} of appointment {}", message.id(), message.appointmentId());
-        NotificationResponse notification = notificationService.notifyMedicalRecordSaved(message);
-        log.info("Asked user {} whether to analyze medical record {} in notification {}", message.clientId(),
-                message.id(), notification.getId());
+        notificationService.notifyMedicalRecordSaved(message);
     }
 }

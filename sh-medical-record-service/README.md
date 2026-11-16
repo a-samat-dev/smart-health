@@ -10,7 +10,7 @@ A patient's medical history is their visits, from sh-appointment-service, each w
 
 | Table                      | Columns                                                                             |
 |----------------------------|-------------------------------------------------------------------------------------|
-| `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `created_at`, `updated_at` |
+| `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `ai_recommendation` (`VARCHAR(4000)`), `created_at`, `updated_at` |
 | `medical_record_documents` | `id`, `medical_record_id`, `document_url` (where the file is in RustFS), `file_name`, `content_type`, `file_size`, `created_at` |
 
 ## API
@@ -24,11 +24,11 @@ All paths are under the visit: `/api/v1/appointments/{appointmentId}/medical-rec
 | POST   | `.../medical-record/documents` | Doctor: attaches a file, multipart with a `file` part              | 201      |
 | GET    | `.../medical-record/documents/{documentId}` | Downloads a document                                  | 200      |
 | DELETE | `.../medical-record/documents/{documentId}` | Doctor: removes a document                            | 204      |
-| POST   | `.../medical-record/analysis` | Patient: asks for the record to be analyzed; sends it to sh-medical-record-analyzer. Asking again analyzes it anew | 202, status `REQUESTED` |
-| GET    | `.../medical-record/analysis` | The analysis: `status` (`REQUESTED`, then `COMPLETED`), `riskLevel`, `summary`, `recommendations`, `requestedAt`, `analyzedAt` | 200, 404 until the patient asks |
+| POST   | `.../medical-record/analysis` | Patient: asks for the current stored recommendation to be analyzed; optional `{"timeZone":"Asia/Almaty"}` (IANA, UTC by default); sends it to sh-medical-record-analyzer. Asking again analyzes it anew | 202, status `REQUESTED` |
+| GET    | `.../medical-record/analysis` | The analysis: `status` (`REQUESTED`, then `COMPLETED`), `recommendation`, `requestedAt`, `analyzedAt` | 200, 404 until the patient asks |
 
 A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at most 4000 characters, or null),
-`documents`, `createdAt` and `updatedAt`. A document has `id`, `fileName`, `contentType`, `fileSize` and
+`aiRecommendation` (at most 4000 characters, or null), `documents`, `createdAt` and `updatedAt`. A document has `id`, `fileName`, `contentType`, `fileSize` and
 `createdAt`.
 
 ### Who can do what
@@ -79,8 +79,11 @@ returns it, once the change is committed:
  "createdAt": "2026-11-11T10:00:00Z", "updatedAt": "2026-11-11T10:05:00Z"}
 ```
 
-Attaching or removing a document sends nothing; the next save of the recommendation sends the record with its
-documents then.
+Attaching or removing a document sends nothing. An unchanged recommendation also sends nothing. Changing or clearing
+the recommendation clears `aiRecommendation` and sends the updated record; notification-service cancels old reminders.
+Analysis requests additionally carry `requestId`, `requestedAt` and `timeZone`. Only the patient can request them;
+a blank recommendation or invalid time zone answers 400. The analyzer sends only the recommendation text to OpenAI,
+not the attached files, patient identifiers or document metadata.
 
 Sending is retried three times with backoff (200 ms, 400 ms, 800 ms). If RabbitMQ still cannot be reached, the
 change stays saved and the service logs an error: a request does not fail because of a message. The consumers
@@ -89,13 +92,17 @@ declare the queues the messages go to, so they must have started once before; un
 The analyzer's result looks like this:
 
 ```json
-{"medicalRecordId": "…", "appointmentId": "…", "doctorId": "…", "clientId": "…", "riskLevel": "LOW",
- "summary": "…", "recommendations": ["…"], "analyzedAt": "2026-11-11T10:00:00Z"}
+{"requestId":"…", "medicalRecordId":"…", "appointmentId":"…", "doctorId":"…", "clientId":"…",
+ "recordUpdatedAt":"2026-11-14T10:00:00Z", "requestedAt":"2026-11-14T10:01:00Z",
+ "recommendation":"The AI explanation of the doctor's recommendation.",
+ "notifications":[{"datetime":"2026-11-14T15:00:00Z", "text":"Time for your prescribed evening walk."}],
+ "analyzedAt":"2026-11-14T10:01:30Z"}
 ```
 
-If storing it fails, it is retried three times, after 1, 2 and 4 seconds, and then moved to
-`medical-record-service.medical-record-analyzed.dlq`; one without a record id or summary, or for a record that
-does not exist, moves there at once.
+The current request's result is saved in `medical_records.ai_recommendation` and the analysis becomes `COMPLETED`.
+Duplicate results and results for old requests, changed records or unknown records are ignored. Malformed results
+move to `medical-record-service.medical-record-analyzed.dlq`. Database failures are retried with exponential backoff.
+The legacy `summary` response mirrors `recommendation`; old mock risk and recommendation-list fields remain null.
 
 ## Running
 

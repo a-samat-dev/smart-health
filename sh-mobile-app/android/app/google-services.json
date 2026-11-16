@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "100977774654",
+    "project_id": "smart-health-7de92",
+    "storage_bucket": "smart-health-7de92.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:100977774654:android:0c8159f5a78c08b09d016f",
+        "android_client_info": {
+          "package_name": "kz.samat.smarthealth.sh_mobile_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD82YFkvte7BPF-r76qhY3dZhZkM-zRcME"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

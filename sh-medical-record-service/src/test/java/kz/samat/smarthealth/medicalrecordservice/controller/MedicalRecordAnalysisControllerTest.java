@@ -32,7 +32,6 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import static kz.samat.smarthealth.medicalrecordservice.controller.MedicalRecordController.USER_ID_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -64,6 +63,9 @@ class MedicalRecordAnalysisControllerTest {
 
     @Autowired
     private RabbitTemplate rabbitTemplate;
+
+    @Autowired
+    private kz.samat.smarthealth.medicalrecordservice.repository.MedicalRecordAnalysisRepository analysisRepository;
 
     /** Stands in for sh-medical-record-analyzer's queue. */
     private String analyzerQueue;
@@ -108,7 +110,8 @@ class MedicalRecordAnalysisControllerTest {
     }
 
     private ResultActions requestAnalysis(UUID userId, UUID appointmentId) throws Exception {
-        return mvc.perform(post(ANALYSIS_PATH, appointmentId).header(USER_ID_HEADER, userId));
+        return mvc.perform(post(ANALYSIS_PATH, appointmentId).header(USER_ID_HEADER, userId)
+                .contentType(APPLICATION_JSON).content("{\"timeZone\":\"Asia/Almaty\"}"));
     }
 
     private ResultActions getAnalysis(UUID userId, UUID appointmentId) throws Exception {
@@ -125,11 +128,15 @@ class MedicalRecordAnalysisControllerTest {
     }
 
     private String resultJson(UUID recordId, UUID appointmentId) {
+        var analysis = analysisRepository.findByMedicalRecordId(recordId).orElse(null);
         return """
-                {"medicalRecordId": "%s", "appointmentId": "%s", "doctorId": "%s", "clientId": "%s",
-                 "riskLevel": "LOW", "summary": "No signs of concern.", "recommendations": ["Rest", "Drink water"],
-                 "analyzedAt": "2026-11-11T10:00:00Z"}
-                """.formatted(recordId, appointmentId, doctorId, clientId);
+                {"requestId":"%s", "medicalRecordId":"%s", "appointmentId":"%s", "doctorId":"%s", "clientId":"%s",
+                 "recordUpdatedAt":"%s", "requestedAt":"%s", "recommendation":"Rest and drink water.",
+                 "notifications":[], "analyzedAt":"2026-11-14T10:00:00Z"}
+                """.formatted(analysis == null ? UUID.randomUUID() : analysis.getRequestId(), recordId,
+                appointmentId, doctorId, clientId,
+                analysis == null ? Instant.now() : analysis.getRecordUpdatedAt(),
+                analysis == null ? Instant.now() : analysis.getRequestedAt());
     }
 
     @Test
@@ -151,6 +158,8 @@ class MedicalRecordAnalysisControllerTest {
         assertThat(JsonPath.<String>read(json, "$.appointmentId")).isEqualTo(appointmentId.toString());
         assertThat(JsonPath.<String>read(json, "$.clientId")).isEqualTo(clientId.toString());
         assertThat(JsonPath.<String>read(json, "$.recommendation")).isEqualTo("Rest");
+        assertThat(JsonPath.<String>read(json, "$.timeZone")).isEqualTo("Asia/Almaty");
+        assertThat(JsonPath.<String>read(json, "$.requestId")).isNotBlank();
 
         getAnalysis(doctorId, appointmentId).andExpect(jsonPath("$.status").value("REQUESTED"));
     }
@@ -194,10 +203,10 @@ class MedicalRecordAnalysisControllerTest {
         awaitStatus(appointmentId, "COMPLETED");
         getAnalysis(clientId, appointmentId)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.riskLevel").value("LOW"))
-                .andExpect(jsonPath("$.summary").value("No signs of concern."))
-                .andExpect(jsonPath("$.recommendations", contains("Rest", "Drink water")))
-                .andExpect(jsonPath("$.analyzedAt").value("2026-11-11T10:00:00Z"));
+                .andExpect(jsonPath("$.recommendation").value("Rest and drink water."))
+                .andExpect(jsonPath("$.analyzedAt").value("2026-11-14T10:00:00Z"));
+        mvc.perform(get(RECORD_PATH, appointmentId).header(USER_ID_HEADER, clientId))
+                .andExpect(jsonPath("$.aiRecommendation").value("Rest and drink water."));
 
         // Asking again analyzes the record anew.
         requestAnalysis(clientId, appointmentId)
@@ -207,11 +216,11 @@ class MedicalRecordAnalysisControllerTest {
     }
 
     @Test
-    void movesAResultForAnUnknownRecordToTheDeadLetterQueue() {
+    void ignoresAResultForAnUnknownRecord() {
         String json = resultJson(UUID.randomUUID(), UUID.randomUUID());
         sendResult(json);
 
-        assertDeadLettered(json);
+        assertThat(rabbitTemplate.receive(RabbitMqConfig.MEDICAL_RECORD_ANALYZED_DEAD_LETTER_QUEUE, 500)).isNull();
     }
 
     @Test
@@ -222,6 +231,35 @@ class MedicalRecordAnalysisControllerTest {
         sendResult(json);
 
         assertDeadLettered(json);
+    }
+
+    @Test
+    void refusesAnUnknownTimeZone() throws Exception {
+        UUID appointmentId = startedVisit();
+        savedRecord(appointmentId);
+        mvc.perform(post(ANALYSIS_PATH, appointmentId).header(USER_ID_HEADER, clientId)
+                        .contentType(APPLICATION_JSON).content("{\"timeZone\":\"Bad/Zone\"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(rabbitTemplate.receive(analyzerQueue, 200)).isNull();
+    }
+
+    @Test
+    void ignoresResultsAfterTheDoctorUpdatesTheRecommendation() throws Exception {
+        UUID appointmentId = startedVisit();
+        UUID recordId = savedRecord(appointmentId);
+        requestAnalysis(clientId, appointmentId).andExpect(status().isAccepted());
+        String oldResult = resultJson(recordId, appointmentId);
+        mvc.perform(put(RECORD_PATH, appointmentId).header(USER_ID_HEADER, doctorId)
+                        .contentType(APPLICATION_JSON).content("{\"recommendation\":\"Walk daily\"}"))
+                .andExpect(status().isOk());
+        sendResult(oldResult);
+        // A second new analysis proves that the old message has been handled before checking the record.
+        requestAnalysis(clientId, appointmentId).andExpect(status().isAccepted());
+        sendResult(resultJson(recordId, appointmentId));
+        awaitStatus(appointmentId, "COMPLETED");
+        mvc.perform(get(RECORD_PATH, appointmentId).header(USER_ID_HEADER, clientId))
+                .andExpect(jsonPath("$.recommendation").value("Walk daily"))
+                .andExpect(jsonPath("$.aiRecommendation").value("Rest and drink water."));
     }
 
     private void assertDeadLettered(String json) {

@@ -16,7 +16,7 @@ from aio_pika.abc import AbstractIncomingMessage, AbstractRobustConnection
 from sh_medical_record_analyzer import config
 from sh_medical_record_analyzer.config import Settings
 from sh_medical_record_analyzer.incoming_messages import InvalidMessageError, MedicalRecord
-from sh_medical_record_analyzer.medical_record_analyzer import analyze_medical_record
+from sh_medical_record_analyzer.medical_record_analyzer import MedicalRecordAnalyzer
 from sh_medical_record_analyzer.medical_record_notification_publisher import MedicalRecordNotificationPublisher
 
 log = logging.getLogger(__name__)
@@ -35,9 +35,11 @@ def backoff_delays(settings: Settings) -> list[float]:
 
 class Worker:
 
-    def __init__(self, settings: Settings, publisher: MedicalRecordNotificationPublisher | None = None):
+    def __init__(self, settings: Settings, publisher: MedicalRecordNotificationPublisher | None = None,
+                 analyzer: MedicalRecordAnalyzer | None = None):
         self._settings = settings
         self._publisher = publisher
+        self._analyzer = analyzer or MedicalRecordAnalyzer(settings)
 
     async def handle(self, message: AbstractIncomingMessage) -> None:
         """Analyzes one record; acknowledges it once the result is sent, or rejects it to the dead-letter queue."""
@@ -50,9 +52,12 @@ class Worker:
             return
 
         delays = backoff_delays(self._settings)
+        analysis = None
         for attempt in range(1, self._settings.max_attempts + 1):
             try:
-                analysis = await analyze_medical_record(record)
+                # A failed RabbitMQ publish retries the same result, without paying for another OpenAI call.
+                if analysis is None:
+                    analysis = await self._analyzer.analyze(record)
                 await self._publisher.publish(analysis)
             except Exception as ex:
                 if attempt == self._settings.max_attempts:
@@ -70,8 +75,7 @@ class Worker:
             else:
                 break
         await message.ack()
-        log.info("Analyzed medical record %s of appointment %s: %s risk", record.id, record.appointment_id,
-                 analysis.risk_level)
+        log.info("Analyzed medical record %s of appointment %s", record.id, record.appointment_id)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Reads records until stop is set."""

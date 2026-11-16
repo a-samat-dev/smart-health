@@ -41,6 +41,9 @@ public class MedicalRecord {
 
     private String recommendation;
 
+    @Column(length = 4000)
+    private String aiRecommendation;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

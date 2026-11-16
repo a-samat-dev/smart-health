@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'api/token_storage.dart';
 import 'app.dart';
 import 'auth/current_user.dart';
+import 'utils/push_notifications.dart';
 import 'utils/theme_mode.dart';
 import 'utils/time_zones.dart';
 import 'utils/unread_notifications.dart';
@@ -25,5 +26,6 @@ Future<void> main() async {
   deviceTimeZone = (await FlutterTimezone.getLocalTimezone()).identifier;
   CurrentUser.instance.start();
   UnreadNotifications.instance.start();
+  await PushNotifications.instance.start();
   runApp(const SmartHealthApp());
 }

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../models/medical_record.dart';
+import '../utils/time_zones.dart';
 import 'api_client.dart';
 import 'api_error.dart';
 
@@ -36,4 +37,18 @@ class MedicalRecordApi {
 
   static Future<void> deleteDocument(String appointmentId, String documentId) =>
       _client.request('DELETE', '${_recordPath(appointmentId)}/documents/$documentId');
+
+  /// The patient's consent starts analysis of the current record stored by the service.
+  static Future<MedicalRecordAnalysis> requestAnalysis(String appointmentId) async =>
+      MedicalRecordAnalysis.fromJson(await _client.request('POST', '${_recordPath(appointmentId)}/analysis',
+          body: {'timeZone': deviceTimeZone}));
+
+  static Future<MedicalRecordAnalysis?> getAnalysis(String appointmentId) async {
+    try {
+      return MedicalRecordAnalysis.fromJson(await _client.request('GET', '${_recordPath(appointmentId)}/analysis'));
+    } on ApiError catch (error) {
+      if (error.status == 404) return null;
+      rethrow;
+    }
+  }
 }

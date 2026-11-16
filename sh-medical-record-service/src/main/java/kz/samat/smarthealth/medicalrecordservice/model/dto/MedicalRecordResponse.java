@@ -19,6 +19,8 @@ public class MedicalRecordResponse {
 
     private String recommendation;
 
+    private String aiRecommendation;
+
     /** Oldest first. */
     private List<MedicalRecordDocumentResponse> documents;
 

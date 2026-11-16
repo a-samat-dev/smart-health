@@ -13,6 +13,7 @@ import '../utils/dates.dart';
 import '../utils/files.dart';
 import '../widgets/common.dart';
 import '../widgets/file_viewer.dart';
+import '../widgets/medical_record_analysis.dart';
 
 const _maxRecommendationLength = 4000;
 
@@ -105,6 +106,14 @@ class _VisitScreenState extends State<VisitScreen> {
                 record: _record,
                 isDoctor: isDoctor,
                 onSaved: (record) => setState(() => _record = record),
+              ),
+            ),
+            SectionCard(
+              title: 'AI recommendation',
+              child: MedicalRecordAnalysisView(
+                appointmentId: appointment.id,
+                record: _record,
+                isPatient: isPatient,
               ),
             ),
             SectionCard(

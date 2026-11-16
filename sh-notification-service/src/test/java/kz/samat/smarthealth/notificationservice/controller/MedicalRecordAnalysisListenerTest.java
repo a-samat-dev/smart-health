@@ -50,9 +50,10 @@ class MedicalRecordAnalysisListenerTest {
     void tellsThePatientWhatTheAnalysisFound() throws Exception {
         sendAnalysis("""
                 {"medicalRecordId": "%s", "appointmentId": "%s", "doctorId": "%s", "clientId": "%s",
-                 "riskLevel": "LOW", "summary": "No signs of concern.", "recommendations": ["Rest"],
+                 "requestId":"%s", "recordUpdatedAt":"2026-11-11T10:00:00Z", "requestedAt":"2026-11-14T10:00:00Z",
+                 "recommendation": "No signs of concern.", "notifications": [],
                  "analyzedAt": "2026-11-11T10:00:00Z", "someFieldAddedLater": true}
-                """.formatted(UUID.randomUUID(), appointmentId, UUID.randomUUID(), clientId));
+                """.formatted(UUID.randomUUID(), appointmentId, UUID.randomUUID(), clientId, UUID.randomUUID()));
 
         awaitNotifications(1);
         mvc.perform(get("/api/v1/notifications").header(USER_ID_HEADER, clientId))

@@ -53,17 +53,20 @@ Medical record analysis runs through RabbitMQ instead, so no request waits for i
 1. A doctor saves a visit's medical record. Once it is committed, sh-medical-record-service sends the whole
    record, as its API returns it, to the `medical-records` topic exchange as `medical-record.saved`.
 2. sh-notification-service reads it and tells the visit's patient, offering to analyze the record.
-3. The patient agrees: `POST /api/v1/appointments/{appointmentId}/medical-record/analysis` on
+3. The patient taps Yes on the Android push (No dismisses it), or agrees on the mobile visit screen: `POST /api/v1/appointments/{appointmentId}/medical-record/analysis` on
    sh-medical-record-service, which answers 202 and sends the whole record as `medical-record.analysis-requested`.
-4. sh-medical-record-analyzer reads it from its queue, analyzes it and sends the result, with the visit and its
-   doctor and patient, as `medical-record.analyzed`.
-5. sh-notification-service tells the patient what the analysis found, and sh-medical-record-service stores it,
-   for `GET .../medical-record/analysis`.
+4. sh-medical-record-analyzer reads it from its queue and sends the doctor’s recommendation to OpenAI with
+   temperature 0, obtaining a structured recommendation and optional timed reminders. It publishes the result
+   as `medical-record.analyzed`. Configure `OPENAI_API_KEY` in the analyzer; `OPENAI_MODEL` defaults to `gpt-4.1-mini`.
+5. sh-notification-service stores the result notification and any future reminders, then delivers due pushes
+   every minute. sh-medical-record-service saves `ai_recommendation` (`VARCHAR(4000)`) on the record and exposes
+   the analysis at `GET .../medical-record/analysis`. Reminders use the patient’s time zone and cover at most
+   seven future days by default (`REMINDER_HORIZON_DAYS`, configurable from 1 to 30).
 
 Each consumer declares its own durable queue and a dead-letter queue next to it (`<queue>.dlq`). A message that
 still fails after retries with exponential backoff, or that no retry can fix, moves there to be looked at
-instead of being lost or retried forever. Delivery is at least once, so a redelivered result can notify the
-patient twice. Each service's README has the details.
+instead of being lost or retried forever. Medical record notifications deduplicate redelivered events and cancel unsent reminders after a doctor edits
+the recommendation. The notification scheduler sends due pushes every minute. Each service's README has the details.
 
 Clients reach each service through the gateway under the service's name: `/user-service/**`,
 `/doctor-service/**`, `/appointment-service/**`, `/feedback-service/**`, `/medical-record-service/**`,

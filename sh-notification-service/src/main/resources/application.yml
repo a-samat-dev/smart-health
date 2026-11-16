@@ -38,6 +38,15 @@ spring:
           multiplier: 2
           max-interval: 10s
 
+firebase:
+  # The Firebase service account key (JSON) that push notifications are sent with. Without it the service runs,
+  # but sending a push notification answers 503.
+  credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
+
+push:
+  # The patient that POST /test notifies when the request names nobody.
+  test-user-id: ${TEST_PUSH_USER_ID:}
+
 openapi:
   # Swagger UI sends "Try it out" requests here: through the gateway, which reaches this service under
   # /notification-service, so they pass its token check.

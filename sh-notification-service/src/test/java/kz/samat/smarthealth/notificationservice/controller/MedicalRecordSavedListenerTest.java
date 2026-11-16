@@ -57,7 +57,7 @@ class MedicalRecordSavedListenerTest {
         mvc.perform(get("/api/v1/notifications").header(USER_ID_HEADER, clientId))
                 .andExpect(jsonPath("$.items[0].type").value("MEDICAL_RECORD_SAVED"))
                 .andExpect(jsonPath("$.items[0].title").value("Your doctor has updated your medical record"))
-                .andExpect(jsonPath("$.items[0].message").value("Would you like your medical record analyzed?"))
+                .andExpect(jsonPath("$.items[0].message").value("You got recommendations from a doctor, do you want us to analyze it?"))
                 .andExpect(jsonPath("$.items[0].link").value("/visits/" + appointmentId))
                 .andExpect(jsonPath("$.items[0].read").value(false));
     }

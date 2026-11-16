@@ -15,6 +15,9 @@ RECORD = {
     "doctorId": str(uuid.uuid4()),
     "clientId": str(uuid.uuid4()),
     "recommendation": "Rest",
+    "requestId": str(uuid.uuid4()),
+    "requestedAt": "2026-11-14T10:00:00Z",
+    "timeZone": "Asia/Almaty",
     "documents": [{"id": str(uuid.uuid4()), "fileName": "blood-test.pdf", "contentType": "application/pdf",
                    "fileSize": 19, "createdAt": "2026-11-11T12:00:00.123456Z"}],
     "createdAt": "2026-11-11T12:00:00.123456Z",
@@ -35,10 +38,10 @@ def test_reads_the_whole_record():
     assert record.updated_at == datetime.fromisoformat("2026-11-11T12:05:00+00:00")
 
 
-def test_a_record_may_have_no_recommendation_or_documents():
-    record = MedicalRecord.from_json(json.dumps({**RECORD, "recommendation": None, "documents": []}).encode())
+def test_a_record_may_have_no_documents():
+    record = MedicalRecord.from_json(json.dumps({**RECORD, "documents": []}).encode())
 
-    assert record.recommendation is None
+    assert record.time_zone == "Asia/Almaty"
     assert record.documents == []
 
 
@@ -48,3 +51,12 @@ def test_a_record_may_have_no_recommendation_or_documents():
 def test_refuses_anything_else(body):
     with pytest.raises(InvalidMessageError):
         MedicalRecord.from_json(body)
+
+
+@pytest.mark.parametrize("changes", [
+    {"recommendation": None}, {"recommendation": " "}, {"recommendation": "word " * 4001},
+    {"timeZone": "not/a-zone"}, {"requestedAt": "2026-11-14T10:00:00"}, {"requestId": "bad"},
+])
+def test_rejects_invalid_analysis_requests(changes):
+    with pytest.raises(InvalidMessageError):
+        MedicalRecord.from_json(json.dumps({**RECORD, **changes}).encode())

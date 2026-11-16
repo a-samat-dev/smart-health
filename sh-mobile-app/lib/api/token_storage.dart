@@ -53,6 +53,9 @@ class TokenStorage extends ChangeNotifier {
     accessToken = null;
     refreshToken = null;
     notifyListeners();
-    await _storage.deleteAll();
+    // Only the session's own keys: the same storage keeps other settings, such as the theme.
+    for (final key in [_sessionIdKey, _userIdKey, _accessTokenKey, _refreshTokenKey]) {
+      await _storage.delete(key: key);
+    }
   }
 }

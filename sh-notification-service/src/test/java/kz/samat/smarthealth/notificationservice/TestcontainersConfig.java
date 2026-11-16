@@ -11,6 +11,12 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 public class TestcontainersConfig {
 
     @Bean
+    public org.springframework.test.context.DynamicPropertyRegistrar scheduling() {
+        return registry -> registry.add("push.delivery-cron", () -> "-");
+    }
+
+
+    @Bean
     @ServiceConnection
     public PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:18-alpine");

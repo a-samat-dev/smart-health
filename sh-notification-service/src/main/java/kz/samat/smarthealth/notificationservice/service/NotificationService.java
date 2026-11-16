@@ -12,6 +12,8 @@ import kz.samat.smarthealth.notificationservice.model.dto.NotificationPageRespon
 import kz.samat.smarthealth.notificationservice.model.dto.NotificationResponse;
 import kz.samat.smarthealth.notificationservice.model.entity.Notification;
 import kz.samat.smarthealth.notificationservice.repository.NotificationRepository;
+import kz.samat.smarthealth.notificationservice.repository.MedicalRecordNotificationStateRepository;
+import kz.samat.smarthealth.notificationservice.model.entity.MedicalRecordNotificationState;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -36,6 +38,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final ModelMapper modelMapper;
+    private final MedicalRecordNotificationStateRepository stateRepository;
 
     /** For other services: stores a notification for the user. */
     @Transactional
@@ -44,31 +47,69 @@ public class NotificationService {
         return toResponse(notificationRepository.saveAndFlush(notification));
     }
 
-    /** Tells the visit's patient that the doctor saved their medical record, and offers to analyze it. */
+    /** Persists a consent prompt and cancels unsent reminders for the previous recommendation. */
     @Transactional
-    public NotificationResponse notifyMedicalRecordSaved(MedicalRecordSavedMessage record) {
-        CreateNotificationRequest request = new CreateNotificationRequest();
-        request.setUserId(record.clientId());
-        request.setType(MEDICAL_RECORD_SAVED);
-        request.setTitle("Your doctor has updated your medical record");
-        request.setMessage("Would you like your medical record analyzed?");
-        request.setLink("/visits/" + record.appointmentId());
-        return createNotification(request);
+    public void notifyMedicalRecordSaved(MedicalRecordSavedMessage record) {
+        MedicalRecordNotificationState state = lockState(record.id());
+        if (state.getRecordUpdatedAt() != null && !record.updatedAt().isAfter(state.getRecordUpdatedAt())) {
+            return;
+        }
+        state.setRecordUpdatedAt(record.updatedAt());
+        state.setAnalysisRequestedAt(null);
+        notificationRepository.cancelPending(record.id(), Instant.now());
+        // Clearing a recommendation cancels its reminders but offers nothing to analyze.
+        if (record.recommendation() == null || record.recommendation().isBlank()) return;
+        schedule(record.clientId(), record.id(), MEDICAL_RECORD_SAVED,
+                "Your doctor has updated your medical record",
+                "You got recommendations from a doctor, do you want us to analyze it?",
+                record.appointmentId(), Instant.now());
     }
 
-    /** Tells the visit's patient what the analysis of their medical record found, linking to the visit. */
+    /** Stores the analysis notification and its future reminders, once per request. */
     @Transactional
-    public NotificationResponse notifyMedicalRecordAnalyzed(MedicalRecordAnalyzedMessage analysis) {
+    public void notifyMedicalRecordAnalyzed(MedicalRecordAnalyzedMessage analysis) {
+        MedicalRecordNotificationState state = lockState(analysis.medicalRecordId());
+        if (state.getRecordUpdatedAt() != null && analysis.recordUpdatedAt().isBefore(state.getRecordUpdatedAt())) {
+            return;
+        }
+        if (analysis.recordUpdatedAt().equals(state.getRecordUpdatedAt())
+                && state.getAnalysisRequestedAt() != null
+                && !analysis.requestedAt().isAfter(state.getAnalysisRequestedAt())) {
+            return;
+        }
+        state.setRecordUpdatedAt(analysis.recordUpdatedAt());
+        state.setAnalysisRequestedAt(analysis.requestedAt());
+        Instant now = Instant.now();
+        notificationRepository.cancelPending(analysis.medicalRecordId(), now);
+        String text = analysis.recommendation().strip();
+        schedule(analysis.clientId(), analysis.medicalRecordId(), MEDICAL_RECORD_ANALYZED,
+                "Your medical record has been analyzed",
+                text.length() <= MAX_MESSAGE_LENGTH ? text : text.substring(0, MAX_MESSAGE_LENGTH - 1) + "…",
+                analysis.appointmentId(), now);
+        analysis.notifications().stream().distinct()
+                .filter(reminder -> reminder.datetime().isAfter(now))
+                .forEach(reminder -> schedule(analysis.clientId(), analysis.medicalRecordId(), "MEDICAL_RECORD_REMINDER",
+                        "Your doctor's reminder", reminder.text(), analysis.appointmentId(), reminder.datetime()));
+    }
+
+    private MedicalRecordNotificationState lockState(UUID recordId) {
+        stateRepository.createIfMissing(recordId);
+        return stateRepository.findForUpdate(recordId).orElseThrow();
+    }
+
+    private void schedule(UUID userId, UUID recordId, String type, String title, String message,
+                          UUID appointmentId, Instant when) {
         CreateNotificationRequest request = new CreateNotificationRequest();
-        request.setUserId(analysis.clientId());
-        request.setType(MEDICAL_RECORD_ANALYZED);
-        request.setTitle("Your medical record has been analyzed");
-        String summary = analysis.summary().strip();
-        request.setMessage(summary.length() <= MAX_MESSAGE_LENGTH
-                ? summary
-                : summary.substring(0, MAX_MESSAGE_LENGTH - 1) + "…");
-        request.setLink("/visits/" + analysis.appointmentId());
-        return createNotification(request);
+        request.setUserId(userId);
+        request.setType(type);
+        request.setTitle(title);
+        request.setMessage(message);
+        request.setLink("/visits/" + appointmentId);
+        Notification notification = modelMapper.map(request, Notification.class);
+        notification.setMedicalRecordId(recordId);
+        notification.setScheduledAt(when);
+        notification.setNextAttemptAt(when);
+        notificationRepository.save(notification);
     }
 
     /** The user's notifications, newest first, or only the unread ones. */

@@ -2,7 +2,6 @@ package kz.samat.smarthealth.notificationservice.listener;
 
 import kz.samat.smarthealth.notificationservice.config.RabbitMqConfig;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordAnalyzedMessage;
-import kz.samat.smarthealth.notificationservice.model.dto.NotificationResponse;
 import kz.samat.smarthealth.notificationservice.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,8 +29,6 @@ public class MedicalRecordAnalysisListener {
         }
         log.info("Received the analysis of medical record {} of appointment {}", message.medicalRecordId(),
                 message.appointmentId());
-        NotificationResponse notification = notificationService.notifyMedicalRecordAnalyzed(message);
-        log.info("Told user {} about the analysis of medical record {} in notification {}", message.clientId(),
-                message.medicalRecordId(), notification.getId());
+        notificationService.notifyMedicalRecordAnalyzed(message);
     }
 }

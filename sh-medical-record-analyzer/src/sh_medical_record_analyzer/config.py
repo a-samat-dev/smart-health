@@ -28,6 +28,9 @@ class Settings:
     retry_multiplier: float
     retry_max_delay: float
     log_level: str
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4.1-mini"
+    reminder_horizon_days: int = 7
 
     @staticmethod
     def from_env() -> "Settings":
@@ -39,4 +42,7 @@ class Settings:
             retry_multiplier=float(os.getenv("RETRY_MULTIPLIER", "2")),
             retry_max_delay=float(os.getenv("RETRY_MAX_DELAY_SECONDS", "10")),
             log_level=os.getenv("LOG_LEVEL", "INFO"),
+            openai_api_key=os.getenv("OPENAI_API_KEY", ""),
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+            reminder_horizon_days=max(1, min(30, int(os.getenv("REMINDER_HORIZON_DAYS", "7")))),
         )

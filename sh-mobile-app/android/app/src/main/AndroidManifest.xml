@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The app talks to sh-api-gateway. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Push notifications, which Android 13 and later ask the user to allow. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Smart Health"
         android:name="${applicationName}"
