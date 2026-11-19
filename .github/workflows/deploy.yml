@@ -93,7 +93,7 @@ jobs:
 
       - name: Set up uv
         if: matrix.service == 'sh-medical-record-analyzer'
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.3.3
 
       - name: Run Python tests
         if: matrix.service == 'sh-medical-record-analyzer'
