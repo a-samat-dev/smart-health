@@ -27,20 +27,22 @@ patches:
     kind: Deployment
 images:
 - name: ghcr.io/a-samat-dev/sh-api-gateway
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-appointment-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-clinic-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-doctor-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-feedback-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-medical-record-analyzer
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-medical-record-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-notification-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-user-service
-  newTag: aefdf29002a56d314386f8021b1d4e40297c8171
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
+- name: ghcr.io/a-samat-dev/sh-web-app
+  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
