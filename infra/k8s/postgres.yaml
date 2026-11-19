@@ -27,6 +27,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:18.4
+          args: ["-c", "max_connections=200"]
           ports:
             - name: postgres
               containerPort: 5432
