@@ -45,4 +45,4 @@ images:
 - name: ghcr.io/a-samat-dev/sh-user-service
   newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-web-app
-  newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
+  newTag: e775f4c0e5712939f09e98734d85808f874eb371
