@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-web-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-web-app
+  template:
+    metadata:
+      labels:
+        app: sh-web-app
+    spec:
+      containers:
+        - name: sh-web-app
+          image: ghcr.io/a-samat-dev/sh-web-app:1.0.0
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sh-web-app
+spec:
+  type: LoadBalancer
+  selector:
+    app: sh-web-app
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http

@@ -9,13 +9,14 @@ docker compose -f infra/docker-compose.yml up -d
 ## Kubernetes
 
 `k8s/` deploys the API gateway, all seven Java backend services, the Python
-medical record analyzer, PostgreSQL, RabbitMQ, and RustFS in the `smart-health`
-namespace. Frontend apps are deployed separately.
+medical record analyzer, the web app, PostgreSQL, RabbitMQ, and RustFS in the
+`smart-health` namespace. The mobile app is distributed separately.
 
 Only these Services are public:
 
 | Service | Public port |
 | --- | --- |
+| sh-web-app | 8090 (HTTP) |
 | api-gateway | 8080 (HTTP) |
 | postgres | 5432 |
 | rabbitmq | 5672 (AMQP), 15672 (management UI) |
@@ -111,9 +112,14 @@ ssh macserver 'kubectl -n argocd get secret argocd-initial-admin-secret \
 Change the admin password after the first login, then delete
 `argocd-initial-admin-secret`.
 
-To expose the gateway publicly, add a public hostname to the Cloudflare tunnel
-that points to `http://192.168.139.2:8080`, then set `GATEWAY_URL` in
-`infra/k8s/configmap.yaml` to that address.
+To publish the web app, add a public hostname to the Cloudflare tunnel that
+points to `http://192.168.139.2:8090`. Its nginx serves the built app and
+forwards `/<service>-service/...` requests to `api-gateway` inside the cluster,
+so the browser talks to one origin and the gateway needs no CORS entry for it.
+
+The mobile app calls the gateway directly. To expose the gateway publicly, add a
+public hostname to the tunnel that points to `http://192.168.139.2:8080`, then
+set `GATEWAY_URL` in `infra/k8s/configmap.yaml` to that address.
 
 ### Build images manually
 

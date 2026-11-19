@@ -16,6 +16,7 @@ resources:
 - services/sh-notification-service.yaml
 - rustfs.yaml
 - services/medical-record-analyzer.yaml
+- services/sh-web-app.yaml
 patches:
 - patch: |-
     - op: add

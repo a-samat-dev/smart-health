@@ -15,6 +15,7 @@ on:
       - sh-clinic-service/**
       - sh-notification-service/**
       - sh-medical-record-analyzer/**
+      - sh-web-app/**
       - .github/workflows/deploy.yml
   workflow_dispatch:
 
@@ -46,7 +47,7 @@ jobs:
         run: |
           all="sh-api-gateway sh-user-service sh-doctor-service sh-appointment-service
             sh-feedback-service sh-medical-record-service sh-clinic-service
-            sh-notification-service sh-medical-record-analyzer"
+            sh-notification-service sh-medical-record-analyzer sh-web-app"
 
           # Build everything on manual runs, unknown history, or workflow edits.
           if [ "$EVENT_NAME" != "push" ] \
@@ -78,7 +79,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Set up Java
-        if: matrix.service != 'sh-medical-record-analyzer'
+        if: hashFiles(format('{0}/pom.xml', matrix.service)) != ''
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -87,18 +88,34 @@ jobs:
           cache-dependency-path: ${{ matrix.service }}/pom.xml
 
       - name: Run Java tests
-        if: matrix.service != 'sh-medical-record-analyzer'
+        if: hashFiles(format('{0}/pom.xml', matrix.service)) != ''
         working-directory: ${{ matrix.service }}
         run: mvn -B verify
 
       - name: Set up uv
-        if: matrix.service == 'sh-medical-record-analyzer'
+        if: hashFiles(format('{0}/pyproject.toml', matrix.service)) != ''
         uses: astral-sh/setup-uv@v10.3.3
 
       - name: Run Python tests
-        if: matrix.service == 'sh-medical-record-analyzer'
+        if: hashFiles(format('{0}/pyproject.toml', matrix.service)) != ''
         working-directory: ${{ matrix.service }}
         run: uv run --frozen pytest
+
+      - name: Set up Node
+        if: hashFiles(format('{0}/package.json', matrix.service)) != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+
+      - name: Run web app tests
+        if: hashFiles(format('{0}/package.json', matrix.service)) != ''
+        working-directory: ${{ matrix.service }}
+        run: |
+          npm ci
+          npm test
+          npm run build
 
       # The cluster runs on Apple Silicon, so images target linux/arm64.
       - uses: docker/setup-qemu-action@v4
