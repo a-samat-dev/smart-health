@@ -112,10 +112,15 @@ ssh macserver 'kubectl -n argocd get secret argocd-initial-admin-secret \
 Change the admin password after the first login, then delete
 `argocd-initial-admin-secret`.
 
-To publish the web app, add a public hostname to the Cloudflare tunnel that
-points to `http://192.168.139.2:8090`. Its nginx serves the built app and
-forwards `/<service>-service/...` requests to `api-gateway` inside the cluster,
-so the browser talks to one origin and the gateway needs no CORS entry for it.
+The web app is served at `https://samat-dev.space/smart-health/`. In the
+Cloudflare tunnel, add a public hostname for `samat-dev.space` with path
+`^/smart-health` and service `http://192.168.139.2:8090`, and place it above the
+rule that sends the rest of `samat-dev.space` to the main site. Its nginx serves
+the built app under `/smart-health/` and forwards
+`/smart-health/<service>-service/...` requests to `api-gateway` inside the
+cluster, so the browser talks to one origin and the gateway needs no CORS entry
+for it. Build the image with other `BASE_PATH` and `VITE_API_URL` arguments to
+serve it under another path.
 
 The mobile app calls the gateway directly. To expose the gateway publicly, add a
 public hostname to the tunnel that points to `http://192.168.139.2:8080`, then

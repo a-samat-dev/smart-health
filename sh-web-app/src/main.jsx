@@ -11,7 +11,8 @@ applyTheme(storedTheme() ?? systemTheme());
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* BASE_URL is /smart-health/ in the cluster build and / in development. */}
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
       <AuthProvider>
         <App />
       </AuthProvider>
