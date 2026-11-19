@@ -32,10 +32,10 @@ public class Notification {
     @Column(nullable = false, updatable = false)
     private String type;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private String title;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private String message;
 
     @Column(updatable = false)
@@ -45,6 +45,13 @@ public class Notification {
     private Instant readAt;
 
     private UUID medicalRecordId;
+
+    private UUID appointmentId;
+
+    private UUID seriesId;
+
+    @Column(nullable = false, length = 100)
+    private String timeZone = "UTC";
 
     /** Null for ordinary in-app notifications; future reminders are hidden until this time. */
     private Instant scheduledAt;

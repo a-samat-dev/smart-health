@@ -28,4 +28,5 @@ Future<void> main() async {
   UnreadNotifications.instance.start();
   await PushNotifications.instance.start();
   runApp(const SmartHealthApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) => PushNotifications.instance.attachNavigation(openNotificationVisit));
 }

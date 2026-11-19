@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: smart-health
+resources:
+- namespace.yaml
+- configmap.yaml
+- services/api-gateway.yaml
+- postgres.yaml
+- rabbitmq.yaml
+- services/sh-user-service.yaml
+- services/sh-doctor-service.yaml
+- services/sh-appointment-service.yaml
+- services/sh-feedback-service.yaml
+- services/sh-medical-record-service.yaml
+- services/sh-clinic-service.yaml
+- services/sh-notification-service.yaml
+- rustfs.yaml
+- services/medical-record-analyzer.yaml
+patches:
+- target:
+    kind: Deployment
+  patch: |-
+    - op: add
+      path: /spec/template/spec/imagePullSecrets
+      value:
+      - name: ghcr-pull

@@ -1,0 +1,216 @@
+# Infrastructure
+
+Local infrastructure:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d
+```
+
+## Kubernetes
+
+`k8s/` deploys the API gateway, all seven Java backend services, the Python
+medical record analyzer, PostgreSQL, RabbitMQ, and RustFS in the `smart-health`
+namespace. Frontend apps are deployed separately.
+
+Only these Services are public:
+
+| Service | Public port |
+| --- | --- |
+| api-gateway | 8080 (HTTP) |
+| postgres | 5432 |
+| rabbitmq | 5672 (AMQP), 15672 (management UI) |
+
+All backend HTTP Services and RustFS use ClusterIP. The analyzer consumes RabbitMQ
+messages and needs no Service. PostgreSQL, RabbitMQ, and RustFS each have one
+replica, a persistent volume, and recreate updates. The cluster needs a
+LoadBalancer implementation and a default StorageClass.
+
+Run commands from the repository root.
+
+## Continuous deployment
+
+The cluster runs in OrbStack on `macserver` (Apple Silicon, so images are
+`linux/arm64`). It is not reachable from GitHub; Argo CD inside the cluster
+pulls from Git instead.
+
+1. A push to `main` that changes a service starts `.github/workflows/deploy.yml`.
+   It tests only the changed services, builds their images, and pushes them to
+   `ghcr.io/a-samat-dev/<service>:<commit-sha>`.
+2. The workflow then commits the new tags to `infra/k8s/kustomization.yaml`
+   (`chore(deploy): release <sha>`).
+3. Argo CD polls `main` every few minutes and applies `infra/k8s`. It prunes
+   resources removed from Git and reverts manual changes to managed resources.
+
+To roll back, revert the `chore(deploy)` commit. To redeploy everything, run the
+workflow manually from the Actions tab.
+
+Because Argo CD reverts drift, change Deployments, Services, and the ConfigMap
+in Git, not with `kubectl edit`, `kubectl set`, or `kubectl apply`. Secrets
+created by hand below are not in Git and Argo CD leaves them alone.
+
+### One-time cluster setup
+
+Run these on `macserver` (`ssh macserver`) from a checkout of this repository.
+
+1. Install Argo CD (already done with v3.6.2):
+
+   ```bash
+   kubectl create namespace argocd
+   kubectl apply -n argocd --server-side --force-conflicts \
+     -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.2/manifests/install.yaml
+   ```
+
+2. Give Argo CD read access to this private repository with a deploy key
+   (already done; the GitHub key is `argocd-macserver (read-only)`). Add the
+   public key in GitHub under Settings → Deploy keys, read-only:
+
+   ```bash
+   ssh-keygen -t ed25519 -N '' -C argocd-smart-health -f ~/.ssh/argocd-smart-health
+   kubectl -n argocd create secret generic repo-smart-health \
+     --from-literal=type=git \
+     --from-literal=url=git@github.com:a-samat-dev/smart-health.git \
+     --from-file=sshPrivateKey=$HOME/.ssh/argocd-smart-health
+   kubectl -n argocd label secret repo-smart-health \
+     argocd.argoproj.io/secret-type=repository
+   ```
+
+3. Create the namespace, the application Secret, and the JWT key as described in
+   steps 2 and 3 of [Configure and deploy](#configure-and-deploy).
+
+4. Let the cluster pull private images from GHCR. Create a classic personal
+   access token with only the `read:packages` scope, then:
+
+   ```bash
+   kubectl -n smart-health create secret docker-registry ghcr-pull \
+     --docker-server=ghcr.io --docker-username=a-samat-dev \
+     --docker-password=<token>
+   ```
+
+5. Run **Build and deploy** once from the Actions tab so every image exists and
+   its tag is pinned in `kustomization.yaml`.
+
+6. Register the application. Argo CD deploys `infra/k8s` and keeps it in sync:
+
+   ```bash
+   kubectl apply -f infra/argocd/smart-health.yaml
+   ```
+
+Open the Argo CD UI through an SSH tunnel at `https://localhost:8443` (user
+`admin`):
+
+```bash
+ssh -L 8443:localhost:8443 macserver \
+  'kubectl -n argocd port-forward svc/argocd-server 8443:443'
+```
+
+```bash
+ssh macserver 'kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath="{.data.password}" | base64 -d'
+```
+
+Change the admin password after the first login, then delete
+`argocd-initial-admin-secret`.
+
+To expose the gateway publicly, add a public hostname to the Cloudflare tunnel
+that points to `http://192.168.139.2:8080`, then set `GATEWAY_URL` in
+`infra/k8s/configmap.yaml` to that address.
+
+### Build images manually
+
+The workflow builds images; manual builds are for testing. Build for the
+cluster's architecture:
+
+```bash
+docker buildx build --platform linux/arm64 \
+  -t ghcr.io/a-samat-dev/sh-user-service:dev --push ./sh-user-service
+```
+
+Each service has its own manifest in `infra/k8s/services/`. All Deployments use
+the `ghcr-pull` image pull secret.
+
+### Configure and deploy
+
+1. Edit `infra/k8s/configmap.yaml`: set `GATEWAY_URL` to the gateway's public URL,
+   `CORS_ALLOWED_ORIGINS` to your frontend origin, and `ADMIN_EMAILS` as needed.
+   The service URLs already point to their internal Kubernetes names.
+
+2. Copy the Secret template and replace all password and API key placeholders.
+   `secrets.yaml` is ignored by Git. Use distinct strong passwords and a valid
+   `OPENAI_API_KEY` for record analysis.
+
+   ```bash
+   cp infra/k8s/secrets.yaml.example infra/k8s/secrets.yaml
+   # Edit infra/k8s/secrets.yaml before continuing.
+   kubectl apply -f infra/k8s/namespace.yaml
+   kubectl apply -f infra/k8s/secrets.yaml
+   ```
+
+3. Generate a persistent RSA signing key and store it in a Secret. Run generation
+   only for initial setup; keep the existing key on subsequent deployments.
+
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+     -out infra/k8s/jwt-private.pem
+   kubectl -n smart-health create secret generic jwt-signing-key \
+     --from-file=private.pem=infra/k8s/jwt-private.pem
+   ```
+
+   PEM files are ignored by Git. The user service mounts the key read-only.
+
+4. On a cluster without Argo CD, apply the manifests and check readiness:
+
+   ```bash
+   kubectl apply -k infra/k8s
+   kubectl -n smart-health wait --for=condition=Available deployment --all --timeout=300s
+   kubectl -n smart-health get pods,services
+   ```
+
+   If the public gateway address was assigned during this step, update
+   `GATEWAY_URL` and reapply/restart as shown below. The Java services publish this
+   URL in their OpenAPI documents.
+
+Start the analyzer and notification service before saving records so they declare
+RabbitMQ queues. The worker requires a valid OpenAI API key to process analyses.
+
+### Optional push notifications
+
+The notification service runs without Firebase credentials, but cannot send pushes.
+To enable them, create the optional Secret from your Firebase service account JSON:
+
+```bash
+kubectl -n smart-health create secret generic firebase-credentials \
+  --from-file=credentials.json=/path/to/firebase-service-account.json
+```
+
+The Secret volume is already declared. Add
+`FIREBASE_CREDENTIALS_PATH=/run/secrets/firebase/credentials.json` to the
+notification container's `env` in
+`infra/k8s/services/sh-notification-service.yaml` and push it; Argo CD would
+revert a `kubectl set env` change.
+
+### Connections and updates
+
+External clients use PostgreSQL's external address on port 5432 and the Secret's
+`DB_USERNAME` / `DB_PASSWORD`. RabbitMQ uses its external address on port 5672 and
+`RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD`; its management UI is at
+`http://<rabbitmq-external-address>:15672`.
+
+These simple endpoints use HTTP/plain TCP without TLS. To limit database or broker
+access, set `spec.loadBalancerSourceRanges` on their Services to your clients' CIDRs.
+
+After a ConfigMap or Secret change, restart the deployments to reload environment
+variables. Push ConfigMap changes to `main` first and wait for Argo CD to sync:
+
+```bash
+kubectl -n smart-health rollout restart deployment
+```
+
+PostgreSQL and RabbitMQ credentials initialize their persistent data on first start.
+Changing the Secret later does not rotate credentials stored in existing volumes;
+update those credentials in PostgreSQL/RabbitMQ as well.
+
+Preview the manifests without changing the cluster:
+
+```bash
+kubectl kustomize infra/k8s
+```

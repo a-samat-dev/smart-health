@@ -116,3 +116,11 @@ sh-web-app, each as its README describes. Start sh-notification-service and sh-m
 saving medical records: they declare the queues, and until then RabbitMQ has nowhere to put the messages. Then open http://localhost:5173. Set `ADMIN_EMAILS` for sh-user-service to the email of the account
 that should approve doctors and clinics. For the mobile app, see
 [sh-mobile-app](sh-mobile-app/README.md).
+
+## Patient reminder management
+
+Patients can manage upcoming AI and personal reminders in the mobile and web Notifications/Alerts → Configured
+view: group by appointment, follow medical-record links, edit/delete one occurrence or all remaining occurrences,
+and create a one-time or daily/weekly reminder between selected dates. Recurrence preserves local clock time.
+The notification service owns this data; Flyway V4 adds appointment, series and time-zone metadata. Appointment
+ownership checks call appointment-service over HTTP with retries and a circuit breaker.

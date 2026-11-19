@@ -3,6 +3,7 @@ package kz.samat.smarthealth.notificationservice.service;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashMap;
 
 import kz.samat.smarthealth.notificationservice.exception.DeviceNotFoundException;
 import kz.samat.smarthealth.notificationservice.exception.ForbiddenException;
@@ -77,7 +78,8 @@ public class PushNotificationService {
                                 + notification.getLink().substring("/visits/".length()) + "/medical-record/analysis"),
                         PushAction.dismiss("no", "No"))
                 : List.of();
-        sendPush(notification.getUserId(), notification.getType(), notification.getTitle(), notification.getMessage(), actions);
+        sendPush(notification.getUserId(), notification.getType(), notification.getTitle(), notification.getMessage(),
+                actions, notification.getLink());
     }
 
     /**
@@ -85,14 +87,19 @@ public class PushNotificationService {
      * longer knows. Throws DeviceNotFoundException when no phone got it.
      */
     private TestPushResponse sendPush(UUID userId, String type, String title, String body, List<PushAction> actions) {
+        return sendPush(userId, type, title, body, actions, null);
+    }
+
+    private TestPushResponse sendPush(UUID userId, String type, String title, String body, List<PushAction> actions, String link) {
         if (actions.size() > MAX_ACTIONS) {
             throw new IllegalArgumentException("A push notification has at most " + MAX_ACTIONS + " buttons");
         }
         List<DeviceToken> devices = deviceTokenRepository.findByUserId(userId);
         // The app shows a push only to the user it names, in case the phone still has someone else's token,
         // as after signing out offline. Data values must be strings, so the buttons go as JSON.
-        Map<String, String> data = Map.of("type", type, "title", title, "body", body, "userId", userId.toString(),
-                "actions", jsonMapper.writeValueAsString(actions));
+        Map<String, String> data = new HashMap<>(Map.of("type", type, "title", title, "body", body, "userId", userId.toString(),
+                "actions", jsonMapper.writeValueAsString(actions)));
+        if (link != null) data.put("link", link);
         int sent = 0;
         for (DeviceToken device : devices) {
             if (pushSender.send(device.getToken(), data)) {

@@ -43,6 +43,9 @@ firebase:
   # but sending a push notification answers 503.
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
 
+services:
+  appointment-service: ${APPOINTMENT_SERVICE_URL:http://localhost:8083}
+
 push:
   # The patient that POST /test notifies when the request names nobody.
   test-user-id: ${TEST_PUSH_USER_ID:}

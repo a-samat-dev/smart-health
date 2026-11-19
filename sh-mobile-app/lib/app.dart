@@ -168,6 +168,9 @@ final _router = GoRouter(
   ],
 );
 
+/// Used by a push tap after startup; the visit endpoint checks that this is the user's own record.
+void openNotificationVisit(String path) => _router.go(path);
+
 class SmartHealthApp extends StatelessWidget {
   const SmartHealthApp({super.key});
 

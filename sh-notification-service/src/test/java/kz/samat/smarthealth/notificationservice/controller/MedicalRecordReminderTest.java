@@ -48,7 +48,7 @@ class MedicalRecordReminderTest {
         return new MedicalRecordAnalyzedMessage(UUID.randomUUID(), recordId, appointmentId, UUID.randomUUID(), userId,
                 version, updatedAt.plusSeconds(1), "Follow the doctor's evening walk instruction.",
                 List.of(new MedicalRecordAnalyzedMessage.Reminder(Instant.now().plusSeconds(3600), "Time for your evening walk.")),
-                Instant.now());
+                Instant.now(), "Asia/Almaty");
     }
 
     @Test
@@ -102,10 +102,28 @@ class MedicalRecordReminderTest {
     }
 
     @Test
+    void identicalAiReminderTextCreatesAManageableSeriesWithThePatientTimeZone() {
+        var result = analyzed(updatedAt);
+        var second = new MedicalRecordAnalyzedMessage.Reminder(Instant.now().plusSeconds(7200), result.notifications().getFirst().text());
+        service.notifyMedicalRecordAnalyzed(new MedicalRecordAnalyzedMessage(result.requestId(), recordId,
+                appointmentId, result.doctorId(), userId, updatedAt, result.requestedAt(), "Walk as advised.",
+                List.of(result.notifications().getFirst(), second), Instant.now(), "Asia/Almaty"));
+        var reminders = notifications.findAll().stream().filter(n -> userId.equals(n.getUserId()))
+                .filter(n -> "MEDICAL_RECORD_REMINDER".equals(n.getType())).toList();
+        assertThat(reminders).hasSize(2);
+        assertThat(reminders.getFirst().getSeriesId()).isNotNull();
+        assertThat(reminders.get(1).getSeriesId()).isEqualTo(reminders.getFirst().getSeriesId());
+        assertThat(reminders).allSatisfy(n -> {
+            assertThat(n.getTimeZone()).isEqualTo("Asia/Almaty");
+            assertThat(n.getAppointmentId()).isEqualTo(appointmentId);
+        });
+    }
+
+    @Test
     void noActionableInstructionsCreateNoReminders() {
         var result = analyzed(updatedAt);
         service.notifyMedicalRecordAnalyzed(new MedicalRecordAnalyzedMessage(result.requestId(), recordId,
-                appointmentId, result.doctorId(), userId, updatedAt, result.requestedAt(), "Rest.", List.of(), Instant.now()));
+                appointmentId, result.doctorId(), userId, updatedAt, result.requestedAt(), "Rest.", List.of(), Instant.now(), "Asia/Almaty"));
         assertThat(notifications.findAll().stream().filter(n -> userId.equals(n.getUserId())))
                 .noneSatisfy(n -> assertThat(n.getType()).isEqualTo("MEDICAL_RECORD_REMINDER"));
     }

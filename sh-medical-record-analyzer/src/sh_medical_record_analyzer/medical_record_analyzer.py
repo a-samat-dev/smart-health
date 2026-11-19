@@ -42,6 +42,7 @@ class MedicalRecordAnalysis:
             "clientId": str(self.record.client_id),
             "recordUpdatedAt": self.record.updated_at.isoformat(),
             "requestedAt": self.record.requested_at.isoformat(),
+            "timeZone": self.record.time_zone,
             **self.result.model_dump(mode="json"),
             "analyzedAt": self.analyzed_at.isoformat().replace("+00:00", "Z"),
         }).encode()

@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sh_mobile_app/utils/push_actions.dart';
 
 void main() {
+  test('notification links only open a visit inside the app', () {
+    const path = '/visits/12345678-1234-1234-1234-123456789abc';
+    expect(notificationVisitPath(path), path);
+    expect(notificationVisitPath('https://evil.example$path'), isNull);
+    expect(notificationVisitPath('/visits/../profile'), isNull);
+    expect(notificationVisitPath(null), isNull);
+  });
   test('reads the buttons the server sends', () {
     final actions = parsePushActions('''
         [{"id":"yes","label":"Yes","method":"POST","path":"/notification-service/test/yes"},

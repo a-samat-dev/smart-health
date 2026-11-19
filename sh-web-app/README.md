@@ -67,3 +67,16 @@ access token (it expires after an hour), `src/api/client.js` gets new tokens fro
 one refresh, since each refresh token works only once. If the refresh token is rejected too, the tokens
 are removed and the user is sent to the sign-in page. Signing out deletes the session
 (`DELETE /user-service/api/v1/sessions/{id}`).
+
+## Configured notifications
+
+Notifications → Configured lets patients list future AI and personal reminders, group them by appointment and
+open the corresponding medical record. New notification creates a one-time, daily or weekly reminder through
+an inclusive end date, optionally linked to an appointment selected with search and pagination. All date/time
+inputs use the browser's time zone; the backend preserves local clock times across daylight-saving changes.
+
+Edit and Delete offer one occurrence or all remaining occurrences in a series. Delivered notifications stay
+in the inbox; an edited single occurrence separates from its series. Appointment links and existing read/unread
+controls are preserved. Reminder limits and validation errors are shown in the form.
+
+Run reminder utility tests with `npm test`, and verify the production bundle with `npm run build`.

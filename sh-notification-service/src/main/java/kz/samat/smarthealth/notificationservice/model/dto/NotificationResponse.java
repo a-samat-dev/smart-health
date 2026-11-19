@@ -21,4 +21,14 @@ public class NotificationResponse {
     private boolean read;
 
     private Instant createdAt;
+
+    private UUID appointmentId;
+
+    private UUID seriesId;
+
+    private Instant scheduledAt;
+
+    private Instant sentAt;
+
+    private String timeZone;
 }

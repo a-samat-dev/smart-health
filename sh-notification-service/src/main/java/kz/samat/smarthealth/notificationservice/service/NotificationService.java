@@ -2,6 +2,7 @@ package kz.samat.smarthealth.notificationservice.service;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.notificationservice.exception.ForbiddenException;
 import kz.samat.smarthealth.notificationservice.exception.NotificationNotFoundException;
@@ -86,10 +87,17 @@ public class NotificationService {
                 "Your medical record has been analyzed",
                 text.length() <= MAX_MESSAGE_LENGTH ? text : text.substring(0, MAX_MESSAGE_LENGTH - 1) + "…",
                 analysis.appointmentId(), now);
-        analysis.notifications().stream().distinct()
-                .filter(reminder -> reminder.datetime().isAfter(now))
-                .forEach(reminder -> schedule(analysis.clientId(), analysis.medicalRecordId(), "MEDICAL_RECORD_REMINDER",
-                        "Your doctor's reminder", reminder.text(), analysis.appointmentId(), reminder.datetime()));
+        var groups = analysis.notifications().stream().distinct().filter(reminder -> reminder.datetime().isAfter(now))
+                .collect(Collectors.groupingBy(MedicalRecordAnalyzedMessage.Reminder::text));
+        for (var reminders : groups.values()) {
+            UUID seriesId = reminders.size() > 1 ? UUID.randomUUID() : null;
+            for (var reminder : reminders) {
+                Notification notification = schedule(analysis.clientId(), analysis.medicalRecordId(), "MEDICAL_RECORD_REMINDER",
+                        "Your doctor's reminder", reminder.text(), analysis.appointmentId(), reminder.datetime());
+                notification.setSeriesId(seriesId);
+                notification.setTimeZone(analysis.timeZone() == null ? "UTC" : analysis.timeZone());
+            }
+        }
     }
 
     private MedicalRecordNotificationState lockState(UUID recordId) {
@@ -97,7 +105,7 @@ public class NotificationService {
         return stateRepository.findForUpdate(recordId).orElseThrow();
     }
 
-    private void schedule(UUID userId, UUID recordId, String type, String title, String message,
+    private Notification schedule(UUID userId, UUID recordId, String type, String title, String message,
                           UUID appointmentId, Instant when) {
         CreateNotificationRequest request = new CreateNotificationRequest();
         request.setUserId(userId);
@@ -107,9 +115,10 @@ public class NotificationService {
         request.setLink("/visits/" + appointmentId);
         Notification notification = modelMapper.map(request, Notification.class);
         notification.setMedicalRecordId(recordId);
+        notification.setAppointmentId(appointmentId);
         notification.setScheduledAt(when);
         notification.setNextAttemptAt(when);
-        notificationRepository.save(notification);
+        return notificationRepository.save(notification);
     }
 
     /** The user's notifications, newest first, or only the unread ones. */

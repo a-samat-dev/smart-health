@@ -37,7 +37,7 @@ All use the durable `medical-records` topic exchange and JSON.
   `doctorId`, `clientId`, `recommendation`, `documents`, `createdAt`, `updatedAt`, plus `requestId`, `requestedAt`
   and `timeZone` (IANA, such as `Asia/Almaty`). The service loads this record from its database when consent arrives.
 - Publishes `medical-record.analyzed`: the result above plus `requestId`, `medicalRecordId`, `appointmentId`,
-  `doctorId`, `clientId`, `recordUpdatedAt`, `requestedAt` and `analyzedAt`. Medical-record-service saves the AI
+  `doctorId`, `clientId`, `recordUpdatedAt`, `requestedAt`, `timeZone` and `analyzedAt`. Medical-record-service saves the AI
   recommendation; notification-service stores the reminders and sends due pushes every minute.
 
 A message is acknowledged only after RabbitMQ confirms its result. Failed analysis or publishing is retried with

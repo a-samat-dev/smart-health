@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-notification-service
+  template:
+    metadata:
+      labels:
+        app: sh-notification-service
+    spec:
+      containers:
+      - name: sh-notification-service
+        image: ghcr.io/a-samat-dev/sh-notification-service:1.0.0
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "100m"
+            memory: "256Mi"
+        ports:
+        - name: http
+          containerPort: 8087
+        envFrom:
+        - configMapRef:
+            name: smart-health-config
+        env:
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: smart-health-secrets
+              key: DB_USERNAME
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smart-health-secrets
+              key: DB_PASSWORD
+        - name: RABBITMQ_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: smart-health-secrets
+              key: RABBITMQ_USERNAME
+        - name: RABBITMQ_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smart-health-secrets
+              key: RABBITMQ_PASSWORD
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 10
+        volumeMounts:
+        - name: firebase
+          mountPath: /run/secrets/firebase
+          readOnly: true
+      volumes:
+      - name: firebase
+        secret:
+          secretName: firebase-credentials
+          optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sh-notification-service
+spec:
+  type: ClusterIP
+  selector:
+    app: sh-notification-service
+  ports:
+  - name: http
+    port: 8087
+    targetPort: http

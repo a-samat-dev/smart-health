@@ -187,6 +187,11 @@ class AppNotification {
     required this.link,
     required this.read,
     required this.createdAt,
+    this.appointmentId,
+    this.seriesId,
+    this.scheduledAt,
+    this.sentAt,
+    this.timeZone = 'UTC',
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
@@ -196,6 +201,11 @@ class AppNotification {
         link: json['link'] as String?,
         read: json['read'] as bool,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+        appointmentId: json['appointmentId'] as String?,
+        seriesId: json['seriesId'] as String?,
+        scheduledAt: json['scheduledAt'] == null ? null : DateTime.parse(json['scheduledAt'] as String).toLocal(),
+        sentAt: json['sentAt'] == null ? null : DateTime.parse(json['sentAt'] as String).toLocal(),
+        timeZone: json['timeZone'] as String? ?? 'UTC',
       );
 
   final String id;
@@ -206,7 +216,13 @@ class AppNotification {
   final String? link;
   final bool read;
   final DateTime createdAt;
+  final String? appointmentId;
+  final String? seriesId;
+  final DateTime? scheduledAt;
+  final DateTime? sentAt;
+  final String timeZone;
 
   AppNotification markedRead() =>
-      AppNotification(id: id, title: title, message: message, link: link, read: true, createdAt: createdAt);
+      AppNotification(id: id, title: title, message: message, link: link, read: true, createdAt: createdAt,
+          appointmentId: appointmentId, seriesId: seriesId, scheduledAt: scheduledAt, sentAt: sentAt, timeZone: timeZone);
 }

@@ -13,7 +13,7 @@ own back stack:
 | Calendar     | Your appointments as a chronological list for the selected day, week or month, with Today and previous/next controls. The List option has search by specialization, sorting, a date range and "Load more". Tapping one shows its details, with rescheduling and cancelling while it is ahead, and its medical record once it has started |
 | Clinics      | Clinics searched by name and filtered by country and city. A clinic's screen has its profile, rating, doctors with their hours there and Book here, and ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change hours and remove doctors. Anyone can register a clinic |
 | Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF, rating, clinics, and patients' ratings and reviews, where you can add yours. Booking shows the doctor's week of slots at the place you pick, their practice or a clinic; tapping a free one books it, or moves the appointment you are rescheduling |
-| Alerts       | Your notifications, with the unread count on the tab; tapping one opens what it is about        |
+| Alerts       | Inbox with an unread count, plus Configured reminders for patients: group by appointment, create one-time/daily/weekly notifications, edit or delete one occurrence or its remaining series, and open the medical record        |
 | Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; my reviews; my clinics for clinic admins; dark mode; About us and Help & Support; signing out |
 
 Medical history shows every visit that has started, latest first. A visit shows its details, the doctor's
@@ -100,3 +100,16 @@ addresses on iOS.
 flutter analyze
 flutter test
 ```
+
+## Configured notifications
+
+In Alerts → Configured, patients see pending AI and personal reminders, including future ones. Group by
+appointment keeps a single heading per appointment as more pages load, with an Open medical record button.
+New notification accepts a title, message, date/time, time zone, optional appointment and an optional daily or
+weekly recurrence through an inclusive end date. Appointment selection supports search and loading more visits.
+
+Edit/Delete asks whether to change only this notification or all remaining notifications in a series. A
+one-occurrence edit separates it from the series. Already delivered notifications remain in the inbox.
+Tapping a linked Android push also opens its visit, including when the app starts from a closed state.
+After deploying these changes, restart notification-service for Flyway V4, restart the analyzer to include time
+zone metadata, and hot restart the mobile app so its push navigation handler is attached.

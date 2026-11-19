@@ -46,4 +46,23 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from Notification n where n.id = :id")
     Optional<Notification> findForUpdate(UUID id);
+
+    interface ReminderReference {
+        UUID getUserId();
+        UUID getSeriesId();
+    }
+
+    // A projection avoids caching an unlocked Notification before delivery/edit locks are acquired.
+    @Query("select n.userId as userId, n.seriesId as seriesId from Notification n where n.id = :id")
+    Optional<ReminderReference> findReminderReference(UUID id);
+
+    @Query("select n from Notification n where n.userId = :userId and n.cancelledAt is null "
+            + "and n.sentAt is null and n.type in ('MEDICAL_RECORD_REMINDER', 'PATIENT_REMINDER') "
+            + "and (:appointmentId is null or n.appointmentId = :appointmentId)")
+    Page<Notification> findReminders(UUID userId, UUID appointmentId, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from Notification n where n.userId = :userId and n.seriesId = :seriesId "
+            + "and n.cancelledAt is null order by n.id")
+    List<Notification> findSeriesForUpdate(UUID userId, UUID seriesId);
 }

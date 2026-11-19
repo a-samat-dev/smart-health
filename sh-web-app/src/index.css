@@ -2267,3 +2267,15 @@ a.appointment-row {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1rem;
 }
+
+/* Configured notifications and reminder forms. */
+.reminder-toolbar, .notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.notification-group { margin-top: 1.5rem; }
+.notification-group-heading h2, .notification-group > h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.notification-group-heading { margin-bottom: 0.75rem; }

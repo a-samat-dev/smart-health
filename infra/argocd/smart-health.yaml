@@ -1,0 +1,25 @@
+# Argo CD deploys infra/k8s from main and keeps the cluster in sync with it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: smart-health
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:a-samat-dev/smart-health.git
+    targetRevision: main
+    path: infra/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: smart-health
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

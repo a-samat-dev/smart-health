@@ -16,6 +16,13 @@ class PushAction {
 /// Android shows at most three buttons on a notification.
 const maxPushActions = 3;
 
+/// Notification taps can open a medical record, with authorization still enforced by its API.
+String? notificationVisitPath(Object? link) =>
+    link is String &&
+        RegExp(r'^/visits/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(link)
+    ? link
+    : null;
+
 const _allowedMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 
 /// A path of one of the services behind the gateway, such as /notification-service/test/yes. The request carries

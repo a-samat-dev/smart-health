@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-medical-record-analyzer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-medical-record-analyzer
+  template:
+    metadata:
+      labels:
+        app: sh-medical-record-analyzer
+    spec:
+      containers:
+        - name: analyzer
+          image: ghcr.io/a-samat-dev/sh-medical-record-analyzer:1.0.0
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "100m"
+              memory: "256Mi"
+          envFrom:
+            - configMapRef:
+                name: smart-health-config
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: OPENAI_API_KEY
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: RABBITMQ_USERNAME
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: RABBITMQ_PASSWORD
+          # Encode credentials so passwords containing URI characters work too.
+          command: [python, -c]
+          args:
+            - |
+              import os
+              from urllib.parse import quote
+              user = quote(os.environ['RABBITMQ_USERNAME'], safe='')
+              password = quote(os.environ['RABBITMQ_PASSWORD'], safe='')
+              os.environ['RABBITMQ_URL'] = f'amqp://{user}:{password}@rabbitmq:5672/'
+              from sh_medical_record_analyzer import main
+              main()

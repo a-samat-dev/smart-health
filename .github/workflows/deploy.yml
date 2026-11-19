@@ -1,0 +1,153 @@
+# Builds changed services, pushes arm64 images to GHCR, and pins the new tags in
+# infra/k8s/kustomization.yaml. Argo CD in the cluster deploys that commit.
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - sh-api-gateway/**
+      - sh-user-service/**
+      - sh-doctor-service/**
+      - sh-appointment-service/**
+      - sh-feedback-service/**
+      - sh-medical-record-service/**
+      - sh-clinic-service/**
+      - sh-notification-service/**
+      - sh-medical-record-analyzer/**
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/a-samat-dev
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.detect.outputs.services }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed services
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all="sh-api-gateway sh-user-service sh-doctor-service sh-appointment-service
+            sh-feedback-service sh-medical-record-service sh-clinic-service
+            sh-notification-service sh-medical-record-analyzer"
+
+          # Build everything on manual runs, unknown history, or workflow edits.
+          if [ "$EVENT_NAME" != "push" ] \
+            || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            || ! git diff --quiet "$BEFORE" HEAD -- .github/workflows/deploy.yml; then
+            changed="$all"
+          else
+            changed=""
+            for service in $all; do
+              git diff --quiet "$BEFORE" HEAD -- "$service" || changed="$changed $service"
+            done
+          fi
+
+          services=$(printf '%s\n' $changed | jq -R . | jq -cs 'map(select(length > 0))')
+          echo "Services: $services"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        if: matrix.service != 'sh-medical-record-analyzer'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+
+      - name: Run Java tests
+        if: matrix.service != 'sh-medical-record-analyzer'
+        working-directory: ${{ matrix.service }}
+        run: mvn -B verify
+
+      - name: Set up uv
+        if: matrix.service == 'sh-medical-record-analyzer'
+        uses: astral-sh/setup-uv@v10
+
+      - name: Run Python tests
+        if: matrix.service == 'sh-medical-record-analyzer'
+        working-directory: ${{ matrix.service }}
+        run: uv run --frozen pytest
+
+      # The cluster runs on Apple Silicon, so images target linux/arm64.
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.service }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: [changes, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Pin new image tags
+        working-directory: infra/k8s
+        env:
+          SERVICES: ${{ needs.changes.outputs.services }}
+        run: |
+          for service in $(jq -r '.[]' <<< "$SERVICES"); do
+            kustomize edit set image "$IMAGE_PREFIX/$service:$GITHUB_SHA"
+          done
+
+      # Pushes made with GITHUB_TOKEN do not start new workflow runs.
+      - name: Commit deployment
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add infra/k8s/kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "Image tags are already current."
+            exit 0
+          fi
+          git commit -m "chore(deploy): release ${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -41,6 +41,7 @@ async def test_calls_openai_with_temperature_zero_and_the_required_structured_fo
     assert sent["recommendation"] == "Rest as prescribed."
     assert sent["notifications"] == []
     assert sent["requestId"] == RECORD["requestId"]
+    assert sent["timeZone"] == "Asia/Almaty"
 
 
 async def test_preserves_explicit_reminders_with_time_zones_and_removes_duplicates():

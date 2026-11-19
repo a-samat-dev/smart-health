@@ -33,6 +33,28 @@ class PushNotifications {
 
   bool _started = false;
 
+  void Function(String path)? _navigate;
+  (String, String)? _pendingVisit;
+
+  /// Attach after the first frame; a cold-start tap waits until the router is ready.
+  void attachNavigation(void Function(String path) navigate) {
+    _navigate = navigate;
+    final pending = _pendingVisit;
+    _pendingVisit = null;
+    if (pending != null && pending.$2 == TokenStorage.instance.userId) navigate(pending.$1);
+  }
+
+  void _openVisit(Object? link) {
+    final path = notificationVisitPath(link);
+    final userId = TokenStorage.instance.userId;
+    if (path == null || userId == null) return;
+    if (_navigate == null) {
+      _pendingVisit = (path, userId);
+    } else {
+      _navigate!(path);
+    }
+  }
+
   /// The user and token the server last accepted, so each sign-in registers once.
   String? _registered;
 
@@ -133,7 +155,7 @@ class PushNotifications {
   /// a tap after someone else signed in sends nothing.
   static Future<void> _onResponse(NotificationResponse response) async {
     final payload = response.payload;
-    if (response.actionId == null || payload == null) {
+    if (payload == null) {
       return;
     }
     final Map<String, dynamic> shown;
@@ -145,12 +167,17 @@ class PushNotifications {
     if (shown['userId'] != TokenStorage.instance.userId) {
       return;
     }
+    if (response.actionId == null || response.actionId!.isEmpty) {
+      instance._openVisit(shown['link']);
+      return;
+    }
     final action = parsePushActions(shown['actions'] as String?).where((a) => a.id == response.actionId).firstOrNull;
     if (action == null || !action.sendsRequest) {
       return;
     }
     try {
       await NotificationApi.sendPushAction(action.method!, action.path!);
+      instance._openVisit(shown['link']);
     } catch (error) {
       debugPrint('Could not send ${action.method} ${action.path}: $error');
     }
@@ -170,7 +197,7 @@ class PushNotifications {
       id: message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
       title: data['title'] as String?,
       body: data['body'] as String?,
-      payload: jsonEncode({'type': data['type'], 'userId': data['userId'], 'actions': data['actions']}),
+      payload: jsonEncode({'type': data['type'], 'userId': data['userId'], 'actions': data['actions'], 'link': data['link']}),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'smart_health_push',

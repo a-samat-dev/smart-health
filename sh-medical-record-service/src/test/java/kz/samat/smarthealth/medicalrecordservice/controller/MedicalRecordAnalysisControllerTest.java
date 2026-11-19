@@ -132,7 +132,7 @@ class MedicalRecordAnalysisControllerTest {
         return """
                 {"requestId":"%s", "medicalRecordId":"%s", "appointmentId":"%s", "doctorId":"%s", "clientId":"%s",
                  "recordUpdatedAt":"%s", "requestedAt":"%s", "recommendation":"Rest and drink water.",
-                 "notifications":[], "analyzedAt":"2026-11-14T10:00:00Z"}
+                 "notifications":[], "analyzedAt":"2026-11-14T10:00:00Z", "timeZone":"Asia/Almaty"}
                 """.formatted(analysis == null ? UUID.randomUUID() : analysis.getRequestId(), recordId,
                 appointmentId, doctorId, clientId,
                 analysis == null ? Instant.now() : analysis.getRecordUpdatedAt(),

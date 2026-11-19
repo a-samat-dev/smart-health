@@ -15,7 +15,8 @@ public record MedicalRecordAnalyzedMessage(
         Instant requestedAt,
         String recommendation,
         List<Reminder> notifications,
-        Instant analyzedAt) {
+        Instant analyzedAt,
+        String timeZone) {
 
     public record Reminder(Instant datetime, String text) {
         public boolean isComplete() {
@@ -28,6 +29,7 @@ public record MedicalRecordAnalyzedMessage(
                 && clientId != null && recordUpdatedAt != null && requestedAt != null && analyzedAt != null
                 && recommendation != null && !recommendation.isBlank() && recommendation.length() <= 4000
                 && notifications != null && notifications.size() <= 1000
+                && (timeZone == null || java.time.ZoneId.getAvailableZoneIds().contains(timeZone))
                 && notifications.stream().allMatch(reminder -> reminder != null && reminder.isComplete());
     }
 }

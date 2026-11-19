@@ -34,6 +34,24 @@ class NotificationApi {
 
   static Future<void> markAllRead() => _client.request('PATCH', _notificationsPath, body: {'read': true});
 
+  static Future<NotificationPage> getReminders({bool groupByAppointment = false, int page = 0}) async {
+    final json = await _client.request('GET', withQuery('$_notificationsPath/reminders',
+        {'groupByAppointment': groupByAppointment, 'page': page, 'size': 20})) as Map<String, dynamic>;
+    return NotificationPage(
+      (json['items'] as List<dynamic>).map((item) => AppNotification.fromJson(item as Map<String, dynamic>)).toList(),
+      json['page'] as int, json['totalPages'] as int, (json['unreadCount'] as num).toInt(),
+    );
+  }
+
+  static Future<void> createReminder(Map<String, Object?> values) =>
+      _client.request('POST', '$_notificationsPath/reminders', body: values);
+
+  static Future<void> updateReminder(String id, Map<String, Object?> values, {required String scope}) =>
+      _client.request('PUT', withQuery('$_notificationsPath/reminders/$id', {'scope': scope}), body: values);
+
+  static Future<void> deleteReminder(String id, {required String scope}) =>
+      _client.request('DELETE', withQuery('$_notificationsPath/reminders/$id', {'scope': scope}));
+
   /// Push notifications reach this phone by its Firebase token. Patients only.
   static Future<void> registerDevice(String token) =>
       _client.request('POST', '/notification-service/api/v1/device-tokens', body: {'token': token});

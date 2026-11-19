@@ -48,6 +48,53 @@ The senders today are sh-clinic-service (requests, decisions, hours, departures,
 sh-doctor-service (doctor approval and deactivation). They send best effort: a notification that cannot be sent
 does not undo the change it is about.
 
+## Configured notifications
+
+Patients (and doctors acting as patients) manage pending AI and personal reminders separately from the inbox.
+Future reminders are visible here even though they are excluded from the inbox and its unread count.
+Administrator and other nonpatient roles receive 403. The gateway supplies `X-User-Id` and `X-User-Roles`.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v1/notifications/reminders?groupByAppointment&appointmentId&page&size` | Pending reminders, earliest first; optionally sorted/grouped or filtered by appointment |
+| POST | `/api/v1/notifications/reminders` | Creates one reminder or a finite series; returns 201 and the created occurrences |
+| PUT | `/api/v1/notifications/reminders/{id}?scope=ONE\|SERIES` | Edits title, message and schedule; SERIES affects all remaining occurrences |
+| DELETE | `/api/v1/notifications/reminders/{id}?scope=ONE\|SERIES` | Cancels selected pending deliveries; returns 204 |
+
+Example creation (times must be in the future):
+
+```json
+{
+  "title": "Evening walk",
+  "message": "Time for a walk.",
+  "scheduledAt": "2030-01-01T15:00:00Z",
+  "timeZone": "Asia/Almaty",
+  "appointmentId": null,
+  "repeatUntil": "2030-01-07",
+  "repeatEveryDays": 1
+}
+```
+
+Omit `repeatUntil` for one notification; set `repeatEveryDays` to 1 for daily or 7 for weekly reminders. The end
+date is inclusive in the selected IANA time zone. A series has at most 1000 occurrences, and local clock times
+are preserved over daylight-saving transitions (a skipped local time moves to the next valid time).
+
+`appointmentId` is optional. A linked appointment is verified through appointment-service as belonging to the
+caller as patient, using retries with backoff and a circuit breaker. Its medical-record link is `/visits/{id}`.
+The notification response includes `appointmentId`, `seriesId`, `scheduledAt`, `sentAt` and `timeZone`.
+
+A series edit/delete requires an explicit scope, otherwise 400. Editing ONE detaches that occurrence, so later
+series edits leave it alone. Editing SERIES changes text and local clock time across remaining occurrences;
+changing the selected date shifts the remaining dates by the same number of calendar days. Its appointment
+and recurrence range stay fixed; create a new series for a different range. All resulting times must be future.
+Delivered reminders stay in history and cannot be edited; concurrent delivery or deletion returns 409. Editing
+and cancellation lock rows in the same database used by delivery, so deletion prevents later scheduler sends.
+
+Flyway V4 adds `appointment_id`, `series_id` and `time_zone`, backfills appointment links, and groups existing
+identical AI reminder text into series. New analyses carry the patient's time zone; older reminders default to UTC.
+Personal reminders linked to a visit stay independent of later AI analyses; unsent AI reminders are cancelled
+when the doctor changes the recommendation, as before.
+
 ## Messages
 
 It also reads medical record events from RabbitMQ, exchange `medical-records` (topic), from queues it declares.
@@ -88,7 +135,7 @@ The listeners retry database failures with exponential backoff; invalid messages
 ## Running
 
 You need Java 21, Maven, PostgreSQL with a `smart_health` database and RabbitMQ (`infra/docker-compose.yml` starts
-it). It calls no other service.
+it). It calls appointment-service when creating a reminder linked to an appointment.
 
 ```bash
 mvn spring-boot:run
@@ -99,6 +146,7 @@ mvn spring-boot:run
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5439`, `smart_health`, `postgres`, `postgres` |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `localhost`, `5672`, `guest`, `guest` |
 | `FIREBASE_CREDENTIALS_PATH` | none: the Firebase service account key (JSON) pushes are sent with; without it they answer 503 |
+| `APPOINTMENT_SERVICE_URL` | `http://localhost:8083`, for checking appointment ownership |
 | `TEST_PUSH_USER_ID` | none: the patient `POST /test` notifies when it names nobody |
 | `GATEWAY_URL` | `http://localhost:8080`, the server Swagger UI sends requests to |
 
@@ -108,4 +156,6 @@ mvn spring-boot:run
 mvn test
 ```
 
-The tests start PostgreSQL and RabbitMQ in Docker with Testcontainers.
+The tests start PostgreSQL and RabbitMQ in Docker with Testcontainers. Reminder tests cover ownership, roles,
+single/series changes, cancellation, appointment links, recurrence limits and daylight-saving transitions.
+Firebase and appointment-service are mocked in the reminder API tests.
