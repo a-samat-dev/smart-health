@@ -17,10 +17,29 @@ resources:
 - rustfs.yaml
 - services/medical-record-analyzer.yaml
 patches:
-- target:
-    kind: Deployment
-  patch: |-
+- patch: |-
     - op: add
       path: /spec/template/spec/imagePullSecrets
       value:
       - name: ghcr-pull
+  target:
+    kind: Deployment
+images:
+- name: ghcr.io/a-samat-dev/sh-api-gateway
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-appointment-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-clinic-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-doctor-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-feedback-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-medical-record-analyzer
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-medical-record-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-notification-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
+- name: ghcr.io/a-samat-dev/sh-user-service
+  newTag: 79bfdb3cc1b95b16785f36b3e701e7e3c79285ad
