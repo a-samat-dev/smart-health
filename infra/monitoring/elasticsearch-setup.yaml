@@ -2,6 +2,7 @@
 # 1. Sets the kibana_system password, which Kibana needs to start.
 # 2. Stores logs-k8s-* as a data stream with ECS mappings, no replicas (one node) and 7 days of retention.
 # 3. Creates the "Kubernetes logs" data view in Kibana once Kibana is up.
+# 4. Imports the Kibana dashboards in config/kibana-dashboards.ndjson, replacing edits made in Kibana.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -75,8 +76,20 @@ spec:
                     -d '{"override": true, "data_view": {"id": "logs-k8s", "name": "Kubernetes logs",
                          "title": "logs-k8s-*", "timeFieldName": "@timestamp"}}'
                   echo "Kibana data view set"
+                  curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" -H 'kbn-xsrf: setup' \
+                    -X POST "http://kibana:5601/smart-health/kibana/api/saved_objects/_import?overwrite=true" \
+                    -F file=@/etc/kibana-dashboards/kibana-dashboards.ndjson
+                  echo "Kibana dashboards imported"
                   exit 0
                 fi
                 echo "Waiting for Kibana"; sleep 10
               done
-              echo "Kibana did not start; the data view will be created on the next sync"
+              echo "Kibana did not start; the data view and dashboards will be set on the next sync"
+          volumeMounts:
+            - name: kibana-dashboards
+              mountPath: /etc/kibana-dashboards
+              readOnly: true
+      volumes:
+        - name: kibana-dashboards
+          configMap:
+            name: kibana-dashboards

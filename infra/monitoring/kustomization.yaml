@@ -24,3 +24,6 @@ configMapGenerator:
 - name: grafana-dashboards
   files:
   - config/smart-health-dashboard.json
+- name: kibana-dashboards
+  files:
+  - config/kibana-dashboards.ndjson

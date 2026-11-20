@@ -30,6 +30,27 @@ filebeat.autodiscover:
                     add_error_key: false
 
 processors:
+  # The web app's nginx access lines, in nginx's default format, become HTTP fields for the
+  # "Smart Health logs" dashboard. Other nginx lines, such as errors, stay in message.
+  - dissect:
+      when:
+        and:
+          - equals:
+              kubernetes.labels.app: sh-web-app
+          - regexp:
+              message: '^\S+ - \S+ \['
+      field: message
+      tokenizer: '%{source.ip} - %{} [%{}] "%{http.request.method} %{url.original} HTTP/%{http.version}" %{http.response.status_code} %{http.response.body.bytes} "%{http.request.referrer}" "%{user_agent.original}" "%{}"'
+      target_prefix: ""
+      ignore_failure: true
+  - convert:
+      when:
+        has_fields: [http.response.status_code]
+      fields:
+        - {from: http.response.status_code, type: integer}
+        - {from: http.response.body.bytes, type: long}
+      ignore_missing: true
+      fail_on_error: false
   - drop_fields:
       fields: [agent.ephemeral_id, agent.id, ecs.version, input.type, log.offset]
       ignore_missing: true

@@ -244,6 +244,16 @@ The Java services log JSON in Elastic Common Schema (`LOGGING_STRUCTURED_FORMAT_
 in the ConfigMap), so fields such as `log.level`, `service.name` and `trace.id` are
 searchable. Other containers' lines are kept as plain `message` text. Every line
 also gets `kubernetes.namespace`, `kubernetes.pod.name` and the pod's labels.
+Filebeat also splits the web app's nginx access lines into `http.response.status_code`,
+`http.request.method`, `url.original` and `user_agent.original`.
+
+Kibana's "Smart Health logs" dashboard shows the `smart-health` namespace: log volume,
+warnings and errors by service and logger, web app requests by status code and path,
+and the latest warning and error lines. Kubernetes probes are left out of the request panels.
+The setup Job imports it from `monitoring/config/kibana-dashboards.ndjson` on every sync,
+replacing changes made in Kibana. To keep a change, edit the dashboard in Kibana, export it
+with its saved search (Stack Management → Saved objects → Export, with related objects),
+remove the `index-pattern` line, and commit it as that file.
 
 Prometheus scrapes any pod, in any namespace, with these annotations, and reads
 container CPU and memory from the kubelet:
