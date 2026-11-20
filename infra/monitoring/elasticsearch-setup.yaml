@@ -69,9 +69,9 @@ spec:
               echo "logs-k8s index template set"
 
               for i in $(seq 1 60); do
-                if curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" http://kibana:5601/kibana/api/status; then
+                if curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" http://kibana:5601/smart-health/kibana/api/status; then
                   curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" -H 'kbn-xsrf: setup' \
-                    -H 'Content-Type: application/json' -X POST http://kibana:5601/kibana/api/data_views/data_view \
+                    -H 'Content-Type: application/json' -X POST http://kibana:5601/smart-health/kibana/api/data_views/data_view \
                     -d '{"override": true, "data_view": {"id": "logs-k8s", "name": "Kubernetes logs",
                          "title": "logs-k8s-*", "timeFieldName": "@timestamp"}}'
                   echo "Kibana data view set"

@@ -1,26 +1,33 @@
 # Reads every container's log on the node and sends it to Elasticsearch as logs-k8s-default.
-filebeat.inputs:
-  - type: filestream
-    id: kubernetes-containers
-    paths:
-      - /var/log/containers/*.log
-    # Skips Filebeat's own log, so it does not read what it writes.
-    prospector.scanner.exclude_files: ['filebeat-[a-z0-9-]+_monitoring_']
-    prospector.scanner.symlinks: true
-    parsers:
-      - container: ~
-      # JSON lines, such as the services' ECS logs, become fields; other lines stay in message.
-      - ndjson:
-          target: ""
-          overwrite_keys: true
-          expand_keys: true
-          ignore_decoding_error: true
-    processors:
-      - add_kubernetes_metadata:
-          host: ${NODE_NAME}
-          matchers:
-            - logs_path:
-                logs_path: /var/log/containers/
+# Autodiscover starts reading a container only once its pod is known, so every line gets
+# kubernetes.namespace, kubernetes.pod.name and the pod's labels, including lines written before Filebeat started.
+filebeat.autodiscover:
+  providers:
+    - type: kubernetes
+      node: ${NODE_NAME}
+      templates:
+        # Skips Filebeat's own log, so it does not read what it writes.
+        - condition:
+            not:
+              equals:
+                kubernetes.container.name: filebeat
+          config:
+            - type: filestream
+              id: container-${data.kubernetes.container.id}
+              paths:
+                - /var/log/containers/*-${data.kubernetes.container.id}.log
+              prospector.scanner.symlinks: true
+              parsers:
+                - container: ~
+              processors:
+                # JSON lines, such as the services' ECS logs, become fields; other lines stay in message.
+                - decode_json_fields:
+                    when.regexp.message: '^\{'
+                    fields: [message]
+                    target: ""
+                    overwrite_keys: true
+                    expand_keys: true
+                    add_error_key: false
 
 processors:
   - drop_fields:

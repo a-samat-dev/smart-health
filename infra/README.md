@@ -236,9 +236,9 @@ It covers every namespace on the cluster, not only `smart-health`.
 | --- | --- | --- |
 | Filebeat (DaemonSet) | Reads every container's log on the node | — |
 | Elasticsearch | Stores logs in the `logs-k8s-default` data stream for 7 days | inside the cluster, port 9200 |
-| Kibana | Searches logs; data view "Kubernetes logs" | `https://samat-dev.space/kibana` (port 5601) |
+| Kibana | Searches logs; data view "Kubernetes logs" | `https://samat-dev.space/smart-health/kibana` |
 | Prometheus | Scrapes metrics every 30 s, keeps 15 days | inside the cluster, port 9090 |
-| Grafana | Dashboards over Prometheus and the logs | `https://samat-dev.space/grafana` (port 3000) |
+| Grafana | Dashboards over Prometheus and the logs | `https://samat-dev.space/smart-health/grafana` |
 
 The Java services log JSON in Elastic Common Schema (`LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs`
 in the ConfigMap), so fields such as `log.level`, `service.name` and `trace.id` are
@@ -257,6 +257,11 @@ prometheus.io/path: /actuator/prometheus
 The Java services expose `/actuator/prometheus` on their own port. The gateway
 refuses `/<service>/actuator/**`, so metrics are not reachable from outside.
 Grafana provisions both data sources and the "Smart Health services" dashboard.
+
+Grafana and Kibana have ClusterIP Services only. The web app's nginx forwards
+`/smart-health/grafana/` and `/smart-health/kibana/` to them, so they share the
+web app's `/smart-health` tunnel route and need no route of their own. nginx looks
+their addresses up per request, so the web app also runs while monitoring is not deployed.
 
 ### Monitoring setup
 
@@ -281,14 +286,6 @@ Grafana provisions both data sources and the "Smart Health services" dashboard.
 
    On every sync, the `elasticsearch-setup` Job sets the `kibana_system` password,
    the `logs-k8s` index template (7-day retention), and Kibana's data view.
-
-3. In the Cloudflare tunnel, add routes for `samat-dev.space` above the route for
-   the main site:
-
-   | Path | Service |
-   | --- | --- |
-   | `^/grafana(/.*)?$` | `http://192.168.139.2:3000` |
-   | `^/kibana(/.*)?$` | `http://192.168.139.2:5601` |
 
 Sign in to Kibana as `elastic` with `ELASTIC_PASSWORD`, and to Grafana as `admin`
 with `GRAFANA_ADMIN_PASSWORD`.

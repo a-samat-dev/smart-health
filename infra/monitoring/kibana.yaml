@@ -1,4 +1,4 @@
-# Kibana at https://samat-dev.space/kibana, through a Cloudflare tunnel route to port 5601.
+# Kibana at https://samat-dev.space/smart-health/kibana. The web app's nginx forwards that path here.
 # Sign in as "elastic" with ELASTIC_PASSWORD.
 apiVersion: apps/v1
 kind: Deployment
@@ -27,13 +27,13 @@ spec:
                 secretKeyRef:
                   name: monitoring-secrets
                   key: KIBANA_SYSTEM_PASSWORD
-            # The tunnel forwards the full /kibana/... path.
+            # nginx forwards the full /smart-health/kibana/... path.
             - name: SERVER_BASEPATH
-              value: /kibana
+              value: /smart-health/kibana
             - name: SERVER_REWRITEBASEPATH
               value: "true"
             - name: SERVER_PUBLICBASEURL
-              value: https://samat-dev.space/kibana
+              value: https://samat-dev.space/smart-health/kibana
             - name: XPACK_SECURITY_ENCRYPTIONKEY
               valueFrom:
                 secretKeyRef:
@@ -78,7 +78,7 @@ kind: Service
 metadata:
   name: kibana
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: kibana
   ports:
