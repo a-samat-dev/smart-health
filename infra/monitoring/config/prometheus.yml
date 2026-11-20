@@ -35,6 +35,51 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_label_app]
         target_label: app
 
+  # RabbitMQ's built-in Prometheus plugin, per queue. Found by label instead of a pod annotation,
+  # so collecting it never restarts the broker.
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [smart-health]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_phase]
+        action: keep
+        regex: rabbitmq;Running
+      - source_labels: [__address__]
+        regex: ([^:]+)(?::\d+)?
+        replacement: $1:15692
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: app
+
+  # Disk use of persistent volumes. Only the volume metrics are kept from the kubelet's metrics.
+  # local-path volumes share the node's disk, so each reports the whole disk's use.
+  - job_name: kubelet-volumes
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/$1/proxy/metrics
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: kubelet_volume_stats_(used|capacity)_bytes
+
   # CPU and memory use of every container (container_cpu_usage_seconds_total,
   # container_memory_working_set_bytes), from the kubelet through the API server.
   # OrbStack's kubelet serves these on /metrics/resource; its /metrics/cadvisor has machine metrics only.

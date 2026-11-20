@@ -266,7 +266,21 @@ prometheus.io/path: /actuator/prometheus
 
 The Java services expose `/actuator/prometheus` on their own port. The gateway
 refuses `/<service>/actuator/**`, so metrics are not reachable from outside.
-Grafana provisions both data sources and the "Smart Health services" dashboard.
+Grafana provisions both data sources and two dashboards:
+
+- **Smart Health services**: the Java services' requests, errors, latency, JVM
+  heap, and every container's CPU and memory.
+- **Smart Health infrastructure**: PostgreSQL (connections, transactions, cache
+  hit ratio, deadlocks, locks, database size), RabbitMQ (messages per queue,
+  dead-lettered messages, rates, consumers, memory), the CPU and memory of
+  PostgreSQL, RabbitMQ and RustFS, and the node's disk use.
+
+PostgreSQL statistics come from `postgres-exporter` (`k8s/postgres-exporter.yaml`),
+a separate Deployment that connects with the application's database user.
+RabbitMQ's built-in Prometheus plugin (port 15692) and the kubelet's volume
+statistics are scraped by their own Prometheus jobs, so neither the database nor
+the broker restarts to be monitored. RustFS serves no Prometheus metrics, so only
+its container CPU and memory are shown.
 
 Grafana and Kibana have ClusterIP Services only. The web app's nginx forwards
 `/smart-health/grafana/` and `/smart-health/kibana/` to them, so they share the

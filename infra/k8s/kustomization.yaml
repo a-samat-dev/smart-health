@@ -6,6 +6,7 @@ resources:
 - configmap.yaml
 - services/api-gateway.yaml
 - postgres.yaml
+- postgres-exporter.yaml
 - rabbitmq.yaml
 - services/sh-user-service.yaml
 - services/sh-doctor-service.yaml
