@@ -21,6 +21,7 @@ configMapGenerator:
   files:
   - config/grafana-datasources.yaml
   - config/grafana-dashboards.yaml
+  - config/grafana-alerts.yaml
 - name: grafana-dashboards
   files:
   - config/smart-health-dashboard.json

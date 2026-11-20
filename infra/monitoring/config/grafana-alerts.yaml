@@ -1,0 +1,104 @@
+# Alert rules provisioned into Grafana: one alert instance per service (namespace + app label).
+# Error rate = share of a service's HTTP requests answered with 5xx over the last 5 minutes,
+# ignoring /actuator calls. A service needs some traffic (about 3 requests in 5 minutes) before it
+# can alert, so a single failed request on an idle service does not page anyone.
+# Notifications go to the "Samat" contact point, which must exist in Grafana.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Service error rate
+    folder: Smart Health
+    interval: 1m
+    rules:
+      - uid: service-error-rate-warning
+        title: Service error rate above 5%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |
+                (
+                  sum by (namespace, app) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+                  /
+                  sum by (namespace, app) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+                )
+                and
+                sum by (namespace, app) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.01
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.05]
+        # Email through the "Samat" contact point created in Grafana (Alerting > Contact points).
+        notification_settings:
+          receiver: Samat
+        # No traffic means nothing is failing.
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.app }} returns server errors for {{ humanizePercentage $values.A.Value }} of requests'
+          description: >-
+            More than 5% of requests to {{ $labels.app }} in {{ $labels.namespace }} returned 5xx for 5 minutes.
+            Check its logs in Kibana: kubernetes.labels.app : "{{ $labels.app }}" and log.level : "ERROR".
+          __dashboardUid__: smart-health-services
+          __panelId__: "3"
+
+      - uid: service-error-rate-critical
+        title: Service error rate above 25%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |
+                (
+                  sum by (namespace, app) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+                  /
+                  sum by (namespace, app) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+                )
+                and
+                sum by (namespace, app) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.01
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.25]
+        # Email through the "Samat" contact point created in Grafana (Alerting > Contact points).
+        notification_settings:
+          receiver: Samat
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.app }} returns server errors for {{ humanizePercentage $values.A.Value }} of requests'
+          description: >-
+            More than 25% of requests to {{ $labels.app }} in {{ $labels.namespace }} returned 5xx for 2 minutes.
+            Check its logs in Kibana: kubernetes.labels.app : "{{ $labels.app }}" and log.level : "ERROR".
+          __dashboardUid__: smart-health-services
+          __panelId__: "3"

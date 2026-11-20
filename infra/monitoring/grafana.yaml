@@ -50,6 +50,36 @@ spec:
               value: "false"
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
+            # Outgoing mail for alert emails. The SMTP_* keys in monitoring-secrets are optional:
+            # without them Grafana runs but cannot send email.
+            - name: GF_SMTP_ENABLED
+              value: "true"
+            - name: GF_SMTP_FROM_NAME
+              value: Smart Health alerts
+            - name: GF_SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: SMTP_HOST
+                  optional: true
+            - name: GF_SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: SMTP_USER
+                  optional: true
+            - name: GF_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: SMTP_PASSWORD
+                  optional: true
+            - name: GF_SMTP_FROM_ADDRESS
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: SMTP_FROM_ADDRESS
+                  optional: true
             # Used by the Elasticsearch data source in the provisioning file.
             - name: ELASTIC_PASSWORD
               valueFrom:
@@ -92,6 +122,8 @@ spec:
                 path: datasources/datasources.yaml
               - key: grafana-dashboards.yaml
                 path: dashboards/dashboards.yaml
+              - key: grafana-alerts.yaml
+                path: alerting/alerts.yaml
         - name: dashboards
           configMap:
             name: grafana-dashboards

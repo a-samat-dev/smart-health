@@ -300,5 +300,32 @@ their addresses up per request, so the web app also runs while monitoring is not
 Sign in to Kibana as `elastic` with `ELASTIC_PASSWORD`, and to Grafana as `admin`
 with `GRAFANA_ADMIN_PASSWORD`.
 
+### Alerts
+
+`monitoring/config/grafana-alerts.yaml` provisions two Grafana alert rules in the
+"Smart Health" folder. Each fires separately for every service (`namespace` and
+`app` labels) whose share of HTTP requests answered with 5xx, over 5 minutes and
+ignoring `/actuator` calls, is above the threshold:
+
+| Rule | Threshold | For | Severity |
+| --- | --- | --- | --- |
+| Service error rate above 5% | 5% | 5 min | warning |
+| Service error rate above 25% | 25% | 2 min | critical |
+
+A service needs some traffic, about 3 requests in 5 minutes, before it can fire,
+and no traffic counts as healthy. Both rules notify the `Samat` email contact
+point, which is managed in Grafana under Alerting → Contact points; keep that
+name, because the rules refer to it.
+
+Grafana sends email through the SMTP server in the optional `SMTP_HOST`,
+`SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM_ADDRESS` keys of `monitoring-secrets`.
+After adding or changing them, restart Grafana:
+
+```bash
+ssh macserver 'kubectl -n monitoring rollout restart deployment/grafana'
+```
+
+Use **Test** on the contact point in Grafana to send a test email.
+
 The stack requests about 3.3 GB of memory, most of it for Elasticsearch (2 GB)
 and Kibana (768 MB).
