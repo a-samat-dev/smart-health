@@ -32,6 +32,8 @@ filebeat.autodiscover:
 processors:
   # The web app's nginx access lines, in nginx's default format, become HTTP fields for the
   # "Smart Health logs" dashboard. Other nginx lines, such as errors, stay in message.
+  # The client address is skipped: it is always the load balancer's, and other containers'
+  # JSON logs already map "source" as text, so source.ip would be rejected.
   - dissect:
       when:
         and:
@@ -40,7 +42,7 @@ processors:
           - regexp:
               message: '^\S+ - \S+ \['
       field: message
-      tokenizer: '%{source.ip} - %{} [%{}] "%{http.request.method} %{url.original} HTTP/%{http.version}" %{http.response.status_code} %{http.response.body.bytes} "%{http.request.referrer}" "%{user_agent.original}" "%{}"'
+      tokenizer: '%{} - %{} [%{}] "%{http.request.method} %{url.original} HTTP/%{http.version}" %{http.response.status_code} %{http.response.body.bytes} "%{http.request.referrer}" "%{user_agent.original}" "%{}"'
       target_prefix: ""
       ignore_failure: true
   - convert:
