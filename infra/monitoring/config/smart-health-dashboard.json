@@ -23,10 +23,10 @@
           "uid": "prometheus"
         },
         "query": {
-          "query": "label_values(container_memory_working_set_bytes, namespace)",
+          "query": "label_values(up{job=\"kubernetes-pods\"}, namespace)",
           "refId": "ns"
         },
-        "definition": "label_values(container_memory_working_set_bytes, namespace)",
+        "definition": "label_values(up{job=\"kubernetes-pods\"}, namespace)",
         "current": {
           "text": "smart-health",
           "value": "smart-health"

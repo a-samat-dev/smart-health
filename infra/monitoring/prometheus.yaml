@@ -12,7 +12,7 @@ rules:
   - apiGroups: [""]
     resources: [pods, nodes, services, endpoints]
     verbs: [get, list, watch]
-  # Container metrics through /api/v1/nodes/<node>/proxy/metrics/cadvisor.
+  # Container metrics through /api/v1/nodes/<node>/proxy/metrics/resource.
   - apiGroups: [""]
     resources: [nodes/proxy, nodes/metrics]
     verbs: [get]
