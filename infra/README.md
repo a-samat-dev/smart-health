@@ -225,3 +225,73 @@ Preview the manifests without changing the cluster:
 ```bash
 kubectl kustomize infra/k8s
 ```
+
+## Monitoring
+
+`monitoring/` runs a cluster-wide logging and metrics stack in the `monitoring`
+namespace, deployed by its own Argo CD Application (`argocd/monitoring.yaml`).
+It covers every namespace on the cluster, not only `smart-health`.
+
+| Component | Role | Reached at |
+| --- | --- | --- |
+| Filebeat (DaemonSet) | Reads every container's log on the node | — |
+| Elasticsearch | Stores logs in the `logs-k8s-default` data stream for 7 days | inside the cluster, port 9200 |
+| Kibana | Searches logs; data view "Kubernetes logs" | `https://samat-dev.space/kibana` (port 5601) |
+| Prometheus | Scrapes metrics every 30 s, keeps 15 days | inside the cluster, port 9090 |
+| Grafana | Dashboards over Prometheus and the logs | `https://samat-dev.space/grafana` (port 3000) |
+
+The Java services log JSON in Elastic Common Schema (`LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs`
+in the ConfigMap), so fields such as `log.level`, `service.name` and `trace.id` are
+searchable. Other containers' lines are kept as plain `message` text. Every line
+also gets `kubernetes.namespace`, `kubernetes.pod.name` and the pod's labels.
+
+Prometheus scrapes any pod, in any namespace, with these annotations, and reads
+container CPU and memory from the kubelet:
+
+```yaml
+prometheus.io/scrape: "true"
+prometheus.io/port: "8081"
+prometheus.io/path: /actuator/prometheus
+```
+
+The Java services expose `/actuator/prometheus` on their own port. The gateway
+refuses `/<service>/actuator/**`, so metrics are not reachable from outside.
+Grafana provisions both data sources and the "Smart Health services" dashboard.
+
+### Monitoring setup
+
+1. Create the passwords once. Copy the template, replace every value, and apply it.
+   `secrets.yaml` is ignored by Git:
+
+   ```bash
+   cp infra/monitoring/secrets.yaml.example infra/monitoring/secrets.yaml
+   # Edit infra/monitoring/secrets.yaml before continuing.
+   ssh macserver 'kubectl apply -f -' < infra/monitoring/namespace.yaml
+   ssh macserver 'kubectl apply -f -' < infra/monitoring/secrets.yaml
+   ```
+
+   `ELASTIC_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` are stored on the first start
+   only. Change them later in Elasticsearch and Grafana, not in the Secret.
+
+2. Register the Application:
+
+   ```bash
+   ssh macserver 'kubectl apply -f -' < infra/argocd/monitoring.yaml
+   ```
+
+   On every sync, the `elasticsearch-setup` Job sets the `kibana_system` password,
+   the `logs-k8s` index template (7-day retention), and Kibana's data view.
+
+3. In the Cloudflare tunnel, add routes for `samat-dev.space` above the route for
+   the main site:
+
+   | Path | Service |
+   | --- | --- |
+   | `^/grafana(/.*)?$` | `http://192.168.139.2:3000` |
+   | `^/kibana(/.*)?$` | `http://192.168.139.2:5601` |
+
+Sign in to Kibana as `elastic` with `ELASTIC_PASSWORD`, and to Grafana as `admin`
+with `GRAFANA_ADMIN_PASSWORD`.
+
+The stack requests about 3.3 GB of memory, most of it for Elasticsearch (2 GB)
+and Kibana (768 MB).

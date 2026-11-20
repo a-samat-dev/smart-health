@@ -198,6 +198,15 @@ class GatewayRoutingTest {
         assertThat(doctorService.requests()).isEmpty();
     }
 
+    /** Service metrics are for Prometheus inside the cluster, not for signed-in clients. */
+    @Test
+    void refusesServiceActuatorEndpoints() throws Exception {
+        assertThat(send(authorized("/user-service/actuator/prometheus").GET()).statusCode()).isEqualTo(403);
+        assertThat(send(authorized("/doctor-service/actuator/env").GET()).statusCode()).isEqualTo(403);
+        assertThat(userService.requests()).isEmpty();
+        assertThat(doctorService.requests()).isEmpty();
+    }
+
     @Test
     void doesNotRoutePathsWithoutAServiceName() throws Exception {
         assertThat(send(authorized("/api/v1/doctors").GET()).statusCode()).isEqualTo(404);

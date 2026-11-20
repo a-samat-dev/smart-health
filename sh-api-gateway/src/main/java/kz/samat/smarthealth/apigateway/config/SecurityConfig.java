@@ -53,14 +53,18 @@ public class SecurityConfig {
                     "/feedback-service/api/v1/doctors/*/rating", "/feedback-service/api/v1/clinics/*/feedbacks",
                     "/feedback-service/api/v1/clinics/*/rating"),
             ServerWebExchangeMatchers.pathMatchers(
-                    "/actuator/health/**", "/actuator/info",
+                    // The gateway's own metrics, for Prometheus inside the cluster; no public route leads here.
+                    "/actuator/health/**", "/actuator/info", "/actuator/prometheus",
                     "/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                     "/user-service/v3/api-docs", "/doctor-service/v3/api-docs", "/appointment-service/v3/api-docs",
                     "/feedback-service/v3/api-docs", "/medical-record-service/v3/api-docs", "/clinic-service/v3/api-docs",
                     "/notification-service/v3/api-docs"));
 
-    /** Endpoints the services offer only to each other, such as /user-service/internal/v1/users/{id}. */
-    private static final String INTERNAL_PATHS = "/*/internal/**";
+    /**
+     * Endpoints only the cluster may reach: those the services offer to each other, such as
+     * /user-service/internal/v1/users/{id}, and their actuator endpoints, such as the metrics Prometheus scrapes.
+     */
+    private static final String[] INTERNAL_PATHS = {"/*/internal/**", "/*/actuator/**"};
 
     private static final String INVALID_TOKEN_MESSAGE = "Access token is missing, invalid or expired";
 
@@ -78,7 +82,8 @@ public class SecurityConfig {
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, ApiErrorWriter apiErrorWriter) {
         return statelessApi(http)
                 .authorizeExchange(exchanges -> exchanges
-                        // The services' internal endpoints trust their callers, so clients must not reach them.
+                        // The services' internal and actuator endpoints trust their callers, so clients must not
+                        // reach them.
                         .pathMatchers(INTERNAL_PATHS).denyAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

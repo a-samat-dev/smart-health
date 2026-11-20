@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+- namespace.yaml
+- elasticsearch.yaml
+- elasticsearch-setup.yaml
+- kibana.yaml
+- filebeat.yaml
+- prometheus.yaml
+- grafana.yaml
+# Generated names change with their content, so pods restart and reload changed configuration.
+configMapGenerator:
+- name: prometheus-config
+  files:
+  - config/prometheus.yml
+- name: filebeat-config
+  files:
+  - config/filebeat.yml
+- name: grafana-provisioning
+  files:
+  - config/grafana-datasources.yaml
+  - config/grafana-dashboards.yaml
+- name: grafana-dashboards
+  files:
+  - config/smart-health-dashboard.json

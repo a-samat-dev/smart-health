@@ -1,0 +1,82 @@
+# Runs on every Argo CD sync. Every step is safe to repeat.
+# 1. Sets the kibana_system password, which Kibana needs to start.
+# 2. Stores logs-k8s-* as a data stream with ECS mappings, no replicas (one node) and 7 days of retention.
+# 3. Creates the "Kubernetes logs" data view in Kibana once Kibana is up.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: elasticsearch-setup
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1200
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: setup
+          # Already on the node for Elasticsearch, and has curl.
+          image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
+          env:
+            - name: ELASTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: ELASTIC_PASSWORD
+            - name: KIBANA_SYSTEM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: KIBANA_SYSTEM_PASSWORD
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              es() { curl -sf -u "elastic:${ELASTIC_PASSWORD}" -H 'Content-Type: application/json' "$@"; }
+
+              until es -o /dev/null "http://elasticsearch:9200/_cluster/health?wait_for_status=yellow&timeout=10s"; do
+                echo "Waiting for Elasticsearch"; sleep 5
+              done
+
+              es -o /dev/null -X POST http://elasticsearch:9200/_security/user/kibana_system/_password \
+                -d "{\"password\": \"${KIBANA_SYSTEM_PASSWORD}\"}"
+              echo "kibana_system password set"
+
+              es -o /dev/null -X PUT http://elasticsearch:9200/_index_template/logs-k8s -d '{
+                "index_patterns": ["logs-k8s-*"],
+                "data_stream": {},
+                "priority": 200,
+                "composed_of": ["ecs@mappings"],
+                "template": {
+                  "settings": {
+                    "number_of_replicas": 0,
+                    "mapping.total_fields.limit": 2000,
+                    "mapping.total_fields.ignore_dynamic_beyond_limit": true
+                  },
+                  "lifecycle": {"data_retention": "7d"}
+                }
+              }'
+              echo "logs-k8s index template set"
+
+              for i in $(seq 1 60); do
+                if curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" http://kibana:5601/kibana/api/status; then
+                  curl -sf -o /dev/null -u "elastic:${ELASTIC_PASSWORD}" -H 'kbn-xsrf: setup' \
+                    -H 'Content-Type: application/json' -X POST http://kibana:5601/kibana/api/data_views/data_view \
+                    -d '{"override": true, "data_view": {"id": "logs-k8s", "name": "Kubernetes logs",
+                         "title": "logs-k8s-*", "timeFieldName": "@timestamp"}}'
+                  echo "Kibana data view set"
+                  exit 0
+                fi
+                echo "Waiting for Kibana"; sleep 10
+              done
+              echo "Kibana did not start; the data view will be created on the next sync"

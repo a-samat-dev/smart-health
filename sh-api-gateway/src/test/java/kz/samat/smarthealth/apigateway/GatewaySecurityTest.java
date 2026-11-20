@@ -95,6 +95,17 @@ class GatewaySecurityTest {
         assertThat(userService.requests()).isEmpty();
     }
 
+    /** Prometheus scrapes the gateway's own metrics from inside the cluster, without a token. */
+    @Test
+    void servesItsPrometheusMetricsWithoutAnAccessToken() throws Exception {
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus")).build(),
+                BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_memory_used_bytes");
+    }
+
     @Test
     void rejectsAnAccessTokenSignedWithAnotherKey() throws Exception {
         String token = TestTokens.accessToken(OTHER_KEY, issuer, UUID.randomUUID().toString(), inOneHour());
