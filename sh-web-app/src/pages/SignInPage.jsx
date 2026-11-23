@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import ErrorMessage from '../components/ErrorMessage';
 import FormField from '../components/FormField';
+import { t } from '../i18n';
 
 export default function SignInPage() {
   const { signIn } = useAuth();
@@ -27,18 +28,18 @@ export default function SignInPage() {
 
   return (
     <section className="card card-narrow">
-      <h1>Sign in</h1>
+      <h1>{t('Sign in')}</h1>
       <form className="form" onSubmit={handleSubmit}>
-        <FormField label="Email" name="email" type="email" autoComplete="email" required
+        <FormField label={t('Email')} name="email" type="email" autoComplete="email" required
                    value={form.email} onChange={update} />
-        <FormField label="Password" name="password" type="password" autoComplete="current-password" required
+        <FormField label={t('Password')} name="password" type="password" autoComplete="current-password" required
                    value={form.password} onChange={update} />
         <ErrorMessage error={error} />
         <button type="submit" className="button" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? t('Signing in…') : t('Sign in')}
         </button>
       </form>
-      <p className="hint">No account yet? <Link to="/sign-up">Sign up</Link></p>
+      <p className="hint">{t('No account yet?')} <Link to="/sign-up">{t('Sign up')}</Link></p>
     </section>
   );
 }

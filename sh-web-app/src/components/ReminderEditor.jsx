@@ -6,6 +6,7 @@ import { browserTimeZone } from '../utils/dates';
 import { localDateTimeInput, reminderValues } from '../utils/reminders';
 import ErrorMessage from './ErrorMessage';
 import FormField from './FormField';
+import { currentLocale, t } from '../i18n';
 
 function AppointmentSelect({ value, onChange, disabled }) {
   const [query, setQuery] = useState('');
@@ -44,21 +45,21 @@ function AppointmentSelect({ value, onChange, disabled }) {
 
   return (
     <fieldset className="fieldset" disabled={disabled}>
-      <legend>Appointment (optional)</legend>
-      <FormField label="Search appointments by specialization" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <legend>{t('Appointment (optional)')}</legend>
+      <FormField label={t('Search appointments by specialization')} value={query} onChange={(event) => setQuery(event.target.value)} />
       <label className="field">
-        <span className="field-label">Link to an appointment</span>
+        <span className="field-label">{t('Link to an appointment')}</span>
         <select className="field-input" value={value} onChange={(event) => onChange(event.target.value)}>
-          <option value="">Personal notification</option>
-          {value && !items.some((item) => item.id === value) && <option value={value}>Selected appointment</option>}
+          <option value="">{t('Personal notification')}</option>
+          {value && !items.some((item) => item.id === value) && <option value={value}>{t('Selected appointment')}</option>}
           {items.map((item) => <option key={item.id} value={item.id}>
-            {item.specializationName} · Dr. {item.doctorName} · {new Date(item.startTime).toLocaleDateString()}
+            {t(item.specializationName)} · {t('Dr. {name}', { name: item.doctorName })} · {new Date(item.startTime).toLocaleDateString(currentLocale())}
           </option>)}
         </select>
       </label>
       <ErrorMessage error={error} />
-      {loading && <p className="hint">Loading appointments…</p>}
-      {cursor && <button type="button" className="link-button" disabled={loading} onClick={() => load(true)}>Load more appointments</button>}
+      {loading && <p className="hint">{t('Loading appointments…')}</p>}
+      {cursor && <button type="button" className="link-button" disabled={loading} onClick={() => load(true)}>{t('Load more appointments')}</button>}
     </fieldset>
   );
 }
@@ -90,32 +91,32 @@ export default function ReminderEditor({ notification, scope, onSaved, onClose }
 
   return (
     <form className="form" onSubmit={save}>
-      {scope === 'SERIES' && <p className="hint-flush">Changes apply to all remaining notifications in this series.</p>}
-      <FormField label="Title" required maxLength={200} value={form.title} disabled={saving} onChange={(event) => set('title', event.target.value)} />
-      <label className="field"><span className="field-label">Message</span>
+      {scope === 'SERIES' && <p className="hint-flush">{t('Changes apply to all remaining notifications in this series.')}</p>}
+      <FormField label={t('Title')} required maxLength={200} value={form.title} disabled={saving} onChange={(event) => set('title', event.target.value)} />
+      <label className="field"><span className="field-label">{t('Message')}</span>
         <textarea className="field-input" required maxLength={1000} rows={3} value={form.message} disabled={saving}
                   onChange={(event) => set('message', event.target.value)} />
       </label>
-      <FormField label="Date and time" type="datetime-local" required value={form.when} disabled={saving}
+      <FormField label={t('Date and time')} type="datetime-local" required value={form.when} disabled={saving}
                  onChange={(event) => set('when', event.target.value)} />
-      <p className="hint-flush">Times use {browserTimeZone}. Repeating reminders keep this local clock time.</p>
+      <p className="hint-flush">{t('Times use {zone}. Repeating reminders keep this local clock time.', { zone: browserTimeZone })}</p>
       {!notification && <>
-        <label className="field"><span className="field-label">Repeat</span>
+        <label className="field"><span className="field-label">{t('Repeat')}</span>
           <select className="field-input" value={form.repeat} disabled={saving} onChange={(event) => set('repeat', event.target.value)}>
-            <option value="0">Once</option><option value="1">Daily</option><option value="7">Weekly</option>
+            <option value="0">{t('Once')}</option><option value="1">{t('Daily')}</option><option value="7">{t('Weekly')}</option>
           </select>
         </label>
         {form.repeat !== '0' && <>
-          <FormField label="Repeat through" type="date" required min={form.when.slice(0, 10)} value={form.until} disabled={saving}
+          <FormField label={t('Repeat through')} type="date" required min={form.when.slice(0, 10)} value={form.until} disabled={saving}
                      onChange={(event) => set('until', event.target.value)} />
-          <p className="hint-flush">The end date is included. At most 1000 notifications.</p>
+          <p className="hint-flush">{t('The end date is included. At most 1000 notifications.')}</p>
         </>}
         <AppointmentSelect value={form.appointmentId} onChange={(value) => set('appointmentId', value)} disabled={saving} />
       </>}
       <ErrorMessage error={error} />
       <div className="notification-actions">
-        <button className="button" disabled={saving}>{saving ? 'Saving…' : 'Save notification'}</button>
-        <button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button>
+        <button className="button" disabled={saving}>{saving ? t('Saving…') : t('Save notification')}</button>
+        <button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>{t('Cancel')}</button>
       </div>
     </form>
   );

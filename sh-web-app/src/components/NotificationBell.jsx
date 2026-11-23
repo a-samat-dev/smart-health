@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { notificationApi } from '../api/notificationApi';
+import { t } from '../i18n';
 
 // How often the unread count is checked while the page is open.
 const POLL_MS = 60 * 1000;
@@ -27,7 +28,7 @@ export default function NotificationBell() {
   }, [pathname]);
 
   return (
-    <Link to="/notifications" className="bell" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
+    <Link to="/notifications" className="bell" aria-label={unread ? t('Notifications, {count} unread', { count: unread }) : t('Notifications')}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />
       </svg>

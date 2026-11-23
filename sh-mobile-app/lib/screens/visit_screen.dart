@@ -14,6 +14,7 @@ import '../utils/files.dart';
 import '../widgets/common.dart';
 import '../widgets/file_viewer.dart';
 import '../widgets/medical_record_analysis.dart';
+import '../i18n/language.dart';
 
 const _maxRecommendationLength = 4000;
 
@@ -62,10 +63,10 @@ class _VisitScreenState extends State<VisitScreen> {
     final appointment = _appointment;
     if (appointment == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Visit')),
+        appBar: AppBar(title: Text(t('Visit'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
-          child: _error == null ? const Hint('Loading the visit…') : ErrorMessage(_error),
+          child: _error == null ? Hint(t('Loading the visit…')) : ErrorMessage(_error),
         ),
       );
     }
@@ -73,34 +74,34 @@ class _VisitScreenState extends State<VisitScreen> {
     final isPatient = appointment.isPatient(userId);
     final isDoctor = appointment.doctorId == userId;
     return Scaffold(
-      appBar: AppBar(title: Text('${appointment.specializationName} visit')),
+      appBar: AppBar(title: Text(t('{specialization} visit', {'specialization': t(appointment.specializationName)}))),
       body: PageBody(
         onRefresh: _load,
         children: [
           SectionCard(
-            title: 'With ${appointment.otherParty(userId)}',
+            title: t('With {name}', {'name': appointment.otherParty(userId)}),
             child: DetailsList([
-              ('When', Text('${formatLongDate(appointment.startTime)}\n${formatTimeRange(appointment.startTime, appointment.endTime)}')),
+              (t('When'), Text('${formatLongDate(appointment.startTime)}\n${formatTimeRange(appointment.startTime, appointment.endTime)}')),
               (
-                'Doctor',
+                t('Doctor'),
                 isPatient
                     ? InkWell(
                         onTap: () => context.go('/doctors/${appointment.doctorId}'),
-                        child: Text('Dr. ${appointment.doctorName}',
+                        child: Text(t('Dr. {name}', {'name': appointment.doctorName}),
                             style: const TextStyle(color: AppColors.primary, decoration: TextDecoration.underline)),
                       )
-                    : Text('Dr. ${appointment.doctorName}')
+                    : Text(t('Dr. {name}', {'name': appointment.doctorName}))
               ),
-              ('Patient', Text(appointment.clientName)),
-              ('Specialization', Text(appointment.specializationName)),
-              ("Patient's notes", appointment.notes == null ? const EmptyValue('None') : Text(appointment.notes!)),
+              (t('Patient'), Text(appointment.clientName)),
+              (t('Specialization'), Text(appointment.specializationName)),
+              (t("Patient's notes"), appointment.notes == null ? EmptyValue(t('None')) : Text(appointment.notes!)),
             ]),
           ),
           if (!appointment.hasStarted)
-            const Hint('The medical record can be filled in once the visit starts.')
+            Hint(t('The medical record can be filled in once the visit starts.'))
           else ...[
             SectionCard(
-              title: 'Recommendation',
+              title: t('Recommendation'),
               child: _Recommendation(
                 appointment: appointment,
                 record: _record,
@@ -109,7 +110,7 @@ class _VisitScreenState extends State<VisitScreen> {
               ),
             ),
             SectionCard(
-              title: 'AI recommendation',
+              title: t('AI recommendation'),
               child: MedicalRecordAnalysisView(
                 appointmentId: appointment.id,
                 record: _record,
@@ -117,7 +118,7 @@ class _VisitScreenState extends State<VisitScreen> {
               ),
             ),
             SectionCard(
-              title: 'Documents',
+              title: t('Documents'),
               child: _Documents(
                 appointment: appointment,
                 record: _record,
@@ -177,7 +178,7 @@ class _RecommendationState extends State<_Recommendation> {
     final saved = widget.record?.recommendation;
     if (!widget.isDoctor) {
       return saved == null
-          ? Hint('Dr. ${widget.appointment.doctorName} has not written a recommendation yet.', padding: EdgeInsets.zero)
+          ? Hint(t('Dr. {name} has not written a recommendation yet.', {'name': widget.appointment.doctorName}), padding: EdgeInsets.zero)
           : Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(10)),
@@ -193,8 +194,8 @@ class _RecommendationState extends State<_Recommendation> {
           maxLines: 10,
           maxLength: _maxRecommendationLength,
           decoration: InputDecoration(
-            labelText: 'Your recommendation for ${widget.appointment.clientName}',
-            hintText: 'Treatment, tests to take, when to come back…',
+            labelText: t('Your recommendation for {name}', {'name': widget.appointment.clientName}),
+            hintText: t('Treatment, tests to take, when to come back…'),
             alignLabelWithHint: true,
           ),
           onChanged: (_) => setState(() => _saved = false),
@@ -202,10 +203,10 @@ class _RecommendationState extends State<_Recommendation> {
         ErrorMessage(_error),
         Row(
           children: [
-            Expanded(child: Hint(_saved ? 'Saved.' : 'The patient sees it in their medical history.')),
+            Expanded(child: Hint(_saved ? t('Saved.') : t('The patient sees it in their medical history.'))),
             FilledButton(
               onPressed: _saving || _text.text == (saved ?? '') ? null : _save,
-              child: Text(_saving ? 'Saving…' : 'Save'),
+              child: Text(_saving ? t('Saving…') : t('Save')),
             ),
           ],
         ),
@@ -270,7 +271,7 @@ class _DocumentsState extends State<_Documents> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (documents.isEmpty)
-          Hint(widget.isDoctor ? 'No documents attached yet.' : 'The doctor has not attached any documents.',
+          Hint(widget.isDoctor ? t('No documents attached yet.') : t('The doctor has not attached any documents.'),
               padding: EdgeInsets.zero),
         for (final document in documents) ...[
           ListTile(
@@ -284,7 +285,7 @@ class _DocumentsState extends State<_Documents> {
                 contentType: document.contentType),
             trailing: widget.isDoctor
                 ? IconButton(
-                    tooltip: 'Remove ${document.fileName}',
+                    tooltip: t('Remove {file}', {'file': document.fileName}),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => setState(() => _confirmingId = document.id),
                   )
@@ -292,9 +293,9 @@ class _DocumentsState extends State<_Documents> {
           ),
           if (_confirmingId == document.id)
             ConfirmBox(
-              question: 'Remove this document from the medical record?',
-              confirmLabel: 'Remove',
-              busyLabel: 'Removing…',
+              question: t('Remove this document from the medical record?'),
+              confirmLabel: t('Remove'),
+              busyLabel: t('Removing…'),
               busy: _deleting,
               onConfirm: () => _remove(document),
               onCancel: () => setState(() => _confirmingId = null),
@@ -306,7 +307,7 @@ class _DocumentsState extends State<_Documents> {
           OutlinedButton.icon(
             onPressed: _uploading ? null : _attach,
             icon: const Icon(Icons.attach_file),
-            label: Text(_uploading ? 'Attaching…' : 'Attach a document (PDF, JPEG or PNG, at most 10 MB)'),
+            label: Text(_uploading ? t('Attaching…') : t('Attach a document (PDF, JPEG or PNG, at most 10 MB)')),
           ),
         ],
       ],

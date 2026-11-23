@@ -20,6 +20,7 @@ import '../widgets/status_actions.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/working_hours_sheet.dart';
 import 'clinics_screen.dart';
+import '../i18n/language.dart';
 
 /// A clinic's profile, doctors and reviews. Its admins manage it here, doctors ask to join, and administrators
 /// activate or deactivate it and manage it as its admins do; they do not book or review.
@@ -73,10 +74,10 @@ class _ClinicScreenState extends State<ClinicScreen> {
     final doctors = _doctors;
     if (clinic == null || doctors == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Clinic')),
+        appBar: AppBar(title: Text(t('Clinic'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
-          child: _error == null ? const Hint('Loading the clinic…') : ErrorMessage(_error),
+          child: _error == null ? Hint(t('Loading the clinic…')) : ErrorMessage(_error),
         ),
       );
     }
@@ -91,7 +92,7 @@ class _ClinicScreenState extends State<ClinicScreen> {
         actions: [
           if (canManage)
             IconButton(
-              tooltip: 'Edit clinic',
+              tooltip: t('Edit clinic'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 await context.push('/clinics/${clinic.id}/edit');
@@ -147,23 +148,23 @@ class _ClinicScreenState extends State<ClinicScreen> {
           ),
           if (CurrentUser.instance.hasRole('DOCTOR') && !isMember && clinic.isActive)
             _JoinClinic(clinic: clinic, onJoined: _load),
-          SectionCard(title: 'About', child: Text(clinic.description)),
+          SectionCard(title: t('About'), child: Text(clinic.description)),
           SectionCard(
-            title: 'Address and contacts',
+            title: t('Address and contacts'),
             child: DetailsList([
-              ('Address', Text('${clinic.address.street} ${clinic.address.houseNumber}\n${clinic.address.city}, ${clinic.address.country}')),
-              ('Email', _Link(clinic.contactEmail, Uri(scheme: 'mailto', path: clinic.contactEmail))),
-              ('Phone', _Link(clinic.contactPhone, Uri(scheme: 'tel', path: clinic.contactPhone.replaceAll(RegExp(r'[^+\d]'), '')))),
-              if (clinic.website != null) ('Website', _Link(clinic.website!, Uri.parse(clinic.website!))),
-              ('Time zone', Text(clinic.timeZone)),
+              (t('Address'), Text('${clinic.address.street} ${clinic.address.houseNumber}\n${clinic.address.city}, ${clinic.address.country}')),
+              (t('Email'), _Link(clinic.contactEmail, Uri(scheme: 'mailto', path: clinic.contactEmail))),
+              (t('Phone'), _Link(clinic.contactPhone, Uri(scheme: 'tel', path: clinic.contactPhone.replaceAll(RegExp(r'[^+\d]'), '')))),
+              if (clinic.website != null) (t('Website'), _Link(clinic.website!, Uri.parse(clinic.website!))),
+              (t('Time zone'), Text(clinic.timeZone)),
             ]),
           ),
           SectionCard(
-            title: 'Doctors (${doctors.length})',
+            title: '${t('Doctors')} (${doctors.length})',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (doctors.isEmpty) const Hint('No doctors work here yet.', padding: EdgeInsets.zero),
+                if (doctors.isEmpty) Hint(t('No doctors work here yet.'), padding: EdgeInsets.zero),
                 for (final membership in doctors)
                   _ClinicDoctorTile(
                     clinic: clinic,
@@ -268,8 +269,8 @@ class _ClinicDoctorTileState extends State<_ClinicDoctorTile> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Dr. ${membership.doctorName}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(membership.specializations, style: const TextStyle(color: AppColors.muted)),
+                      Text(t('Dr. {name}', {'name': membership.doctorName}), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(membership.specializations.split(', ').map(t).join(', '), style: const TextStyle(color: AppColors.muted)),
                       Text(describeHours(membership), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                     ],
                   ),
@@ -283,25 +284,24 @@ class _ClinicDoctorTileState extends State<_ClinicDoctorTile> {
               if (widget.clinic.isActive && !isYou && CurrentUser.instance.isPatient)
                 TextButton(
                   onPressed: () => context.push('/doctors/${membership.doctorId}/book?clinic=${widget.clinic.id}'),
-                  child: const Text('Book here'),
+                  child: Text(t('Book here')),
                 ),
               if (widget.isManager && !_confirming) ...[
-                TextButton(onPressed: _editHours, child: const Text('Edit hours')),
+                TextButton(onPressed: _editHours, child: Text(t('Edit hours'))),
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
                   onPressed: () => setState(() => _confirming = true),
-                  child: const Text('Remove'),
+                  child: Text(t('Remove')),
                 ),
               ],
             ],
           ),
           if (_confirming)
             ConfirmBox(
-              question: 'Remove Dr. ${membership.doctorName} from ${widget.clinic.name}? They are told, and patients can no '
-                  'longer book them here.',
-              confirmLabel: 'Remove',
-              busyLabel: 'Removing…',
-              cancelLabel: 'Keep',
+              question: t('Remove Dr. {name} from {clinic}? They are told, and patients can no longer book them here.', {'name': membership.doctorName, 'clinic': widget.clinic.name}),
+              confirmLabel: t('Remove'),
+              busyLabel: t('Removing…'),
+              cancelLabel: t('Keep'),
               busy: _busy,
               onConfirm: _remove,
               onCancel: () => setState(() => _confirming = false),
@@ -379,12 +379,12 @@ class _ManageRequestsState extends State<_ManageRequests> {
     final requests = _requests;
     final pending = {...?requests?.map((request) => request.doctorId), ..._invited};
     return SectionCard(
-      title: 'Requests',
+      title: t('Requests'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!widget.clinic.isActive) const Hint('Doctors can join once an administrator approves the clinic.'),
-          if (requests != null && requests.isEmpty) const Hint('No requests waiting for an answer.', padding: EdgeInsets.zero),
+          if (!widget.clinic.isActive) Hint(t('Doctors can join once an administrator approves the clinic.')),
+          if (requests != null && requests.isEmpty) Hint(t('No requests waiting for an answer.'), padding: EdgeInsets.zero),
           for (final request in requests ?? const <MembershipRequest>[])
             MembershipRequestTile(
               key: ValueKey(request.id),
@@ -397,28 +397,28 @@ class _ManageRequestsState extends State<_ManageRequests> {
             ),
           if (widget.clinic.isActive) ...[
             const Divider(height: 24),
-            const Text('Invite a doctor', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(t('Invite a doctor'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
               controller: _search,
               decoration: InputDecoration(
-                labelText: "Doctor's name",
-                suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: _find),
+                labelText: t("Doctor's name"),
+                suffixIcon: IconButton(tooltip: t('Search'), icon: Icon(Icons.search), onPressed: _find),
               ),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _find(),
             ),
-            if (_found != null && _found!.isEmpty) const Hint('No doctors found.'),
+            if (_found != null && _found!.isEmpty) Hint(t('No doctors found.')),
             for (final doctor in _found ?? const <Doctor>[])
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Dr. ${doctor.fullName}'),
-                subtitle: Text('${doctor.specializations.map((s) => s.name).join(', ')} · ${doctor.address.city}'),
+                title: Text(t('Dr. {name}', {'name': doctor.fullName})),
+                subtitle: Text('${doctor.specializations.map((s) => t(s.name)).join(', ')} · ${doctor.address.city}'),
                 trailing: widget.members.any((member) => member.doctorId == doctor.userId)
-                    ? const Text('Works here')
+                    ? Text(t('Works here'))
                     : pending.contains(doctor.userId)
-                        ? const Text('Invited')
-                        : FilledButton(onPressed: () => _invite(doctor), child: const Text('Invite')),
+                        ? Text(t('Invited'))
+                        : FilledButton(onPressed: () => _invite(doctor), child: Text(t('Invite'))),
               ),
           ],
           ErrorMessage(_error),
@@ -493,7 +493,7 @@ class _JoinClinicState extends State<_JoinClinic> {
     if (!_loaded) return _error == null ? const SizedBox.shrink() : ErrorMessage(_error);
     final pending = _pending;
     return SectionCard(
-      title: 'Work here?',
+      title: t('Work here?'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -512,13 +512,13 @@ class _JoinClinicState extends State<_JoinClinic> {
               minLines: 2,
               maxLines: 4,
               maxLength: 500,
-              decoration: InputDecoration(labelText: 'A note for ${widget.clinic.name} (optional)'),
+              decoration: InputDecoration(labelText: t('A note for {clinic} (optional)', {'clinic': widget.clinic.name})),
             ),
-            FilledButton(onPressed: _busy ? null : _ask, child: Text(_busy ? 'Sending…' : 'Send request')),
-            TextButton(onPressed: _busy ? null : () => setState(() => _asking = false), child: const Text('Cancel')),
+            FilledButton(onPressed: _busy ? null : _ask, child: Text(_busy ? t('Sending…') : t('Send request'))),
+            TextButton(onPressed: _busy ? null : () => setState(() => _asking = false), child: Text(t('Cancel'))),
           ] else ...[
-            Hint("The clinic's admins accept or decline your request.", padding: EdgeInsets.zero),
-            FilledButton(onPressed: () => setState(() => _asking = true), child: const Text('Ask to join')),
+            Hint(t("The clinic's admins accept or decline your request."), padding: EdgeInsets.zero),
+            FilledButton(onPressed: () => setState(() => _asking = true), child: Text(t('Ask to join'))),
           ],
           ErrorMessage(_error),
         ],

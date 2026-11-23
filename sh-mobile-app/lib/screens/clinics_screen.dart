@@ -12,6 +12,7 @@ import '../models/page.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/stars.dart';
+import '../i18n/language.dart';
 
 const _searchDelay = Duration(milliseconds: 300);
 
@@ -78,30 +79,30 @@ class _ClinicsScreenState extends State<ClinicsScreen> {
     final clinics = _clinics;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Clinics'),
+        title: Text(t('Clinics')),
         actions: [
           // Administrators are not patients, so they cannot register a clinic of their own.
           if (!CurrentUser.instance.hasRole('ADMIN'))
-            TextButton.icon(onPressed: () => context.push('/clinics/new'), icon: const Icon(Icons.add), label: const Text('Register')),
+            TextButton.icon(onPressed: () => context.push('/clinics/new'), icon: Icon(Icons.add), label: Text(t('Register'))),
         ],
       ),
       body: PageBody(
         onRefresh: _load,
         children: [
           TextField(
-            decoration: const InputDecoration(labelText: 'Name', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(labelText: t('Name'), prefixIcon: Icon(Icons.search)),
             maxLength: 100,
             onChanged: (value) => _search(() => _name = value.trim()),
           ),
           TextField(
-            decoration: const InputDecoration(labelText: 'City', hintText: 'Any city'),
+            decoration: InputDecoration(labelText: t('City'), hintText: t('Any city')),
             maxLength: 100,
             onChanged: (value) => _search(() => _city = value.trim()),
           ),
-          if (CurrentUser.instance.hasRole('DOCTOR')) const Hint('Open a clinic to ask to join it.', padding: EdgeInsets.zero),
+          if (CurrentUser.instance.hasRole('DOCTOR')) Hint(t('Open a clinic to ask to join it.'), padding: EdgeInsets.zero),
           ErrorMessage(_error),
-          if (clinics == null && _error == null) const Hint('Loading clinics…'),
-          if (clinics != null && clinics.items.isEmpty) const EmptyState('No clinics match.'),
+          if (clinics == null && _error == null) Hint(t('Loading clinics…')),
+          if (clinics != null && clinics.items.isEmpty) EmptyState(t('No clinics match.')),
           for (final clinic in clinics?.items ?? const <Clinic>[]) ClinicCard(clinic: clinic),
           if (clinics != null && clinics.totalPages > 1)
             Row(
@@ -109,12 +110,12 @@ class _ClinicsScreenState extends State<ClinicsScreen> {
               children: [
                 OutlinedButton(
                   onPressed: _page == 0 ? null : () => _goToPage(_page - 1),
-                  child: const Text('Previous'),
+                  child: Text(t('Previous')),
                 ),
-                Text('Page ${_page + 1} of ${clinics.totalPages}'),
+                Text(t('Page {page} of {total}', {'page': _page + 1, 'total': clinics.totalPages})),
                 OutlinedButton(
                   onPressed: _page + 1 >= clinics.totalPages ? null : () => _goToPage(_page + 1),
-                  child: const Text('Next'),
+                  child: Text(t('Next')),
                 ),
               ],
             ),
@@ -155,8 +156,7 @@ class _ClinicCardState extends State<ClinicCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(clinic.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text('${clinic.address.city}, ${clinic.address.country} · ${clinic.doctorCount} '
-                        '${clinic.doctorCount == 1 ? 'doctor' : 'doctors'}', style: const TextStyle(color: AppColors.muted)),
+                    Text('${clinic.address.city}, ${clinic.address.country} · ${plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}', style: const TextStyle(color: AppColors.muted)),
                     FutureBuilder<Rating>(
                       future: _rating,
                       builder: (context, snapshot) => snapshot.hasData

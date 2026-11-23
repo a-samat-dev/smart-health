@@ -10,6 +10,7 @@ import '../utils/time_zones.dart';
 import 'common.dart';
 import 'phone_field.dart';
 import 'search_picker.dart';
+import '../i18n/language.dart';
 
 /// The doctor profile form, empty for registering or filled from doctor for editing. onSubmit gets the profile
 /// and the chosen license PDF, which may be null when editing.
@@ -89,7 +90,7 @@ class _DoctorFormState extends State<DoctorForm> {
 
   Future<void> _chooseCountry() async {
     final chosen = await showSearchPicker<CountryInfo>(context,
-        title: 'Country', options: _countries, label: (c) => '${c.flag} ${c.name}');
+        title: t('Country'), options: _countries, label: (c) => '${c.flag} ${c.name}');
     if (chosen != null && chosen.name != _country) {
       setState(() {
         _country = chosen.name;
@@ -100,7 +101,7 @@ class _DoctorFormState extends State<DoctorForm> {
   }
 
   Future<void> _chooseTimeZone() async {
-    final chosen = await showSearchPicker<String>(context, title: 'Time zone', options: allTimeZones(), label: (z) => z);
+    final chosen = await showSearchPicker<String>(context, title: t('Time zone'), options: allTimeZones(), label: (z) => z);
     if (chosen != null) setState(() => _timeZone = chosen);
   }
 
@@ -131,15 +132,15 @@ class _DoctorFormState extends State<DoctorForm> {
     // These choices are chips and pickers, so they are checked here.
     String? problem;
     if (_doctor == null && _licenseFile == null) {
-      problem = 'Choose your license file.';
+      problem = t('Choose your license file.');
     } else if (_specializationIds.isEmpty) {
-      problem = 'Choose at least one specialization.';
+      problem = t('Choose at least one specialization.');
     } else if (_country.isEmpty) {
-      problem = 'Choose the country of your practice.';
+      problem = t('Choose the country of your practice.');
     } else if (_daysOff.length == daysOfWeek.length) {
-      problem = 'Leave at least one working day.';
+      problem = t('Leave at least one working day.');
     } else if (_workEnd.compareTo(_workStart) <= 0) {
-      problem = 'Working hours must end after they start.';
+      problem = t('Working hours must end after they start.');
     }
     if (!fieldsValid || problem != null) {
       setState(() => _error = problem == null ? null : FileChoiceError(problem));
@@ -179,7 +180,7 @@ class _DoctorFormState extends State<DoctorForm> {
     }
   }
 
-  String? _required(String? value) => value!.trim().isEmpty ? 'Required' : null;
+  String? _required(String? value) => value!.trim().isEmpty ? t('Required') : null;
 
   Widget _section(String title, List<Widget> children) => SectionCard(
         title: title,
@@ -194,10 +195,10 @@ class _DoctorFormState extends State<DoctorForm> {
         key: _form,
         child: PageBody(
           children: [
-            _section('License', [
+            _section(t('License'), [
               TextFormField(
                 controller: _licenseNumber,
-                decoration: const InputDecoration(labelText: 'License number'),
+                decoration: InputDecoration(labelText: t('License number')),
                 maxLength: 50,
                 validator: _required,
               ),
@@ -205,17 +206,17 @@ class _DoctorFormState extends State<DoctorForm> {
                 onPressed: _chooseLicense,
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 label: Text(_licenseFile?.fileName ??
-                    (_doctor == null ? 'Choose the license file (PDF, at most 10 MB)' : 'Replace the license file (optional)')),
+                    (_doctor == null ? t('Choose the license file (PDF, at most 10 MB)') : t('Replace the license file (optional)'))),
               ),
             ]),
-            _section('Specializations', [
+            _section(t('Specializations'), [
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final specialization in _specializations)
                     FilterChip(
-                      label: Text(specialization.name),
+                      label: Text(t(specialization.name)),
                       selected: _specializationIds.contains(specialization.id),
                       onSelected: (selected) => setState(() => _specializationIds = selected
                           ? {..._specializationIds, specialization.id}
@@ -224,12 +225,12 @@ class _DoctorFormState extends State<DoctorForm> {
                 ],
               ),
             ]),
-            _section('Practice address', [
+            _section(t('Practice address'), [
               PickerField(
-                label: 'Country',
+                label: t('Country'),
                 value: _country.isEmpty ? null : '${_countryCode == null ? '' : '${flagOf(_countryCode!)} '}$_country',
                 onTap: _countries.isEmpty ? null : _chooseCountry,
-                errorText: _tried && _country.isEmpty ? 'Required' : null,
+                errorText: _tried && _country.isEmpty ? t('Required') : null,
               ),
               // Suggests the cities the list knows; any other town can still be typed in full.
               Autocomplete<String>(
@@ -243,8 +244,8 @@ class _DoctorFormState extends State<DoctorForm> {
                   focusNode: focusNode,
                   enabled: _country.isNotEmpty,
                   decoration: InputDecoration(
-                    labelText: 'City',
-                    hintText: _country.isEmpty ? 'Choose a country first' : 'Start typing to search',
+                    labelText: t('City'),
+                    hintText: _country.isEmpty ? t('Choose a country first') : t('Start typing to search'),
                   ),
                   maxLength: 100,
                   onChanged: (value) => _city.text = value,
@@ -253,42 +254,42 @@ class _DoctorFormState extends State<DoctorForm> {
               ),
               TextFormField(
                 controller: _street,
-                decoration: const InputDecoration(labelText: 'Street'),
+                decoration: InputDecoration(labelText: t('Street')),
                 maxLength: 200,
                 autofillHints: const [AutofillHints.streetAddressLine1],
                 validator: _required,
               ),
               TextFormField(
                 controller: _houseNumber,
-                decoration: const InputDecoration(labelText: 'House number'),
+                decoration: InputDecoration(labelText: t('House number')),
                 maxLength: 20,
                 validator: _required,
               ),
               TextFormField(
                 controller: _contactEmail,
-                decoration: const InputDecoration(labelText: 'Contact email'),
+                decoration: InputDecoration(labelText: t('Contact email')),
                 keyboardType: TextInputType.emailAddress,
                 maxLength: 255,
                 validator: _required,
               ),
               PhoneField(
-                label: 'Contact phone',
+                label: t('Contact phone'),
                 required: true,
                 initialValue: _contactPhone,
                 defaultCountry: _countryCode,
                 onChanged: (value) => _contactPhone = value,
               ),
             ]),
-            _section('Working hours', [
+            _section(t('Working hours'), [
               Row(
                 children: [
-                  Expanded(child: PickerField(label: 'From', value: _workStart, onTap: () => _chooseTime(true))),
+                  Expanded(child: PickerField(label: t('From'), value: _workStart, onTap: () => _chooseTime(true))),
                   const SizedBox(width: 12),
-                  Expanded(child: PickerField(label: 'To', value: _workEnd, onTap: () => _chooseTime(false))),
+                  Expanded(child: PickerField(label: t('To'), value: _workEnd, onTap: () => _chooseTime(false))),
                 ],
               ),
-              PickerField(label: 'Time zone', value: _timeZone, onTap: _chooseTimeZone),
-              const Text('Days off'),
+              PickerField(label: t('Time zone'), value: _timeZone, onTap: _chooseTimeZone),
+              Text(t('Days off')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -308,7 +309,7 @@ class _DoctorFormState extends State<DoctorForm> {
               onPressed: _submitting ? null : _submit,
               child: Text(_submitting ? widget.submittingLabel : widget.submitLabel),
             ),
-            OutlinedButton(onPressed: _submitting ? null : widget.onCancel, child: const Text('Cancel')),
+            OutlinedButton(onPressed: _submitting ? null : widget.onCancel, child: Text(t('Cancel'))),
           ],
         ),
       );

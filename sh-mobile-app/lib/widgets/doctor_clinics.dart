@@ -8,6 +8,7 @@ import 'common.dart';
 import 'membership_request_tile.dart';
 import 'status_badge.dart';
 import 'working_hours_sheet.dart';
+import '../i18n/language.dart';
 
 /// The clinics the signed-in doctor works at, one at a time with a switcher, with their hours at each and leaving
 /// it, and the invitations and requests waiting for an answer.
@@ -82,14 +83,14 @@ class _DoctorClinicsState extends State<DoctorClinics> {
     final memberships = _memberships;
     final selected = memberships?.where((m) => m.clinicId == _selectedId).firstOrNull;
     return SectionCard(
-      title: 'My clinics',
-      subtitle: 'Patients can book you at each clinic in the hours you set there.',
+      title: t('My clinics'),
+      subtitle: t('Patients can book you at each clinic in the hours you set there.'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ErrorMessage(_error),
-          if (memberships == null && _error == null) const Hint('Loading your clinics…'),
-          if (memberships != null && memberships.isEmpty) const Hint('You do not work at any clinic yet.', padding: EdgeInsets.zero),
+          if (memberships == null && _error == null) Hint(t('Loading your clinics…')),
+          if (memberships != null && memberships.isEmpty) Hint(t('You do not work at any clinic yet.'), padding: EdgeInsets.zero),
           if (memberships != null && memberships.length > 1)
             Wrap(
               spacing: 8,
@@ -116,14 +117,14 @@ class _DoctorClinicsState extends State<DoctorClinics> {
               onTap: () => context.push('/clinics/${selected.clinicId}'),
             ),
             DetailsList([
-              ('Your hours here', Text('${describeHours(selected)} (${selected.timeZone})')),
+              (t('Your hours here'), Text('${describeHours(selected)} (${selected.timeZone})')),
             ]),
             if (_confirming)
               ConfirmBox(
-                question: 'Leave ${selected.clinicName}? Its admins are told, and patients can no longer book you there.',
-                confirmLabel: 'Leave',
-                busyLabel: 'Leaving…',
-                cancelLabel: 'Stay',
+                question: t('Leave {clinic}? Its admins are told, and patients can no longer book you there.', {'clinic': selected.clinicName}),
+                confirmLabel: t('Leave'),
+                busyLabel: t('Leaving…'),
+                cancelLabel: t('Stay'),
                 busy: _busy,
                 onConfirm: () => _leave(selected),
                 onCancel: () => setState(() => _confirming = false),
@@ -132,19 +133,19 @@ class _DoctorClinicsState extends State<DoctorClinics> {
               Wrap(
                 spacing: 8,
                 children: [
-                  OutlinedButton(onPressed: () => _editHours(selected), child: const Text('Change hours')),
-                  OutlinedButton(onPressed: () => setState(() => _confirming = true), child: const Text('Leave clinic')),
+                  OutlinedButton(onPressed: () => _editHours(selected), child: Text(t('Change hours'))),
+                  OutlinedButton(onPressed: () => setState(() => _confirming = true), child: Text(t('Leave clinic'))),
                 ],
               ),
           ],
           if (_requests?.isNotEmpty ?? false) ...[
             const Divider(height: 24),
-            const Text('Waiting for an answer', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(t('Waiting for an answer'), style: TextStyle(fontWeight: FontWeight.w700)),
             for (final request in _requests!)
               MembershipRequestTile(key: ValueKey(request.id), request: request, forClinic: false, onDecided: (_) => _load()),
           ],
           const SizedBox(height: 8),
-          TextButton(onPressed: () => context.go('/clinics'), child: const Text('Find clinics to join')),
+          TextButton(onPressed: () => context.go('/clinics'), child: Text(t('Find clinics to join'))),
         ],
       ),
     );

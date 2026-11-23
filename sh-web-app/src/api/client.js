@@ -1,4 +1,5 @@
 import { tokenStorage } from './tokenStorage';
+import { t } from '../i18n/index.js';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -92,7 +93,7 @@ async function send(path, { method = 'GET', body } = {}, accessToken = null) {
       body: body === undefined || isForm ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+    throw new ApiError(0, t('Cannot reach the server. Check your connection and try again.'));
   }
 }
 
@@ -105,7 +106,7 @@ async function parse(response, { responseType = 'json' } = {}) {
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(response.status, body?.message ?? `Request failed with status ${response.status}`, body?.details);
+    throw new ApiError(response.status, body?.message ?? t('Request failed with status {status}', { status: response.status }), body?.details);
   }
   return body;
 }

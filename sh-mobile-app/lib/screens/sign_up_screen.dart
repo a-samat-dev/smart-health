@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 /// Creates the account and signs in. Doctors sign up the same way and then register their license and
 /// practice, which is where the router sends them after /sign-up/doctor.
@@ -61,16 +62,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Create an account')),
+        appBar: AppBar(title: Text(t('Create an account')), actions: const [LanguageButton()]),
         body: Form(
           key: _form,
           child: AutofillGroup(
             child: PageBody(
               children: [
                 SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('I am a patient')),
-                    ButtonSegment(value: true, label: Text('I am a doctor')),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(t('I am a patient'))),
+                    ButtonSegment(value: true, label: Text(t('I am a doctor'))),
                   ],
                   selected: {widget.asDoctor},
                   showSelectedIcon: false,
@@ -78,46 +79,46 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       context.pushReplacement(selection.first ? '/sign-up/doctor' : '/sign-up'),
                 ),
                 if (widget.asDoctor)
-                  const Hint('After creating your account you add your license, specializations and working hours.'),
+                  Hint(t('After creating your account you add your license, specializations and working hours.')),
                 TextFormField(
                   controller: _firstName,
-                  decoration: const InputDecoration(labelText: 'First name'),
+                  decoration: InputDecoration(labelText: t('First name')),
                   maxLength: 100,
                   autofillHints: const [AutofillHints.givenName],
                   textCapitalization: TextCapitalization.words,
-                  validator: (value) => _required(value, 'Enter your first name'),
+                  validator: (value) => _required(value, t('Enter your first name')),
                 ),
                 TextFormField(
                   controller: _lastName,
-                  decoration: const InputDecoration(labelText: 'Last name'),
+                  decoration: InputDecoration(labelText: t('Last name')),
                   maxLength: 100,
                   autofillHints: const [AutofillHints.familyName],
                   textCapitalization: TextCapitalization.words,
-                  validator: (value) => _required(value, 'Enter your last name'),
+                  validator: (value) => _required(value, t('Enter your last name')),
                 ),
                 TextFormField(
                   controller: _email,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(labelText: t('Email')),
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  validator: (value) => _required(value, 'Enter your email'),
+                  validator: (value) => _required(value, t('Enter your email')),
                 ),
                 TextFormField(
                   controller: _password,
-                  decoration: const InputDecoration(labelText: 'Password (at least 8 characters)'),
+                  decoration: InputDecoration(labelText: t('Password (at least 8 characters)')),
                   obscureText: true,
                   maxLength: 72,
                   autofillHints: const [AutofillHints.newPassword],
-                  validator: (value) => value!.length < 8 ? 'Use at least 8 characters' : null,
+                  validator: (value) => value!.length < 8 ? t('Use at least 8 characters') : null,
                 ),
                 ErrorMessage(_error),
                 FilledButton(
                   onPressed: _submitting ? null : _submit,
-                  child: Text(_submitting ? 'Creating account…' : widget.asDoctor ? 'Continue' : 'Sign up'),
+                  child: Text(_submitting ? t('Creating account…') : widget.asDoctor ? t('Continue') : t('Sign up')),
                 ),
                 TextButton(
                   onPressed: () => context.pushReplacement('/sign-in'),
-                  child: const Text('Already have an account? Sign in'),
+                  child: Text(t('Already have an account? Sign in')),
                 ),
               ],
             ),

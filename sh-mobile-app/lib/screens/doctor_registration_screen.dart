@@ -3,16 +3,17 @@ import 'package:go_router/go_router.dart';
 
 import '../api/doctor_api.dart';
 import '../widgets/doctor_form.dart';
+import '../i18n/language.dart';
 
 class DoctorRegistrationScreen extends StatelessWidget {
   const DoctorRegistrationScreen({super.key});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Register as a doctor')),
+        appBar: AppBar(title: Text(t('Register as a doctor'))),
         body: DoctorForm(
-          submitLabel: 'Register',
-          submittingLabel: 'Registering…',
+          submitLabel: t('Register'),
+          submittingLabel: t('Registering…'),
           onSubmit: (profile, licenseFile) async {
             await DoctorApi.createDoctor(profile, licenseFile!);
             if (context.mounted) _close(context);

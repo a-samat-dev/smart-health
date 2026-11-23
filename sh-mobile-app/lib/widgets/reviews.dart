@@ -6,6 +6,7 @@ import '../utils/paged_list.dart';
 import 'common.dart';
 import 'feedback_item.dart';
 import 'stars.dart';
+import '../i18n/language.dart';
 
 /// Everyone's ratings and reviews of a doctor (doctorId) or a clinic (clinicId), newest first, with the average, and
 /// a form to add yours unless canReview is false, such as on your own page.
@@ -70,7 +71,7 @@ class _ReviewsState extends State<Reviews> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _list,
         builder: (context, _) => SectionCard(
-          title: 'Ratings and reviews${_list.items == null ? '' : ' (${_list.totalItems})'}',
+          title: '${t('Ratings and reviews')}${_list.items == null ? '' : ' (${_list.totalItems})'}',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -82,29 +83,29 @@ class _ReviewsState extends State<Reviews> {
               ),
               if (widget.canReview) ...[
                 const SizedBox(height: 12),
-                Text('Your rating of ${widget.name}'),
+                Text(t('Your rating of {name}', {'name': widget.name})),
                 StarInput(value: _stars, onChanged: (stars) => setState(() => _stars = stars)),
                 TextField(
                   controller: _text,
                   minLines: 3,
                   maxLines: 6,
                   maxLength: maxFeedbackLength,
-                  decoration: const InputDecoration(
-                    labelText: 'Your review (optional)',
-                    hintText: 'How was your visit? What went well, what could be better?',
+                  decoration: InputDecoration(
+                    labelText: t('Your review (optional)'),
+                    hintText: t('How was your visit? What went well, what could be better?'),
                     alignLabelWithHint: true,
                   ),
                 ),
                 FilledButton(
                   onPressed: _posting || _stars == null ? null : _post,
-                  child: Text(_posting ? 'Posting…' : 'Post review'),
+                  child: Text(_posting ? t('Posting…') : t('Post review')),
                 ),
                 ErrorMessage(_postError),
               ],
               ErrorMessage(_list.error),
-              if (_list.items == null && _list.error == null) const Hint('Loading reviews…'),
+              if (_list.items == null && _list.error == null) Hint(t('Loading reviews…')),
               if (_list.items?.isEmpty ?? false)
-                Hint(widget.canReview ? 'No reviews yet. Be the first to rate.' : 'No reviews yet.'),
+                Hint(widget.canReview ? t('No reviews yet. Be the first to rate.') : t('No reviews yet.')),
               for (final feedback in _list.items ?? const <DoctorFeedbackItem>[])
                 FeedbackItem(
                   key: ValueKey(feedback.id),

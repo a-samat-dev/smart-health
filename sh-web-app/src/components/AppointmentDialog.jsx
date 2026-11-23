@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
-import { formatLongDate, formatTimeRange } from '../utils/dates';
+import { formatDateTime, formatLongDate, formatTimeRange } from '../utils/dates';
 import { otherParty } from '../utils/appointments';
 import { doctorPath } from '../utils/doctors';
 import Dialog from './Dialog';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
 
 /**
  * An appointment's details, with rescheduling and cancelling while it is still ahead, and a link to its
@@ -41,61 +42,61 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
       {appointment && (
         <>
           <dl className="details">
-            <dt>When</dt>
+            <dt>{t('When')}</dt>
             <dd>{formatLongDate(start)}<br />{formatTimeRange(start, new Date(appointment.endTime))}</dd>
-            <dt>Specialization</dt>
-            <dd>{appointment.specializationName}</dd>
-            <dt>Where</dt>
+            <dt>{t('Specialization')}</dt>
+            <dd>{t(appointment.specializationName)}</dd>
+            <dt>{t('Where')}</dt>
             <dd>
               {appointment.clinicId
                 ? <Link to={`/clinics/${appointment.clinicId}`}>{appointment.clinicName}</Link>
-                : "The doctor's own practice"}
+                : t("The doctor's own practice")}
             </dd>
-            <dt>{appointment.clientId === userId ? 'Doctor' : 'Patient'}</dt>
+            <dt>{appointment.clientId === userId ? t('Doctor') : t('Patient')}</dt>
             <dd>
               {appointment.clientId === userId
-                ? <Link to={doctorPath(appointment.doctorId)}>Dr. {appointment.doctorName}</Link>
+                ? <Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link>
                 : appointment.clientName}
             </dd>
-            <dt>Notes</dt>
-            <dd>{appointment.notes ?? <span className="empty">None</span>}</dd>
-            <dt>Booked</dt>
-            <dd>{new Date(appointment.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</dd>
+            <dt>{t('Notes')}</dt>
+            <dd>{appointment.notes ?? <span className="empty">{t('None')}</span>}</dd>
+            <dt>{t('Booked')}</dt>
+            <dd>{formatDateTime(appointment.createdAt)}</dd>
           </dl>
           <ErrorMessage error={error} />
           {!isAhead && (
             <>
-              <p className="hint">This visit has already started, so it can no longer be changed.</p>
+              <p className="hint">{t('This visit has already started, so it can no longer be changed.')}</p>
               <div className="actions">
                 <Link to={`/visits/${appointment.id}`} className="button">
-                  {appointment.doctorId === userId ? 'Fill in the medical record' : 'Open the medical record'}
+                  {appointment.doctorId === userId ? t('Fill in the medical record') : t('Open the medical record')}
                 </Link>
               </div>
             </>
           )}
           {isAhead && appointment.doctorId === userId && (
-            <p className="hint">You can fill in the medical record once the visit has started.</p>
+            <p className="hint">{t('You can fill in the medical record once the visit has started.')}</p>
           )}
           {isAhead && !confirming && (
             <div className="actions">
               <Link to={`/doctors/${appointment.doctorId}/book?appointment=${appointment.id}`} className="button">
-                Reschedule
+                {t('Reschedule')}
               </Link>
               <button type="button" className="button button-danger" onClick={() => setConfirming(true)}>
-                Cancel appointment
+                {t('Cancel appointment')}
               </button>
             </div>
           )}
           {isAhead && confirming && (
             <div className="confirm">
-              <p>Cancel this appointment? Its slot becomes free for others.</p>
+              <p>{t('Cancel this appointment? Its slot becomes free for others.')}</p>
               <div className="actions">
                 <button type="button" className="button button-danger" disabled={cancelling} onClick={cancel}>
-                  {cancelling ? 'Cancelling…' : 'Yes, cancel it'}
+                  {cancelling ? t('Cancelling…') : t('Yes, cancel it')}
                 </button>
                 <button type="button" className="button button-secondary" disabled={cancelling}
                         onClick={() => setConfirming(false)}>
-                  Keep it
+                  {t('Keep it')}
                 </button>
               </div>
             </div>

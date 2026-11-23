@@ -9,9 +9,10 @@ import MonthGrid from '../components/MonthGrid';
 import TimeGrid from '../components/TimeGrid';
 import { otherParty, roleClass } from '../utils/appointments';
 import {
-  addDays, addMonths, formatLongDate, formatTime, formatTimeRange, formatWeekRange, fromDateKey, startOfDay,
+  addDays, addMonths, formatDatePart, formatLongDate, formatTime, formatTimeRange, formatWeekRange, fromDateKey, startOfDay,
   startOfMonth, startOfWeek, toDateKey,
 } from '../utils/dates';
+import { t } from '../i18n';
 
 const VIEWS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']];
 
@@ -25,7 +26,7 @@ const CALENDARS = {
 function calendarTitle(view, date) {
   if (view === 'day') return formatLongDate(date);
   if (view === 'week') return formatWeekRange(startOfWeek(date));
-  return date.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  return formatDatePart(date, { month: 'long', year: 'numeric' });
 }
 
 // The view and the date it shows live in the URL, so reloading or sharing the page keeps them.
@@ -68,12 +69,12 @@ export default function AppointmentsPage() {
       key: appointment.id,
       start,
       end,
-      title: `${formatTimeRange(start, end)} · ${otherParty(appointment, userId)} · ${appointment.specializationName}`,
+      title: `${formatTimeRange(start, end)} · ${otherParty(appointment, userId)} · ${t(appointment.specializationName)}`,
       label: (
         <>
           <span className="item-time">{formatTime(start)}</span>{' '}
           <span className="item-who">{otherParty(appointment, userId)}</span>
-          {view !== 'month' && <span className="item-detail">{appointment.specializationName}</span>}
+          {view !== 'month' && <span className="item-detail">{t(appointment.specializationName)}</span>}
         </>
       ),
       className: `appointment ${roleClass(appointment, userId)}`,
@@ -85,21 +86,21 @@ export default function AppointmentsPage() {
   return (
     <section className="card card-wide">
       <div className="calendar-toolbar">
-        <h1>Appointments</h1>
-        <div className="segmented" role="group" aria-label="View">
+        <h1>{t('Appointments')}</h1>
+        <div className="segmented" role="group" aria-label={t('View')}>
           {VIEWS.map(([name, label]) => (
             <button key={name} type="button" aria-pressed={view === name} onClick={() => show({ view: name })}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
-        <Link to="/doctors" className="button">Book an appointment</Link>
+        <Link to="/doctors" className="button">{t('Book an appointment')}</Link>
       </div>
 
       {message && (
         <div className="notice" role="status">
           <p>{message}</p>
-          <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setMessage(null)}>×</button>
+          <button type="button" className="icon-button" aria-label={t('Dismiss')} onClick={() => setMessage(null)}>×</button>
         </div>
       )}
 
@@ -109,19 +110,19 @@ export default function AppointmentsPage() {
         <>
           <div className="calendar-nav">
             <button type="button" className="button button-secondary" onClick={() => show({ date: toDateKey(new Date()) })}>
-              Today
+              {t('Today')}
             </button>
             <div className="icon-buttons">
-              <button type="button" className="icon-button" aria-label={`Previous ${view}`}
+              <button type="button" className="icon-button" aria-label={t(`Previous ${view}`)}
                       onClick={() => show({ date: toDateKey(calendar.move(date, -1)) })}>‹</button>
-              <button type="button" className="icon-button" aria-label={`Next ${view}`}
+              <button type="button" className="icon-button" aria-label={t(`Next ${view}`)}
                       onClick={() => show({ date: toDateKey(calendar.move(date, 1)) })}>›</button>
             </div>
             <h2 className="calendar-title">{calendarTitle(view, date)}</h2>
             {hasPatients && (
               <div className="legend">
-                <span className="legend-item legend-patient">You booked</span>
-                <span className="legend-item legend-doctor">Your patients</span>
+                <span className="legend-item legend-patient">{t('You booked')}</span>
+                <span className="legend-item legend-doctor">{t('Your patients')}</span>
               </div>
             )}
           </div>
@@ -135,18 +136,18 @@ export default function AppointmentsPage() {
           )}
           {appointments?.length === 0 && (
             <p className="empty-state">
-              No appointments {view === 'day' ? 'on this day' : `this ${view}`}.{' '}
-              <Link to="/doctors">Find a doctor</Link> to book one.
+              {t(`No appointments this ${view}.`)}{' '}
+              <Link to="/doctors">{t('Find a doctor to book one.')}</Link>
             </p>
           )}
-          {!appointments && !error && <p className="hint">Loading appointments…</p>}
+          {!appointments && !error && <p className="hint">{t('Loading appointments…')}</p>}
         </>
       )}
 
       <AppointmentDialog appointment={selected} userId={userId} onClose={() => setSelected(null)}
                          onCancelled={() => {
                            setSelected(null);
-                           setMessage('The appointment was cancelled.');
+                           setMessage(t('The appointment was cancelled.'));
                            setVersion((current) => current + 1);
                          }} />
     </section>

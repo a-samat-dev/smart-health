@@ -19,6 +19,7 @@ import '../widgets/doctor_clinics.dart';
 import '../widgets/file_viewer.dart';
 import '../widgets/phone_field.dart';
 import '../widgets/status_badge.dart';
+import '../i18n/language.dart';
 
 /// Your account, with editing, your picture, and your doctor profile or a way to become a doctor.
 class ProfileScreen extends StatefulWidget {
@@ -79,13 +80,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profile = _profile;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_editing ? 'Edit profile' : 'Profile'),
-        actions: [if (!_editing) TextButton(onPressed: Auth.signOut, child: const Text('Sign out'))],
+        title: Text(_editing ? t('Edit profile') : t('Profile')),
+        actions: [if (!_editing) TextButton(onPressed: Auth.signOut, child: Text(t('Sign out')))],
       ),
       body: profile == null
           ? Padding(
               padding: const EdgeInsets.all(16),
-              child: _loadError == null ? const Hint('Loading your profile…') : ErrorMessage(_loadError),
+              child: _loadError == null ? Hint(t('Loading your profile…')) : ErrorMessage(_loadError),
             )
           : _editing
               ? _ProfileForm(
@@ -105,27 +106,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     SectionCard(
                       title: '${profile.firstName} ${profile.lastName}',
-                      action: OutlinedButton(onPressed: () => setState(() => _editing = true), child: const Text('Edit')),
+                      action: OutlinedButton(onPressed: () => setState(() => _editing = true), child: Text(t('Edit'))),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _PictureEditor(key: ValueKey(_pictureVersion), profile: profile, onChanged: _pictureChanged),
                           const Divider(height: 24),
                           DetailsList([
-                            ('Email', Text(profile.email)),
-                            ('Phone number', profile.phoneNumber == null ? const EmptyValue('Not set') : Text(profile.phoneNumber!)),
+                            (t('Email'), Text(profile.email)),
+                            (t('Phone number'), profile.phoneNumber == null ? EmptyValue(t('Not set')) : Text(profile.phoneNumber!)),
                             (
-                              'Date of birth',
-                              profile.dateOfBirth == null ? const EmptyValue('Not set') : Text(formatDate(profile.dateOfBirth!))
+                              t('Date of birth'),
+                              profile.dateOfBirth == null ? EmptyValue(t('Not set')) : Text(formatDate(profile.dateOfBirth!))
                             ),
                             (
-                              'Account type',
+                              t('Account type'),
                               Text(profile.isAdmin
-                                  ? 'Administrator'
-                                  : [profile.isDoctor ? 'Doctor' : 'Patient', if (profile.isClinicAdmin) 'Clinic admin']
+                                  ? t('Administrator')
+                                  : [profile.isDoctor ? t('Doctor') : t('Patient'), if (profile.isClinicAdmin) t('Clinic admin')]
                                       .join(', '))
                             ),
-                            ('Member since', Text(formatDate(profile.createdAt))),
+                            (t('Member since'), Text(formatDate(profile.createdAt))),
                           ]),
                         ],
                       ),
@@ -133,12 +134,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     // Administrators are not patients, so they cannot register as doctors.
                     if (profile.isAdmin)
                       SectionCard(
-                        title: 'You are an administrator',
-                        subtitle: 'You manage the platform: you activate and deactivate doctors and clinics, manage any '
-                            'clinic and its doctors, and remove reviews.',
+                        title: t('You are an administrator'),
+                        subtitle: t('You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its doctors, and remove reviews.'),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: FilledButton(onPressed: () => context.go('/admin'), child: const Text('Activation requests')),
+                          child: FilledButton(onPressed: () => context.go('/admin'), child: Text(t('Activation requests'))),
                         ),
                       )
                     else if (profile.isDoctor) ...[
@@ -151,13 +151,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ]
                     else
                       SectionCard(
-                        title: 'Are you a doctor?',
-                        subtitle: 'Add your license and working hours so patients can book appointments with you.',
+                        title: t('Are you a doctor?'),
+                        subtitle: t('Add your license and working hours so patients can book appointments with you.'),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: FilledButton(
                             onPressed: () => _openDoctorScreen('/profile/doctor-registration'),
-                            child: const Text('Register as a doctor'),
+                            child: Text(t('Register as a doctor')),
                           ),
                         ),
                       ),
@@ -240,18 +240,18 @@ class _ProfileFormState extends State<_ProfileForm> {
           children: [
             TextFormField(
               controller: _firstName,
-              decoration: const InputDecoration(labelText: 'First name'),
+              decoration: InputDecoration(labelText: t('First name')),
               maxLength: 100,
-              validator: (value) => value!.trim().isEmpty ? 'Enter your first name' : null,
+              validator: (value) => value!.trim().isEmpty ? t('Enter your first name') : null,
             ),
             TextFormField(
               controller: _lastName,
-              decoration: const InputDecoration(labelText: 'Last name'),
+              decoration: InputDecoration(labelText: t('Last name')),
               maxLength: 100,
-              validator: (value) => value!.trim().isEmpty ? 'Enter your last name' : null,
+              validator: (value) => value!.trim().isEmpty ? t('Enter your last name') : null,
             ),
             PhoneField(
-              label: 'Phone number (optional)',
+              label: t('Phone number (optional)'),
               initialValue: _phoneNumber,
               onChanged: (value) => _phoneNumber = value,
             ),
@@ -259,11 +259,11 @@ class _ProfileFormState extends State<_ProfileForm> {
               onTap: _pickDate,
               child: InputDecorator(
                 decoration: InputDecoration(
-                  labelText: 'Date of birth',
+                  labelText: t('Date of birth'),
                   suffixIcon: _dateOfBirth == null
                       ? const Icon(Icons.calendar_today)
                       : IconButton(
-                          tooltip: 'Clear date of birth',
+                          tooltip: t('Clear date of birth'),
                           icon: const Icon(Icons.clear),
                           onPressed: () => setState(() => _dateOfBirth = null),
                         ),
@@ -273,8 +273,8 @@ class _ProfileFormState extends State<_ProfileForm> {
               ),
             ),
             ErrorMessage(_error),
-            FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save')),
-            OutlinedButton(onPressed: _saving ? null : widget.onCancel, child: const Text('Cancel')),
+            FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? t('Saving…') : t('Save'))),
+            OutlinedButton(onPressed: _saving ? null : widget.onCancel, child: Text(t('Cancel'))),
           ],
         ),
       );
@@ -346,12 +346,12 @@ class _PictureEditorState extends State<_PictureEditor> {
             children: [
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Choose from photos'),
+                title: Text(t('Choose from photos')),
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Take a photo'),
+                title: Text(t('Take a photo')),
                 onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
             ],
@@ -379,13 +379,13 @@ class _PictureEditorState extends State<_PictureEditor> {
                   children: [
                     OutlinedButton(
                       onPressed: _busy ? null : _upload,
-                      child: Text(_busy ? 'Saving…' : widget.profile.hasProfilePicture ? 'Change picture' : 'Upload picture'),
+                      child: Text(_busy ? t('Saving…') : widget.profile.hasProfilePicture ? t('Change picture') : t('Upload picture')),
                     ),
                     if (widget.profile.hasProfilePicture)
-                      OutlinedButton(onPressed: _busy ? null : () => _change(_remove), child: const Text('Remove')),
+                      OutlinedButton(onPressed: _busy ? null : () => _change(_remove), child: Text(t('Remove'))),
                   ],
                 ),
-                const Hint('JPEG, PNG or WebP, up to 5 MB. Everyone signed in can see it.'),
+                Hint(t('JPEG, PNG or WebP, up to 5 MB. Everyone signed in can see it.')),
                 ErrorMessage(_error),
               ],
             ),
@@ -410,8 +410,8 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-        title: 'Doctor profile',
-        action: OutlinedButton(onPressed: widget.onEdit, child: const Text('Edit')),
+        title: t('Doctor profile'),
+        action: OutlinedButton(onPressed: widget.onEdit, child: Text(t('Edit'))),
         child: FutureBuilder<Doctor>(
           future: _doctor,
           builder: (context, snapshot) {
@@ -420,7 +420,7 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
             }
             final doctor = snapshot.data;
             if (doctor == null) {
-              return const Hint('Loading your doctor profile…');
+              return Hint(t('Loading your doctor profile…'));
             }
             final workingDays = daysOfWeek.where((day) => !doctor.daysOff.contains(day)).map(formatDayOfWeek);
             return Column(
@@ -429,14 +429,14 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
                 if (doctor.status != 'ACTIVE') ...[
                   Align(alignment: Alignment.centerLeft, child: StatusBadge(doctor.status)),
                   Hint(doctor.status == 'PENDING'
-                      ? 'An administrator is checking your license. Patients can find and book you once it is approved.'
-                      : 'Your profile was deactivated: patients cannot find or book you. Contact support to find out why.'),
+                      ? t('An administrator is checking your license. Patients can find and book you once it is approved.')
+                      : t('Your profile was deactivated: patients cannot find or book you. Contact support to find out why.')),
                 ],
-                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(s.name)]),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(t(s.name))]),
                 const SizedBox(height: 8),
                 DetailsList([
                   (
-                    'License number',
+                    t('License number'),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
@@ -446,19 +446,18 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
                               load: () => DoctorApi.getLicenseFile(doctor.userId),
                               fileName: 'license-${doctor.licenseNumber}.pdf',
                               contentType: 'application/pdf'),
-                          child: const Text('View license'),
+                          child: Text(t('View license')),
                         ),
                       ],
                     )
                   ),
                   (
-                    'Practice',
-                    Text('${doctor.address.street} ${doctor.address.houseNumber}, ${doctor.address.city}, '
-                        '${doctor.address.country}')
+                    t('Practice'),
+                    Text('${doctor.address.street} ${doctor.address.houseNumber}, ${doctor.address.city}, ${doctor.address.country}')
                   ),
-                  ('Contact', Text('${doctor.contactEmail}\n${doctor.contactPhone}')),
-                  ('Working hours', Text('${doctor.workStart} – ${doctor.workEnd} (${doctor.timeZone})')),
-                  ('Working days', Text(workingDays.join(', '))),
+                  (t('Contact'), Text('${doctor.contactEmail}\n${doctor.contactPhone}')),
+                  (t('Working hours'), Text('${doctor.workStart} – ${doctor.workEnd} (${doctor.timeZone})')),
+                  (t('Working days'), Text(workingDays.join(', '))),
                 ]),
               ],
             );

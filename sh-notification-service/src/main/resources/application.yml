@@ -18,6 +18,11 @@ spring:
   flyway:
     schemas: notification_service
     default-schema: notification_service
+  messages:
+    # Notification texts in messages.properties (English) and messages_ru.properties; English for any other
+    # language, whatever the server's own is.
+    basename: messages
+    fallback-to-system-locale: false
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -45,6 +50,7 @@ firebase:
 
 services:
   appointment-service: ${APPOINTMENT_SERVICE_URL:http://localhost:8083}
+  user-service: ${USER_SERVICE_URL:http://localhost:8081}
 
 push:
   # The patient that POST /test notifies when the request names nobody.

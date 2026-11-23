@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { clinicApi } from '../api/clinicApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { formatDate } from '../utils/dates';
 import ErrorMessage from './ErrorMessage';
 import MembershipRequestItem from './MembershipRequestItem';
 import StatusBadge from './StatusBadge';
 import WorkingHoursEditor, { describeHours } from './WorkingHoursEditor';
+import { t } from '../i18n';
 
 /** One clinic the doctor works at: their hours there, which they can change, and leaving it. */
 function Membership({ membership, onChanged, onLeft }) {
@@ -46,27 +48,27 @@ function Membership({ membership, onChanged, onLeft }) {
         )
         : (
           <dl className="details">
-            <dt>Your hours here</dt>
+            <dt>{t('Your hours here')}</dt>
             <dd>{describeHours(membership)} ({membership.timeZone})</dd>
-            <dt>Joined</dt>
-            <dd>{new Date(membership.createdAt).toLocaleDateString()}</dd>
+            <dt>{t('Joined')}</dt>
+            <dd>{formatDate(membership.createdAt)}</dd>
           </dl>
         )}
       {!editing && !confirming && (
         <div className="actions">
-          <button type="button" className="button button-secondary" onClick={() => setEditing(true)}>Change hours</button>
-          <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>Leave clinic</button>
+          <button type="button" className="button button-secondary" onClick={() => setEditing(true)}>{t('Change hours')}</button>
+          <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>{t('Leave clinic')}</button>
         </div>
       )}
       {confirming && (
         <div className="confirm">
-          <p>Leave {membership.clinicName}? Its admins are told, and patients can no longer book you there.</p>
+          <p>{t('Leave {clinic}? Its admins are told, and patients can no longer book you there.', { clinic: membership.clinicName })}</p>
           <div className="actions">
             <button type="button" className="button button-danger" disabled={busy} onClick={leave}>
-              {busy ? 'Leaving…' : 'Leave'}
+              {busy ? t('Leaving…') : t('Leave')}
             </button>
             <button type="button" className="button button-secondary" disabled={busy} onClick={() => setConfirming(false)}>
-              Stay
+              {t('Stay')}
             </button>
           </div>
         </div>
@@ -104,16 +106,16 @@ export default function DoctorClinics() {
     <>
       <div className="card-header">
         <div>
-          <h2>My clinics</h2>
-          <p className="hint hint-flush">Patients can book you at each clinic in the hours you set there.</p>
+          <h2>{t('My clinics')}</h2>
+          <p className="hint hint-flush">{t('Patients can book you at each clinic in the hours you set there.')}</p>
         </div>
-        <Link to="/clinics" className="button button-secondary">Find clinics to join</Link>
+        <Link to="/clinics" className="button button-secondary">{t('Find clinics to join')}</Link>
       </div>
       <ErrorMessage error={error} />
-      {!memberships && !error && <p className="hint">Loading your clinics…</p>}
-      {memberships?.length === 0 && <p className="hint-flush">You do not work at any clinic yet.</p>}
+      {!memberships && !error && <p className="hint">{t('Loading your clinics…')}</p>}
+      {memberships?.length === 0 && <p className="hint-flush">{t('You do not work at any clinic yet.')}</p>}
       {memberships?.length > 1 && (
-        <div className="place-picker" role="group" aria-label="Clinic">
+        <div className="place-picker" role="group" aria-label={t('Clinic')}>
           {memberships.map((membership) => (
             <button key={membership.clinicId} type="button" aria-pressed={membership.clinicId === selectedId}
                     onClick={() => setSelectedId(membership.clinicId)}>
@@ -130,7 +132,7 @@ export default function DoctorClinics() {
       )}
       {requests?.length > 0 && (
         <>
-          <h3 className="panel-title">Waiting for an answer</h3>
+          <h3 className="panel-title">{t('Waiting for an answer')}</h3>
           <ul className="item-list">
             {requests.map((request) => (
               <MembershipRequestItem key={request.id} request={request} side="doctor" onDecided={load} />

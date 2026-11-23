@@ -13,6 +13,7 @@ import StatusActions from '../components/StatusActions';
 import StatusBadge from '../components/StatusBadge';
 import WorkingHoursEditor, { describeHours } from '../components/WorkingHoursEditor';
 import { doctorPath } from '../utils/doctors';
+import { t } from '../i18n';
 
 /** A doctor at the clinic. Its admins change the doctor's hours there or remove them; patients book them here. */
 function ClinicDoctor({ clinic, membership, isManager, canBook, onChanged, onRemoved }) {
@@ -41,20 +42,20 @@ function ClinicDoctor({ clinic, membership, isManager, canBook, onChanged, onRem
       <div className="feedback-header item-main">
         <Avatar userId={membership.doctorId} firstName={firstName} lastName={lastNames.join(' ') || ' '} />
         <div className="feedback-who">
-          <Link to={doctorPath(membership.doctorId)} className="feedback-name">Dr. {membership.doctorName}</Link>
-          <span className="feedback-date">{membership.specializations}</span>
+          <Link to={doctorPath(membership.doctorId)} className="feedback-name">{t('Dr. {name}', { name: membership.doctorName })}</Link>
+          <span className="feedback-date">{membership.specializations.split(', ').map((name) => t(name)).join(', ')}</span>
           <span className="feedback-date">{describeHours(membership)}</span>
         </div>
       </div>
       <div className="actions">
         {clinic.status === 'ACTIVE' && !isYou && canBook && (
-          <Link to={`/doctors/${membership.doctorId}/book?clinic=${clinic.id}`} className="button">Book here</Link>
+          <Link to={`/doctors/${membership.doctorId}/book?clinic=${clinic.id}`} className="button">{t('Book here')}</Link>
         )}
-        {isYou && <Link to="/profile#clinics" className="button button-secondary">Your hours here</Link>}
+        {isYou && <Link to="/profile#clinics" className="button button-secondary">{t('Your hours here')}</Link>}
         {isManager && !editing && !confirming && (
           <>
-            <button type="button" className="button button-secondary" onClick={() => setEditing(true)}>Edit hours</button>
-            <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>Remove</button>
+            <button type="button" className="button button-secondary" onClick={() => setEditing(true)}>{t('Edit hours')}</button>
+            <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>{t('Remove')}</button>
           </>
         )}
       </div>
@@ -69,13 +70,13 @@ function ClinicDoctor({ clinic, membership, isManager, canBook, onChanged, onRem
       )}
       {confirming && (
         <div className="confirm item-main">
-          <p>Remove Dr. {membership.doctorName} from {clinic.name}? They are told, and patients can no longer book them here.</p>
+          <p>{t('Remove Dr. {name} from {clinic}? They are told, and patients can no longer book them here.', { name: membership.doctorName, clinic: clinic.name })}</p>
           <div className="actions">
             <button type="button" className="button button-danger" disabled={busy} onClick={remove}>
-              {busy ? 'Removing…' : 'Remove'}
+              {busy ? t('Removing…') : t('Remove')}
             </button>
             <button type="button" className="button button-secondary" disabled={busy} onClick={() => setConfirming(false)}>
-              Keep
+              {t('Keep')}
             </button>
           </div>
         </div>
@@ -125,11 +126,11 @@ function ManageRequests({ clinic, members, onJoined }) {
   const pendingDoctorIds = (requests ?? []).map((request) => request.doctorId);
   return (
     <section className="panel" aria-labelledby="manage-heading">
-      <h2 id="manage-heading" className="panel-title">Requests</h2>
+      <h2 id="manage-heading" className="panel-title">{t('Requests')}</h2>
       {clinic.status !== 'ACTIVE' && (
-        <p className="hint">Doctors can join once an administrator approves the clinic.</p>
+        <p className="hint">{t('Doctors can join once an administrator approves the clinic.')}</p>
       )}
-      {requests?.length === 0 && <p className="hint-flush">No requests waiting for an answer.</p>}
+      {requests?.length === 0 && <p className="hint-flush">{t('No requests waiting for an answer.')}</p>}
       {requests?.length > 0 && (
         <ul className="item-list">
           {requests.map((request) => (
@@ -144,16 +145,16 @@ function ManageRequests({ clinic, members, onJoined }) {
 
       {clinic.status === 'ACTIVE' && (
         <>
-          <h3 className="panel-title">Invite a doctor</h3>
+          <h3 className="panel-title">{t('Invite a doctor')}</h3>
           <form className="form-row form-row-wide-first" onSubmit={find}>
             <label className="field">
-              <span className="field-label">Doctor's name</span>
+              <span className="field-label">{t("Doctor's name")}</span>
               <input className="field-input" type="search" required value={search} maxLength={100}
-                     placeholder="Such as Nurlanova" onChange={(event) => setSearch(event.target.value)} />
+                     placeholder={t('Such as Nurlanova')} onChange={(event) => setSearch(event.target.value)} />
             </label>
-            <button type="submit" className="button button-secondary field-inline">Search</button>
+            <button type="submit" className="button button-secondary field-inline">{t('Search')}</button>
           </form>
-          {found?.length === 0 && <p className="hint-flush">No doctors found.</p>}
+          {found?.length === 0 && <p className="hint-flush">{t('No doctors found.')}</p>}
           {found?.length > 0 && (
             <ul className="item-list">
               {found.map((doctor) => {
@@ -162,15 +163,15 @@ function ManageRequests({ clinic, members, onJoined }) {
                 return (
                   <li key={doctor.userId} className="item">
                     <div className="item-main">
-                      <p className="item-title"><Link to={doctorPath(doctor.userId)}>Dr. {doctor.firstName} {doctor.lastName}</Link></p>
+                      <p className="item-title"><Link to={doctorPath(doctor.userId)}>{t('Dr. {name}', { name: `${doctor.firstName} ${doctor.lastName}` })}</Link></p>
                       <p className="item-meta">
-                        {doctor.specializations.map((s) => s.name).join(', ')} · {doctor.address.city}
+                        {doctor.specializations.map((s) => t(s.name)).join(', ')} · {doctor.address.city}
                       </p>
                     </div>
-                    {isMember && <span className="hint-flush">Works here</span>}
-                    {!isMember && isPending && <span className="hint-flush">Invited</span>}
+                    {isMember && <span className="hint-flush">{t('Works here')}</span>}
+                    {!isMember && isPending && <span className="hint-flush">{t('Invited')}</span>}
                     {!isMember && !isPending && (
-                      <button type="button" className="button" onClick={() => invite(doctor.userId)}>Invite</button>
+                      <button type="button" className="button" onClick={() => invite(doctor.userId)}>{t('Invite')}</button>
                     )}
                   </li>
                 );
@@ -234,23 +235,23 @@ function JoinClinic({ clinic, onJoined }) {
           ? (
             <form className="form" onSubmit={ask}>
               <label className="field">
-                <span className="field-label">A note for {clinic.name} (optional)</span>
+                <span className="field-label">{t('A note for {clinic} (optional)', { clinic: clinic.name })}</span>
                 <textarea className="field-input" rows={3} maxLength={500} value={message}
-                          placeholder="Your experience, the hours you could work there…"
+                          placeholder={t('Your experience, the hours you could work there…')}
                           onChange={(event) => setMessage(event.target.value)} />
               </label>
               <div className="actions">
-                <button type="submit" className="button" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button>
+                <button type="submit" className="button" disabled={busy}>{busy ? t('Sending…') : t('Send request')}</button>
                 <button type="button" className="button button-secondary" disabled={busy} onClick={() => setAsking(false)}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </div>
             </form>
           )
           : (
             <div className="panel-header">
-              <p className="hint-flush">Work at {clinic.name}? Its admins accept or decline your request.</p>
-              <button type="button" className="button" onClick={() => setAsking(true)}>Ask to join</button>
+              <p className="hint-flush">{t('Work at {clinic}? Its admins accept or decline your request.', { clinic: clinic.name })}</p>
+              <button type="button" className="button" onClick={() => setAsking(true)}>{t('Ask to join')}</button>
             </div>
           )}
       <ErrorMessage error={error} />
@@ -289,7 +290,7 @@ export default function ClinicPage() {
   if (!clinic) {
     return (
       <section className="card card-wide">
-        {error ? <><ErrorMessage error={error} /><p className="hint"><Link to="/clinics">Back to clinics</Link></p></> : <p className="hint">Loading the clinic…</p>}
+        {error ? <><ErrorMessage error={error} /><p className="hint"><Link to="/clinics">{t('Back to clinics')}</Link></p></> : <p className="hint">{t('Loading the clinic…')}</p>}
       </section>
     );
   }
@@ -314,14 +315,14 @@ export default function ClinicPage() {
           </div>
         </div>
         <div className="actions doctor-hero-actions">
-          {canManage && <Link to={`/clinics/${clinic.id}/edit`} className="button button-secondary">Edit clinic</Link>}
+          {canManage && <Link to={`/clinics/${clinic.id}/edit`} className="button button-secondary">{t('Edit clinic')}</Link>}
           {isAdmin && (
             <StatusActions status={clinic.status}
                            onSetStatus={async (status) => setClinic(await clinicApi.updateStatus(clinicId, status))} />
           )}
           {isAdmin
-            ? <Link to="/admin" className="button button-secondary">Activation requests</Link>
-            : <Link to="/clinics" className="button button-secondary">All clinics</Link>}
+            ? <Link to="/admin" className="button button-secondary">{t('Activation requests')}</Link>
+            : <Link to="/clinics" className="button button-secondary">{t('All clinics')}</Link>}
         </div>
       </div>
 
@@ -332,25 +333,25 @@ export default function ClinicPage() {
       <div className="doctor-page-grid">
         <div className="doctor-page-column">
           <section className="panel" aria-labelledby="about-heading">
-            <h2 id="about-heading" className="panel-title">About</h2>
+            <h2 id="about-heading" className="panel-title">{t('About')}</h2>
             <p className="description">{clinic.description}</p>
           </section>
           <section className="panel" aria-labelledby="contacts-heading">
-            <h2 id="contacts-heading" className="panel-title">Address and contacts</h2>
+            <h2 id="contacts-heading" className="panel-title">{t('Address and contacts')}</h2>
             <dl className="details">
-              <dt>Address</dt>
+              <dt>{t('Address')}</dt>
               <dd>{address.street} {address.houseNumber}<br />{address.city}, {address.country}</dd>
-              <dt>Email</dt>
+              <dt>{t('Email')}</dt>
               <dd><a href={`mailto:${clinic.contactEmail}`}>{clinic.contactEmail}</a></dd>
-              <dt>Phone</dt>
+              <dt>{t('Phone')}</dt>
               <dd><a href={`tel:${clinic.contactPhone.replace(/[^+\d]/g, '')}`}>{clinic.contactPhone}</a></dd>
               {clinic.website && (
                 <>
-                  <dt>Website</dt>
+                  <dt>{t('Website')}</dt>
                   <dd><a href={clinic.website} target="_blank" rel="noopener noreferrer">{clinic.website}</a></dd>
                 </>
               )}
-              <dt>Time zone</dt>
+              <dt>{t('Time zone')}</dt>
               <dd>{clinic.timeZone}</dd>
             </dl>
           </section>
@@ -358,10 +359,10 @@ export default function ClinicPage() {
 
         <section className="panel" aria-labelledby="doctors-heading">
           <h2 id="doctors-heading" className="panel-title">
-            Doctors {doctors && <span className="count">{doctors.length}</span>}
+            {t('Doctors')} {doctors && <span className="count">{doctors.length}</span>}
           </h2>
-          {!doctors && <p className="hint">Loading doctors…</p>}
-          {doctors?.length === 0 && <p className="hint-flush">No doctors work here yet.</p>}
+          {!doctors && <p className="hint">{t('Loading doctors…')}</p>}
+          {doctors?.length === 0 && <p className="hint-flush">{t('No doctors work here yet.')}</p>}
           {doctors?.length > 0 && (
             <ul className="item-list">
               {doctors.map((membership) => (

@@ -10,6 +10,7 @@ import '../api/notification_api.dart';
 import '../api/token_storage.dart';
 import '../auth/current_user.dart';
 import 'push_actions.dart';
+import '../i18n/language.dart';
 
 // getToken and onTokenRefresh give the FCM registration token that sh-notification-service sends to with the
 // Firebase Admin SDK. Their replacements, register and onRegistered, give an installation id for a different kind
@@ -201,8 +202,8 @@ class PushNotifications {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'smart_health_push',
-          'Smart Health',
-          channelDescription: 'Notifications from Smart Health',
+          t('Smart Health'),
+          channelDescription: t('Notifications from Smart Health'),
           importance: Importance.max,
           priority: Priority.high,
           actions: [

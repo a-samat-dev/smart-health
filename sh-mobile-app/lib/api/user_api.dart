@@ -30,6 +30,10 @@ class UserApi {
         'dateOfBirth': dateOfBirth == null ? null : DateFormat('yyyy-MM-dd').format(dateOfBirth),
       }));
 
+  /// language is EN or RU; returns your updated profile.
+  static Future<User> updateLanguage(String language) async =>
+      User.fromJson(await _client.request('PUT', '$_ownUserPath/language', body: {'language': language}));
+
   /// Any user's picture; fails with status 404 when they have none.
   static Future<Uint8List> getProfilePicture(String userId) => _client.download(_picturePath(userId));
 

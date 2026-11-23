@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -48,7 +49,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Sign in')),
+        appBar: AppBar(title: Text(t('Sign in')), actions: const [LanguageButton()]),
         body: Form(
           key: _form,
           child: AutofillGroup(
@@ -56,23 +57,23 @@ class _SignInScreenState extends State<SignInScreen> {
               children: [
                 TextFormField(
                   controller: _email,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(labelText: t('Email')),
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,
-                  validator: (value) => value!.trim().isEmpty ? 'Enter your email' : null,
+                  validator: (value) => value!.trim().isEmpty ? t('Enter your email') : null,
                 ),
                 TextFormField(
                   controller: _password,
-                  decoration: const InputDecoration(labelText: 'Password'),
+                  decoration: InputDecoration(labelText: t('Password')),
                   obscureText: true,
                   autofillHints: const [AutofillHints.password],
                   onFieldSubmitted: (_) => _submit(),
-                  validator: (value) => value!.isEmpty ? 'Enter your password' : null,
+                  validator: (value) => value!.isEmpty ? t('Enter your password') : null,
                 ),
                 ErrorMessage(_error),
-                FilledButton(onPressed: _submitting ? null : _submit, child: Text(_submitting ? 'Signing in…' : 'Sign in')),
-                TextButton(onPressed: () => context.pushReplacement('/sign-up'), child: const Text('No account yet? Sign up')),
+                FilledButton(onPressed: _submitting ? null : _submit, child: Text(_submitting ? t('Signing in…') : t('Sign in'))),
+                TextButton(onPressed: () => context.pushReplacement('/sign-up'), child: Text(t('No account yet? Sign up'))),
               ],
             ),
           ),

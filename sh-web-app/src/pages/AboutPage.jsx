@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { t } from '../i18n';
 
 const VALUES = [
   ['Trusted doctors', 'Every doctor shows their license, and an administrator approves them before patients can book.'],
@@ -12,37 +13,36 @@ export default function AboutPage() {
   return (
     <div className="about">
       <section className="about-hero">
-        <span className="eyebrow">About us</span>
-        <h1>Care from trusted doctors, on your schedule</h1>
+        <span className="eyebrow">{t('About us')}</span>
+        <h1>{t('Care from trusted doctors, on your schedule')}</h1>
         <p className="hero-lead">
-          Smart Health connects patients with doctors and clinics: find the right specialist, check their credentials
-          and reviews, book a visit in minutes, and keep the record of every visit.
+          {t('Smart Health connects patients with doctors and clinics: find the right specialist, check their credentials and reviews, book a visit in minutes, and keep the record of every visit.')}
         </p>
         <div className="actions">
-          <Link to="/doctors" className="button">Find a doctor</Link>
-          <Link to="/clinics" className="button button-secondary">Browse clinics</Link>
+          <Link to="/doctors" className="button">{t('Find a doctor')}</Link>
+          <Link to="/clinics" className="button button-secondary">{t('Browse clinics')}</Link>
         </div>
       </section>
 
-      <section className="about-grid" aria-label="What we offer">
+      <section className="about-grid" aria-label={t('What we offer')}>
         {VALUES.map(([title, text]) => (
           <article key={title} className="feature">
-            <h2 className="feature-title">{title}</h2>
-            <p className="feature-text">{text}</p>
+            <h2 className="feature-title">{t(title)}</h2>
+            <p className="feature-text">{t(text)}</p>
           </article>
         ))}
       </section>
 
       <section className="card" id="contact" aria-labelledby="contact-heading">
-        <h2 id="contact-heading">Help &amp; Support</h2>
+        <h2 id="contact-heading">{t('Help & Support')}</h2>
         <dl className="details">
-          <dt>Patients</dt>
-          <dd>Questions about a booking: open it under Appointments, or contact the doctor or clinic from their page.</dd>
-          <dt>Doctors</dt>
-          <dd>Register from your profile; an administrator checks your license and approves you, usually within a day.</dd>
-          <dt>Clinics</dt>
-          <dd>Register a clinic from the Clinics page; once approved, invite doctors or accept their requests to join.</dd>
-          <dt>Email</dt>
+          <dt>{t('Patients')}</dt>
+          <dd>{t('Questions about a booking: open it under Appointments, or contact the doctor or clinic from their page.')}</dd>
+          <dt>{t('Doctors')}</dt>
+          <dd>{t('Register from your profile; an administrator checks your license and approves you, usually within a day.')}</dd>
+          <dt>{t('Clinics')}</dt>
+          <dd>{t('Register a clinic from the Clinics page; once approved, invite doctors or accept their requests to join.')}</dd>
+          <dt>{t('Email')}</dt>
           <dd><a href="mailto:support@smarthealth.example">support@smarthealth.example</a></dd>
         </dl>
       </section>

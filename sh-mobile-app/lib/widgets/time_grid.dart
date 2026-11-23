@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../theme.dart';
 import '../utils/dates.dart';
+import '../i18n/language.dart';
 
 const _defaultFirstHour = 8;
 const _defaultLastHour = 18;
@@ -319,7 +320,7 @@ class MonthGrid extends StatelessWidget {
                       maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 10, color: item.color)),
                 ),
               if (dayItems.length > _itemsPerDay)
-                Text('+${dayItems.length - _itemsPerDay} more',
+                Text(t('+{count} more', {'count': dayItems.length - _itemsPerDay}),
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
             ],
           ),

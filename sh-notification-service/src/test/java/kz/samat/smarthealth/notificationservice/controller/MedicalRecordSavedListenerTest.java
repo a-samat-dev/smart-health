@@ -3,10 +3,13 @@ package kz.samat.smarthealth.notificationservice.controller;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 import kz.samat.smarthealth.notificationservice.TestcontainersConfig;
 import kz.samat.smarthealth.notificationservice.config.RabbitMqConfig;
+import kz.samat.smarthealth.notificationservice.service.UserClient;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
@@ -16,10 +19,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static kz.samat.smarthealth.notificationservice.controller.NotificationController.USER_ID_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -36,6 +42,14 @@ class MedicalRecordSavedListenerTest {
 
     @Autowired
     private RabbitTemplate rabbitTemplate;
+
+    @MockitoBean
+    private UserClient userClient;
+
+    @BeforeEach
+    void patientReadsEnglish() {
+        when(userClient.getLocale(any())).thenReturn(Locale.ENGLISH);
+    }
 
     private void sendRecord(String json) {
         Message message = MessageBuilder.withBody(json.getBytes(StandardCharsets.UTF_8))

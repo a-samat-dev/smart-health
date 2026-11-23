@@ -7,6 +7,7 @@ import CountrySelect from './CountrySelect';
 import ErrorMessage from './ErrorMessage';
 import FormField from './FormField';
 import PhoneInput from './PhoneInput';
+import { t } from '../i18n';
 
 const EMPTY_FORM = {
   licenseNumber: '',
@@ -89,11 +90,11 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
     event.preventDefault();
     // The browser checks the other fields; these choices are buttons, so they are checked here.
     if (form.specializationIds.length === 0) {
-      setError({ message: 'Choose at least one specialization.' });
+      setError({ message: t('Choose at least one specialization.') });
       return;
     }
     if (form.daysOff.length === DAYS_OF_WEEK.length) {
-      setError({ message: 'Leave at least one working day.' });
+      setError({ message: t('Leave at least one working day.') });
       return;
     }
     setSubmitting(true);
@@ -109,12 +110,12 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
   return (
     <form className="form" onSubmit={handleSubmit}>
       <fieldset className="fieldset">
-        <legend>License</legend>
-        <FormField label="License number" name="licenseNumber" required maxLength={50}
+        <legend>{t('License')}</legend>
+        <FormField label={t('License number')} name="licenseNumber" required maxLength={50}
                    value={form.licenseNumber} onChange={update} />
         <label className="field">
           <span className="field-label">
-            {doctor ? 'Replace the license file (PDF, optional)' : 'License file (PDF, at most 10 MB)'}
+            {doctor ? t('Replace the license file (PDF, optional)') : t('License file (PDF, at most 10 MB)')}
           </span>
           <input className="field-input" type="file" accept="application/pdf" required={!doctor}
                  onChange={(event) => setLicenseFile(event.target.files[0] ?? null)} />
@@ -122,20 +123,20 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
       </fieldset>
 
       <fieldset className="fieldset">
-        <legend>Specializations</legend>
+        <legend>{t('Specializations')}</legend>
         <div className="chips">
           {specializations.map((specialization) => (
             <button key={specialization.id} type="button" className="chip"
                     aria-pressed={form.specializationIds.includes(specialization.id)}
                     onClick={() => setForm({ ...form, specializationIds: toggle(form.specializationIds, specialization.id) })}>
-              {specialization.name}
+              {t(specialization.name)}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="fieldset">
-        <legend>Practice address</legend>
+        <legend>{t('Practice address')}</legend>
         <div className="form-row">
           <CountrySelect countries={locations?.countries ?? []} value={form.country} required
                          onChange={(country) => setForm({ ...form, country: country?.name ?? '', city: '' })} />
@@ -143,30 +144,30 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
                      onChange={(city) => setForm({ ...form, city })} />
         </div>
         <div className="form-row form-row-wide-first">
-          <FormField label="Street" name="street" autoComplete="address-line1" required maxLength={200}
+          <FormField label={t('Street')} name="street" autoComplete="address-line1" required maxLength={200}
                      value={form.street} onChange={update} />
-          <FormField label="House number" name="houseNumber" required maxLength={20}
+          <FormField label={t('House number')} name="houseNumber" required maxLength={20}
                      value={form.houseNumber} onChange={update} />
         </div>
-        <FormField label="Contact email" name="contactEmail" type="email" required maxLength={255}
+        <FormField label={t('Contact email')} name="contactEmail" type="email" required maxLength={255}
                    value={form.contactEmail} onChange={update} />
-        <PhoneInput label="Contact phone" required value={form.contactPhone} defaultCountry={countryCode}
+        <PhoneInput label={t('Contact phone')} required value={form.contactPhone} defaultCountry={countryCode}
                     onChange={(contactPhone) => setForm((current) => ({ ...current, contactPhone }))} />
       </fieldset>
 
       <fieldset className="fieldset">
-        <legend>Working hours</legend>
+        <legend>{t('Working hours')}</legend>
         <div className="form-row">
-          <FormField label="From" name="workStart" type="time" required value={form.workStart} onChange={update} />
-          <FormField label="To" name="workEnd" type="time" required value={form.workEnd} onChange={update} />
+          <FormField label={t('From')} name="workStart" type="time" required value={form.workStart} onChange={update} />
+          <FormField label={t('To')} name="workEnd" type="time" required value={form.workEnd} onChange={update} />
         </div>
         <label className="field">
-          <span className="field-label">Time zone</span>
+          <span className="field-label">{t('Time zone')}</span>
           <select className="field-input" name="timeZone" value={form.timeZone} onChange={update}>
             {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
           </select>
         </label>
-        <span className="field-label">Days off</span>
+        <span className="field-label">{t('Days off')}</span>
         <div className="chips">
           {DAYS_OF_WEEK.map((day) => (
             <button key={day} type="button" className="chip" aria-pressed={form.daysOff.includes(day)}
@@ -182,7 +183,7 @@ export default function DoctorForm({ doctor, submitLabel, submittingLabel, onSub
         <button type="submit" className="button" disabled={submitting}>{submitting ? submittingLabel : submitLabel}</button>
         {onCancel && (
           <button type="button" className="button button-secondary" disabled={submitting} onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
         )}
       </div>

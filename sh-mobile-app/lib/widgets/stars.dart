@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../i18n/language.dart';
 
 const _starColor = Color(0xFFF5A623);
 
@@ -16,10 +17,12 @@ class Stars extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = this.value;
     if (value == null) {
-      return const Text('No ratings yet', style: TextStyle(color: AppColors.muted));
+      return Text(t('No ratings yet'), style: TextStyle(color: AppColors.muted));
     }
     return Semantics(
-      label: 'Rated ${value.toStringAsFixed(1)} out of 5${count == null ? '' : ' by $count'}',
+      label: count == null
+          ? t('Rated {value} out of 5', {'value': value.toStringAsFixed(1)})
+          : t('Rated {value} out of 5 by {count}', {'value': value.toStringAsFixed(1), 'count': count}),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -60,7 +63,7 @@ class StarInput extends StatelessWidget {
           ),
           for (var star = 1; star <= 5; star++)
             IconButton(
-              tooltip: '$star star${star > 1 ? 's' : ''}',
+              tooltip: plural(star, '{count} star', '{count} stars'),
               icon: Icon((value ?? 0) >= star ? Icons.star_rounded : Icons.star_outline_rounded, color: _starColor, size: 32),
               onPressed: () => onChanged(star),
             ),

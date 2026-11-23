@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { authApi } from '../api/authApi';
 import { tokenStorage } from '../api/tokenStorage';
 import { userApi } from '../api/userApi';
+import { currentLanguage, fromApiLanguage, toApiLanguage } from '../i18n';
+import { useLanguage } from '../i18n/I18nProvider';
 
 const AuthContext = createContext(null);
 
@@ -11,6 +13,7 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   // Whether the user logged out on purpose, rather than their session running out.
   const [signedOut, setSignedOut] = useState(false);
+  const { setLanguage } = useLanguage();
 
   useEffect(() => {
     const update = () => setAuthenticated(tokenStorage.hasTokens());
@@ -25,11 +28,14 @@ export function AuthProvider({ children }) {
 
   const reloadProfile = useCallback(async () => {
     try {
-      setProfile(await userApi.getProfile());
+      const loaded = await userApi.getProfile();
+      setProfile(loaded);
+      // The account's language wins over this device's, so it follows the user to every device.
+      if (loaded.language) setLanguage(fromApiLanguage(loaded.language));
     } catch {
       // The menu falls back to what it can show without the profile.
     }
-  }, []);
+  }, [setLanguage]);
 
   useEffect(() => {
     setProfile(null);
@@ -50,9 +56,17 @@ export function AuthProvider({ children }) {
 
     // Creates the account, then signs in with it.
     signUp: async (account) => {
-      await authApi.createUser(account);
+      await authApi.createUser({ ...account, language: toApiLanguage(currentLanguage()) });
       tokenStorage.save(await authApi.createSession({ email: account.email, password: account.password }));
       setSignedOut(false);
+    },
+
+    // Shows the app in the language and, when signed in, keeps it on the account.
+    changeLanguage: async (language) => {
+      setLanguage(language);
+      if (tokenStorage.hasTokens()) {
+        setProfile(await userApi.updateLanguage(toApiLanguage(language)));
+      }
     },
 
     signIn: async (credentials) => {
@@ -70,7 +84,7 @@ export function AuthProvider({ children }) {
       setSignedOut(true);
       tokenStorage.clear();
     },
-  }), [isAuthenticated, signedOut, profile, reloadProfile]);
+  }), [isAuthenticated, signedOut, profile, reloadProfile, setLanguage]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

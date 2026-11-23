@@ -7,6 +7,7 @@ import '../utils/paged_list.dart';
 import '../widgets/common.dart';
 import '../widgets/status_badge.dart';
 import 'clinics_screen.dart';
+import '../i18n/language.dart';
 
 /// The clinics you manage, whatever their status, and registering another.
 class MyClinicsScreen extends StatefulWidget {
@@ -28,14 +29,14 @@ class _MyClinicsScreenState extends State<MyClinicsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('My clinics')),
+        appBar: AppBar(title: Text(t('My clinics'))),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () async {
             await context.push('/clinics/new');
             _list.reload();
           },
           icon: const Icon(Icons.add),
-          label: const Text('Register a clinic'),
+          label: Text(t('Register a clinic')),
         ),
         body: ListenableBuilder(
           listenable: _list,
@@ -44,18 +45,18 @@ class _MyClinicsScreenState extends State<MyClinicsScreen> {
             return PageBody(
               onRefresh: _list.reload,
               children: [
-                const Hint('Clinics you manage: their profile, doctors and requests to join', padding: EdgeInsets.zero),
+                Hint(t('Clinics you manage: their profile, doctors and requests to join'), padding: EdgeInsets.zero),
                 ErrorMessage(_list.error),
-                if (items == null && _list.error == null) const Hint('Loading your clinics…'),
+                if (items == null && _list.error == null) Hint(t('Loading your clinics…')),
                 if (items != null && items.isEmpty)
-                  const EmptyState('You do not manage any clinics.',
-                      hint: 'Register one: an administrator approves it, and then you can invite doctors.'),
+                  EmptyState(t('You do not manage any clinics.'),
+                      hint: t('Register one: an administrator approves it, and then you can invite doctors.')),
                 for (final clinic in items ?? const <Clinic>[])
                   Card(
                     child: ListTile(
                       leading: ClinicMark(clinic.name, size: 40),
                       title: Text(clinic.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${clinic.address.city} · ${clinic.doctorCount} ${clinic.doctorCount == 1 ? 'doctor' : 'doctors'}'),
+                      subtitle: Text('${clinic.address.city} · ${plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}'),
                       trailing: StatusBadge(clinic.status),
                       onTap: () => context.push('/clinics/${clinic.id}'),
                     ),

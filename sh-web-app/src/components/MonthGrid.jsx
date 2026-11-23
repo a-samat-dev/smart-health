@@ -1,4 +1,5 @@
-import { addDays, isSameDay, startOfWeek } from '../utils/dates';
+import { addDays, formatDatePart, isSameDay, startOfWeek } from '../utils/dates';
+import { t } from '../i18n';
 
 const ITEMS_PER_DAY = 3;
 const WEEKS = 6;
@@ -16,7 +17,7 @@ export default function MonthGrid({ month, items, onSelectDay }) {
     <div className="month-grid">
       {days.slice(0, 7).map((day) => (
         <div key={`head-${day.getDay()}`} className="month-grid-weekday">
-          {day.toLocaleDateString([], { weekday: 'short' })}
+          {formatDatePart(day, { weekday: 'short' })}
         </div>
       ))}
       {days.map((day) => {
@@ -27,7 +28,7 @@ export default function MonthGrid({ month, items, onSelectDay }) {
         return (
           <div key={day.toISOString()} className={classes.join(' ')}>
             <button type="button" className="month-grid-date" onClick={() => onSelectDay(day)}
-                    aria-label={day.toLocaleDateString([], { dateStyle: 'full' })}>
+                    aria-label={formatDatePart(day, { dateStyle: 'full' })}>
               {day.getDate()}
             </button>
             {dayItems.slice(0, ITEMS_PER_DAY).map((item) => (
@@ -38,7 +39,7 @@ export default function MonthGrid({ month, items, onSelectDay }) {
             ))}
             {dayItems.length > ITEMS_PER_DAY && (
               <button type="button" className="month-grid-more" onClick={() => onSelectDay(day)}>
-                +{dayItems.length - ITEMS_PER_DAY} more
+                {t('+{count} more', { count: dayItems.length - ITEMS_PER_DAY })}
               </button>
             )}
           </div>

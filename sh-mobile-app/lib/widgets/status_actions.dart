@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'common.dart';
+import '../i18n/language.dart';
 
 /// For administrators: the buttons that change a doctor's or clinic's status. A new one is activated or rejected, an
 /// active one deactivated, and a deactivated one reactivated. onSetStatus(status) saves the change.
@@ -46,13 +47,13 @@ class _StatusActionsState extends State<StatusActions> {
             if (status != 'ACTIVE')
               FilledButton(
                 onPressed: _busy ? null : () => _change('ACTIVE'),
-                child: Text(status == 'PENDING' ? 'Activate' : 'Reactivate'),
+                child: Text(status == 'PENDING' ? t('Activate') : t('Reactivate')),
               ),
             if (status != 'INACTIVE')
               OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: AppColors.errorText),
                 onPressed: _busy ? null : () => _change('INACTIVE'),
-                child: Text(status == 'PENDING' ? 'Reject' : 'Deactivate'),
+                child: Text(status == 'PENDING' ? t('Reject') : t('Deactivate')),
               ),
           ],
         ),

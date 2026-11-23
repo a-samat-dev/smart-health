@@ -15,6 +15,7 @@ import '../utils/time_zones.dart';
 import '../widgets/common.dart';
 import '../widgets/time_grid.dart';
 import 'appointments_screen.dart';
+import '../i18n/language.dart';
 
 /// A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at (clinicId picks
 /// it). With rescheduleId it moves that appointment to another slot at the same place instead.
@@ -102,9 +103,12 @@ class _BookingScreenState extends State<BookingScreen> {
         '/appointments',
         extra: AppointmentFocus(
           saved.startTime,
-          '${_appointment == null ? 'Booked for' : 'Moved to'} ${formatLongDate(saved.startTime)}, '
-          '${formatTimeRange(saved.startTime, saved.endTime)}, with Dr. ${saved.doctorName}'
-          '${saved.clinicName == null ? '' : ' at ${saved.clinicName}'}.',
+          t('${_appointment == null ? 'Booked for' : 'Moved to'} {date}, {time}, with Dr. {name}${saved.clinicName == null ? '' : ' at {clinic}'}.', {
+            'date': formatLongDate(saved.startTime),
+            'time': formatTimeRange(saved.startTime, saved.endTime),
+            'name': saved.doctorName,
+            'clinic': saved.clinicName,
+          }),
         ),
       );
     }
@@ -119,11 +123,11 @@ class _BookingScreenState extends State<BookingScreen> {
               key: slot.startTime.toIso8601String(),
               start: slot.startTime,
               end: slot.endTime,
-              label: isCurrent ? 'Current' : slot.available ? formatTime(slot.startTime) : 'Booked',
+              label: isCurrent ? t('Current') : slot.available ? formatTime(slot.startTime) : t('Booked'),
               color: isCurrent ? AppColors.current : slot.available ? AppColors.accent : AppColors.muted,
               background: isCurrent ? AppColors.currentSoft : slot.available ? AppColors.accentSoft : AppColors.taken,
               onTap: bookable ? () => _choose(slot) : null,
-              semanticLabel: '${formatTimeRange(slot.startTime, slot.endTime)}${slot.available ? ', free' : ', booked'}',
+              semanticLabel: '${formatTimeRange(slot.startTime, slot.endTime)}, ${slot.available ? t('free') : t('booked')}',
             );
           }(),
       ];
@@ -133,10 +137,10 @@ class _BookingScreenState extends State<BookingScreen> {
     final doctor = _doctor;
     if (doctor == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Book an appointment')),
+        appBar: AppBar(title: Text(t('Book an appointment'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
-          child: _loadError == null ? const Hint("Loading the doctor's schedule…") : ErrorMessage(_loadError),
+          child: _loadError == null ? Hint(t("Loading the doctor's schedule…")) : ErrorMessage(_loadError),
         ),
       );
     }
@@ -151,14 +155,13 @@ class _BookingScreenState extends State<BookingScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isOwnSchedule
-            ? 'Your schedule'
-            : '${_appointment == null ? 'Book' : 'Reschedule with'} Dr. ${doctor.fullName}'),
+            ? t('Your schedule')
+            : '${_appointment == null ? t('Book with') : t('Reschedule with')} ${t('Dr. {name}', {'name': doctor.fullName})}'),
       ),
       body: PageBody(
         onRefresh: _loadSlots,
         children: [
-          Hint('${doctor.specializations.map((s) => s.name).join(', ')} · ${clinic == null ? '' : '${clinic.clinicName}, '}'
-              '${address.street} ${address.houseNumber}, ${address.city}', padding: EdgeInsets.zero),
+          Hint('${doctor.specializations.map((s) => s.name).join(', ')} · ${clinic == null ? '' : '${clinic.clinicName}, '}${address.street} ${address.houseNumber}, ${address.city}', padding: EdgeInsets.zero),
           if (_clinics.isNotEmpty)
             Wrap(
               spacing: 8,
@@ -166,7 +169,7 @@ class _BookingScreenState extends State<BookingScreen> {
               children: [
                 for (final option in _appointment != null ? [clinic] : [null, ..._clinics])
                   ChoiceChip(
-                    label: Text(option == null ? 'Own practice · ${doctor.address.city}' : '${option.clinicName} · ${option.clinicAddress.city}'),
+                    label: Text(option == null ? '${t('Own practice')} · ${doctor.address.city}' : '${option.clinicName} · ${option.clinicAddress.city}'),
                     selected: option?.clinicId == _clinicId,
                     onSelected: _appointment != null
                         ? null
@@ -179,14 +182,14 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
           Row(
             children: [
-              OutlinedButton(onPressed: () => _showWeek(startOfWeek(DateTime.now())), child: const Text('This week')),
+              OutlinedButton(onPressed: () => _showWeek(startOfWeek(DateTime.now())), child: Text(t('This week'))),
               IconButton(
-                tooltip: 'Previous week',
+                tooltip: t('Previous week'),
                 icon: const Icon(Icons.chevron_left),
                 onPressed: isCurrentWeek ? null : () => _showWeek(addDays(_weekStart, -7)),
               ),
               IconButton(
-                tooltip: 'Next week',
+                tooltip: t('Next week'),
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => _showWeek(addDays(_weekStart, 7)),
               ),
@@ -197,10 +200,10 @@ class _BookingScreenState extends State<BookingScreen> {
             ],
           ),
           if (timeZone != deviceTimeZone)
-            Hint('Times are in your time zone, $deviceTimeZone. The doctor works $hours in $timeZone there.',
+            Hint(t('Times are in your time zone, {zone}. The doctor works {hours} in {placeZone} there.', {'zone': deviceTimeZone, 'hours': hours, 'placeZone': timeZone}),
                 padding: EdgeInsets.zero),
           Hint(
-            _isOwnSchedule ? 'This is your own schedule. Patients book these slots.' : 'Tap a free slot to book it.',
+            _isOwnSchedule ? t('This is your own schedule. Patients book these slots.') : t('Tap a free slot to book it.'),
             padding: EdgeInsets.zero,
           ),
           ErrorMessage(_slotsError),
@@ -209,10 +212,10 @@ class _BookingScreenState extends State<BookingScreen> {
             items: items,
             // A day off shows as such unless the doctor still has slots on it, from an earlier schedule.
             dayNote: (day) =>
-                daysOff.contains(dayOfWeek(day)) && !items.any((item) => isSameDay(item.start, day)) ? 'Day off' : null,
+                daysOff.contains(dayOfWeek(day)) && !items.any((item) => isSameDay(item.start, day)) ? t('Day off') : null,
           ),
-          if (_slots?.isEmpty ?? false) const EmptyState('No free slots this week. Try the next one.'),
-          if (_slots == null && _slotsError == null) const Hint('Loading slots…'),
+          if (_slots?.isEmpty ?? false) EmptyState(t('No free slots this week. Try the next one.')),
+          if (_slots == null && _slotsError == null) Hint(t('Loading slots…')),
         ],
       ),
     );
@@ -293,35 +296,35 @@ class _BookingSheetState extends State<_BookingSheet> {
                 style: const TextStyle(fontSize: 18, color: AppColors.primary, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             if (widget.appointment != null)
-              Hint(widget.appointment!.specializationName)
+              Hint(t(widget.appointment!.specializationName))
             else if (doctor.specializations.length > 1)
               DropdownButtonFormField<int>(
                 initialValue: _specializationId,
-                decoration: const InputDecoration(labelText: 'Specialization'),
-                items: [for (final s in doctor.specializations) DropdownMenuItem(value: s.id, child: Text(s.name))],
+                decoration: InputDecoration(labelText: t('Specialization')),
+                items: [for (final s in doctor.specializations) DropdownMenuItem(value: s.id, child: Text(t(s.name)))],
                 onChanged: (value) => setState(() => _specializationId = value),
               )
             else
-              Hint(doctor.specializations.firstOrNull?.name ?? ''),
+              Hint(t(doctor.specializations.firstOrNull?.name ?? '')),
             const SizedBox(height: 12),
             TextField(
               controller: _notes,
               minLines: 3,
               maxLines: 5,
               maxLength: 1000,
-              decoration: const InputDecoration(
-                labelText: 'Notes for the doctor (optional)',
-                hintText: 'Symptoms, questions, anything the doctor should know',
+              decoration: InputDecoration(
+                labelText: t('Notes for the doctor (optional)'),
+                hintText: t('Symptoms, questions, anything the doctor should know'),
                 alignLabelWithHint: true,
               ),
             ),
             ErrorMessage(_error),
             FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Saving…' : widget.appointment == null ? 'Book appointment' : 'Move appointment'),
+              child: Text(_saving ? t('Saving…') : widget.appointment == null ? t('Book appointment') : t('Move appointment')),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(t('Cancel'))),
           ],
         ),
       ),

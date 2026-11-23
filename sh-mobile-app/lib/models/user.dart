@@ -11,6 +11,7 @@ class User {
     required this.roles,
     required this.hasProfilePicture,
     required this.createdAt,
+    this.language = 'RU',
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -24,6 +25,7 @@ class User {
         roles: (json['roles'] as List<dynamic>? ?? const []).cast<String>(),
         hasProfilePicture: json['hasProfilePicture'] as bool? ?? false,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+        language: json['language'] as String? ?? 'RU',
       );
 
   final String id;
@@ -41,6 +43,9 @@ class User {
   final bool hasProfilePicture;
   final DateTime createdAt;
 
+  /// EN or RU: the language of the app and of the user's notifications.
+  final String language;
+
   bool get isClinicAdmin => roles.contains('CLINIC_ADMIN');
 
   bool get isAdmin => roles.contains('ADMIN');
@@ -56,5 +61,6 @@ class User {
         roles: roles,
         hasProfilePicture: false,
         createdAt: createdAt,
+        language: language,
       );
 }

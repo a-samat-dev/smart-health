@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/medical_record_api.dart';
 import '../models/medical_record.dart';
 import 'common.dart';
+import '../i18n/language.dart';
 
 /// The patient can consent here as well as on the push, and both participants can read the result.
 class MedicalRecordAnalysisView extends StatefulWidget {
@@ -113,28 +114,28 @@ class _MedicalRecordAnalysisViewState extends State<MedicalRecordAnalysisView> {
       children: [
         if (text != null) SelectableText(text),
         if (_analysis?.status == 'REQUESTED')
-          const Hint('Analyzing the recommendation. We will notify you when it is ready.')
+          Hint(t('Analyzing the recommendation. We will notify you when it is ready.'))
         else if (_loading)
-          const Hint('Loading analysis…')
+          Hint(t('Loading analysis…'))
         else if (widget.record?.recommendation == null)
-          const Hint('Available once the doctor writes a recommendation.')
+          Hint(t('Available once the doctor writes a recommendation.'))
         else if (widget.isPatient && text == null && !_declined) ...[
-          const Text('You got recommendations from a doctor, do you want us to analyze it?'),
-          const Hint('Your doctor’s recommendation will be sent to OpenAI. Reminders follow the instructions in it.'),
+          Text(t('You got recommendations from a doctor, do you want us to analyze it?')),
+          Hint(t('Your doctor’s recommendation will be sent to OpenAI. Reminders follow the instructions in it.')),
           Wrap(
             spacing: 12,
             children: [
-              FilledButton(onPressed: _requesting ? null : _request, child: Text(_requesting ? 'Requesting…' : 'Yes')),
+              FilledButton(onPressed: _requesting ? null : _request, child: Text(_requesting ? t('Requesting…') : t('Yes'))),
               TextButton(
                 onPressed: _requesting ? null : () => setState(() => _declined = true),
-                child: const Text('No'),
+                child: Text(t('No')),
               ),
             ],
           ),
         ] else if (text == null)
-          const Hint('No AI analysis requested.'),
+          Hint(t('No AI analysis requested.')),
         ErrorMessage(_error),
-        if (_error != null) TextButton(onPressed: _load, child: const Text('Retry')),
+        if (_error != null) TextButton(onPressed: _load, child: Text(t('Retry'))),
       ],
     );
   }

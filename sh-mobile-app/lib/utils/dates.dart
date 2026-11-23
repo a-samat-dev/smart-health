@@ -20,8 +20,13 @@ bool isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month
 /// MONDAY to SUNDAY, the names the API uses for days of the week.
 String dayOfWeek(DateTime date) => daysOfWeek[date.weekday - 1];
 
-/// Such as "Monday" for MONDAY.
-String formatDayOfWeek(String day) => day[0] + day.substring(1).toLowerCase();
+/// Such as "Monday" for MONDAY, or "Mon" when short, in the app's language.
+String formatDayOfWeek(String day, {bool short = false}) {
+  // 5 January 2026 was a Monday.
+  final date = DateTime(2026, 1, 5 + daysOfWeek.indexOf(day));
+  final name = (short ? DateFormat.E() : DateFormat.EEEE()).format(date);
+  return name[0].toUpperCase() + name.substring(1);
+}
 
 String formatTime(DateTime date) => DateFormat.jm().format(date);
 

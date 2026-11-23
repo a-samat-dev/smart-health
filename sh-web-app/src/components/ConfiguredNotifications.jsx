@@ -4,11 +4,12 @@ import { appointmentApi } from '../api/appointmentApi';
 import { notificationApi } from '../api/notificationApi';
 import { usePagedList } from '../utils/usePagedList';
 import { groupReminders } from '../utils/reminders';
+import { formatDateTime } from '../utils/dates';
 import Dialog from './Dialog';
 import ErrorMessage from './ErrorMessage';
 import ReminderEditor from './ReminderEditor';
+import { currentLocale, t } from '../i18n';
 
-const formatWhen = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function AppointmentHeading({ id }) {
   const [appointment, setAppointment] = useState(null);
@@ -19,8 +20,8 @@ function AppointmentHeading({ id }) {
     return () => { current = false; };
   }, [id]);
   return <div className="notification-group-heading">
-    <h2>{appointment ? `${appointment.specializationName} · Dr. ${appointment.doctorName} · ${new Date(appointment.startTime).toLocaleDateString()}` : 'Appointment'}</h2>
-    <Link to={`/visits/${id}`}>Open medical record</Link>
+    <h2>{appointment ? `${t(appointment.specializationName)} · ${t('Dr. {name}', { name: appointment.doctorName })} · ${new Date(appointment.startTime).toLocaleDateString(currentLocale())}` : t('Appointment')}</h2>
+    <Link to={`/visits/${id}`}>{t('Open medical record')}</Link>
   </div>;
 }
 
@@ -65,11 +66,11 @@ export default function ConfiguredNotifications() {
       <div className="item-main">
         <p className="item-title">{item.title}</p>
         <p className="feedback-text">{item.message}</p>
-        <p className="item-meta">{formatWhen(item.scheduledAt)}{item.seriesId ? ' · Repeating series' : ''}</p>
-        {!grouped && item.appointmentId && <Link to={`/visits/${item.appointmentId}`}>Open medical record</Link>}
+        <p className="item-meta">{formatDateTime(item.scheduledAt)}{item.seriesId ? ` · ${t('Repeating series')}` : ''}</p>
+        {!grouped && item.appointmentId && <Link to={`/visits/${item.appointmentId}`}>{t('Open medical record')}</Link>}
         <div className="notification-actions">
-          <button type="button" className="link-button" onClick={() => choose(item, false)}>Edit</button>
-          <button type="button" className="link-button link-button-danger" onClick={() => choose(item, true)}>Delete</button>
+          <button type="button" className="link-button" onClick={() => choose(item, false)}>{t('Edit')}</button>
+          <button type="button" className="link-button link-button-danger" onClick={() => choose(item, true)}>{t('Delete')}</button>
         </div>
       </div>
     </li>;
@@ -77,36 +78,36 @@ export default function ConfiguredNotifications() {
 
   return <>
     <div className="reminder-toolbar">
-      <button type="button" className="button" onClick={() => setEditor({ notification: null, scope: 'ONE' })}>New notification</button>
-      <label className="field-inline"><input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} /> Group by appointment</label>
+      <button type="button" className="button" onClick={() => setEditor({ notification: null, scope: 'ONE' })}>{t('New notification')}</button>
+      <label className="field-inline"><input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} /> {t('Group by appointment')}</label>
     </div>
-    <p className="hint">Upcoming reminders. Times use your browser’s time zone. Delivered notifications stay in the inbox.</p>
+    <p className="hint">{t('Upcoming reminders. Times use your browser’s time zone. Delivered notifications stay in the inbox.')}</p>
     <ErrorMessage error={list.error ?? error} />
-    {!list.items && !list.error && <p className="hint">Loading configured notifications…</p>}
-    {list.items?.length === 0 && <div className="empty-state"><p>No configured notifications.</p>
-      <p className="hint-flush">Create a reminder or analyze a doctor’s recommendation.</p></div>}
+    {!list.items && !list.error && <p className="hint">{t('Loading configured notifications…')}</p>}
+    {list.items?.length === 0 && <div className="empty-state"><p>{t('No configured notifications.')}</p>
+      <p className="hint-flush">{t('Create a reminder or analyze a doctor’s recommendation.')}</p></div>}
     {grouped ? groupReminders(list.items ?? []).map((group) => <div className="notification-group" key={group.appointmentId ?? 'personal'}>
-      {group.appointmentId ? <AppointmentHeading id={group.appointmentId} /> : <h2>Personal notifications</h2>}
+      {group.appointmentId ? <AppointmentHeading id={group.appointmentId} /> : <h2>{t('Personal notifications')}</h2>}
       <ul className="item-list">{group.notifications.map(notification)}</ul>
     </div>) : <ul className="item-list">{list.items?.map(notification)}</ul>}
     {list.hasMore && <div className="pager"><button type="button" className="button button-secondary" disabled={list.loadingMore} onClick={list.loadMore}>
-      {list.loadingMore ? 'Loading…' : 'Load more'}</button></div>}
-    <Dialog open={editor != null} title={editor?.notification ? 'Edit notification' : 'New notification'} onClose={() => setEditor(null)}>
+      {list.loadingMore ? t('Loading…') : t('Load more')}</button></div>}
+    <Dialog open={editor != null} title={editor?.notification ? t('Edit notification') : t('New notification')} onClose={() => setEditor(null)}>
       {editor && <ReminderEditor notification={editor.notification} scope={editor.scope} onClose={() => setEditor(null)}
         onSaved={() => { setEditor(null); setVersion((value) => value + 1); }} />}
     </Dialog>
-    <Dialog open={choice != null} title={choice?.remove ? 'Delete one notification or the series?' : 'Edit one notification or the series?'} onClose={() => setChoice(null)}>
+    <Dialog open={choice != null} title={choice?.remove ? t('Delete one notification or the series?') : t('Edit one notification or the series?')} onClose={() => setChoice(null)}>
       {choice && <div className="form">
-        <button type="button" className="button button-secondary" onClick={() => applyChoice(choice, 'ONE')}>Only this notification</button>
-        <button type="button" className="button button-secondary" onClick={() => applyChoice(choice, 'SERIES')}>All remaining in this series</button>
-        <button type="button" className="link-button" onClick={() => setChoice(null)}>Cancel</button>
+        <button type="button" className="button button-secondary" onClick={() => applyChoice(choice, 'ONE')}>{t('Only this notification')}</button>
+        <button type="button" className="button button-secondary" onClick={() => applyChoice(choice, 'SERIES')}>{t('All remaining in this series')}</button>
+        <button type="button" className="link-button" onClick={() => setChoice(null)}>{t('Cancel')}</button>
       </div>}
     </Dialog>
-    <Dialog open={deletion != null} title="Delete notification?" onClose={() => { if (!deleting) setDeletion(null); }}>
-      <p>{deletion?.scope === 'SERIES' ? 'All remaining notifications in this series will be deleted.' : 'This notification will no longer be sent.'}</p>
+    <Dialog open={deletion != null} title={t('Delete notification?')} onClose={() => { if (!deleting) setDeletion(null); }}>
+      <p>{deletion?.scope === 'SERIES' ? t('All remaining notifications in this series will be deleted.') : t('This notification will no longer be sent.')}</p>
       <div className="notification-actions">
-        <button type="button" className="button button-danger" disabled={deleting} onClick={remove}>{deleting ? 'Deleting…' : 'Delete'}</button>
-        <button type="button" className="button button-secondary" disabled={deleting} onClick={() => setDeletion(null)}>Keep it</button>
+        <button type="button" className="button button-danger" disabled={deleting} onClick={remove}>{deleting ? t('Deleting…') : t('Delete')}</button>
+        <button type="button" className="button button-secondary" disabled={deleting} onClick={() => setDeletion(null)}>{t('Keep it')}</button>
       </div>
     </Dialog>
   </>;

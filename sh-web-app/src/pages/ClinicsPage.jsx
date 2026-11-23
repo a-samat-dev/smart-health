@@ -5,6 +5,7 @@ import { feedbackApi } from '../api/feedbackApi';
 import { useAuth } from '../auth/AuthContext';
 import ErrorMessage from '../components/ErrorMessage';
 import { Stars } from '../components/StarRating';
+import { plural, t } from '../i18n';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -26,7 +27,7 @@ function ClinicCard({ clinic }) {
       <h2>{clinic.name}</h2>
       <span className="doctor-meta">{clinic.address.city}, {clinic.address.country}</span>
       {rating && <Stars value={rating.average} count={rating.count} />}
-      <span className="doctor-meta">{clinic.doctorCount} {clinic.doctorCount === 1 ? 'doctor' : 'doctors'}</span>
+      <span className="doctor-meta">{plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}</span>
     </Link>
   );
 }
@@ -66,31 +67,31 @@ export default function ClinicsPage() {
     <section className="card card-wide">
       <div className="card-header">
         <div>
-          <h1>Clinics</h1>
+          <h1>{t('Clinics')}</h1>
           <p className="hint-flush">
-            {clinics ? `${clinics.totalItems} ${clinics.totalItems === 1 ? 'clinic' : 'clinics'}` : ' '}
-            {hasRole('DOCTOR') && ' · Open a clinic to ask to join it'}
+            {clinics ? plural(clinics.totalItems, '{count} clinic', '{count} clinics') : ' '}
+            {hasRole('DOCTOR') && ` · ${t('Open a clinic to ask to join it')}`}
           </p>
         </div>
-        {!hasRole('ADMIN') && <Link to="/clinics/new" className="button button-secondary">Register a clinic</Link>}
+        {!hasRole('ADMIN') && <Link to="/clinics/new" className="button button-secondary">{t('Register a clinic')}</Link>}
       </div>
 
       <div className="filters" role="search">
         <label className="field filter-name">
-          <span className="field-label">Name</span>
-          <input className="field-input" type="search" placeholder="Search by name" value={nameDraft} maxLength={100}
+          <span className="field-label">{t('Name')}</span>
+          <input className="field-input" type="search" placeholder={t('Search by name')} value={nameDraft} maxLength={100}
                  onChange={(event) => setNameDraft(event.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">City</span>
-          <input className="field-input" type="search" placeholder="Any city" value={cityDraft} maxLength={100}
+          <span className="field-label">{t('City')}</span>
+          <input className="field-input" type="search" placeholder={t('Any city')} value={cityDraft} maxLength={100}
                  onChange={(event) => setCityDraft(event.target.value)} />
         </label>
       </div>
 
       <ErrorMessage error={error} />
-      {!clinics && !error && <p className="hint">Loading clinics…</p>}
-      {clinics?.items.length === 0 && <p className="empty-state">No clinics match.</p>}
+      {!clinics && !error && <p className="hint">{t('Loading clinics…')}</p>}
+      {clinics?.items.length === 0 && <p className="empty-state">{t('No clinics match.')}</p>}
       {clinics?.items.length > 0 && (
         <div className="clinic-grid">
           {clinics.items.map((clinic) => <ClinicCard key={clinic.id} clinic={clinic} />)}
@@ -99,11 +100,11 @@ export default function ClinicsPage() {
       {clinics?.totalPages > 1 && (
         <div className="pager">
           <button type="button" className="button button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            Previous
+            {t('Previous')}
           </button>
-          <span className="hint-flush">Page {page + 1} of {clinics.totalPages}</span>
+          <span className="hint-flush">{t('Page {page} of {total}', { page: page + 1, total: clinics.totalPages })}</span>
           <button type="button" className="button button-secondary" disabled={page + 1 >= clinics.totalPages}
-                  onClick={() => setPage(page + 1)}>Next</button>
+                  onClick={() => setPage(page + 1)}>{t('Next')}</button>
         </div>
       )}
     </section>

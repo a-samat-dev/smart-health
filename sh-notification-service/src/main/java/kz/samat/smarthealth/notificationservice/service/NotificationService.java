@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.notificationservice.service;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -17,6 +18,7 @@ import kz.samat.smarthealth.notificationservice.repository.MedicalRecordNotifica
 import kz.samat.smarthealth.notificationservice.model.entity.MedicalRecordNotificationState;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.context.MessageSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -40,6 +42,8 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final ModelMapper modelMapper;
     private final MedicalRecordNotificationStateRepository stateRepository;
+    private final UserClient userClient;
+    private final MessageSource messageSource;
 
     /** For other services: stores a notification for the user. */
     @Transactional
@@ -60,9 +64,10 @@ public class NotificationService {
         notificationRepository.cancelPending(record.id(), Instant.now());
         // Clearing a recommendation cancels its reminders but offers nothing to analyze.
         if (record.recommendation() == null || record.recommendation().isBlank()) return;
+        Locale locale = userClient.getLocale(record.clientId());
         schedule(record.clientId(), record.id(), MEDICAL_RECORD_SAVED,
-                "Your doctor has updated your medical record",
-                "You got recommendations from a doctor, do you want us to analyze it?",
+                text("notification.medical-record-saved.title", locale),
+                text("notification.medical-record-saved.message", locale),
                 record.appointmentId(), Instant.now());
     }
 
@@ -83,8 +88,9 @@ public class NotificationService {
         Instant now = Instant.now();
         notificationRepository.cancelPending(analysis.medicalRecordId(), now);
         String text = analysis.recommendation().strip();
+        Locale locale = userClient.getLocale(analysis.clientId());
         schedule(analysis.clientId(), analysis.medicalRecordId(), MEDICAL_RECORD_ANALYZED,
-                "Your medical record has been analyzed",
+                text("notification.medical-record-analyzed.title", locale),
                 text.length() <= MAX_MESSAGE_LENGTH ? text : text.substring(0, MAX_MESSAGE_LENGTH - 1) + "…",
                 analysis.appointmentId(), now);
         var groups = analysis.notifications().stream().distinct().filter(reminder -> reminder.datetime().isAfter(now))
@@ -93,11 +99,16 @@ public class NotificationService {
             UUID seriesId = reminders.size() > 1 ? UUID.randomUUID() : null;
             for (var reminder : reminders) {
                 Notification notification = schedule(analysis.clientId(), analysis.medicalRecordId(), "MEDICAL_RECORD_REMINDER",
-                        "Your doctor's reminder", reminder.text(), analysis.appointmentId(), reminder.datetime());
+                        text("notification.medical-record-reminder.title", locale), reminder.text(), analysis.appointmentId(), reminder.datetime());
                 notification.setSeriesId(seriesId);
                 notification.setTimeZone(analysis.timeZone() == null ? "UTC" : analysis.timeZone());
             }
         }
+    }
+
+    /** A notification text in the user's language, from messages.properties or messages_ru.properties. */
+    private String text(String code, Locale locale) {
+        return messageSource.getMessage(code, null, locale);
     }
 
     private MedicalRecordNotificationState lockState(UUID recordId) {

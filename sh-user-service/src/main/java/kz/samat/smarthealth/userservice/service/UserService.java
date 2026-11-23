@@ -16,6 +16,7 @@ import kz.samat.smarthealth.userservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.userservice.model.dto.ProfilePicture;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
+import kz.samat.smarthealth.userservice.model.entity.Language;
 import kz.samat.smarthealth.userservice.model.entity.Role;
 import kz.samat.smarthealth.userservice.model.entity.User;
 import kz.samat.smarthealth.userservice.model.entity.UserType;
@@ -52,6 +53,7 @@ public class UserService {
         User user = modelMapper.map(request, User.class);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setLanguage(request.getLanguage() == null ? Language.RU : request.getLanguage());
         user.getRoles().add(adminEmails().contains(email) ? Role.ADMIN : Role.PATIENT);
         // Flushing sets createdAt and updatedAt before the response is built.
         return toResponse(userRepository.saveAndFlush(user));
@@ -67,6 +69,14 @@ public class UserService {
         User user = findManagedUser(id, currentUser);
         modelMapper.map(request, user);
         // Flushing sets updatedAt before the response is built.
+        return toResponse(userRepository.saveAndFlush(user));
+    }
+
+    /** Changes only the language, so the apps can switch it without sending the whole profile. */
+    @Transactional
+    public UserResponse updateLanguage(UUID id, CurrentUser currentUser, Language language) {
+        User user = findManagedUser(id, currentUser);
+        user.setLanguage(language);
         return toResponse(userRepository.saveAndFlush(user));
     }
 

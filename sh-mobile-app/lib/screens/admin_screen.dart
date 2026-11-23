@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/file_viewer.dart';
 import '../widgets/status_actions.dart';
 import '../widgets/status_badge.dart';
+import '../i18n/language.dart';
 
 const _statuses = [('PENDING', 'Activation requests'), ('ACTIVE', 'Active'), ('INACTIVE', 'Deactivated')];
 
@@ -70,24 +71,23 @@ class _AdminScreenState extends State<AdminScreen> {
     final clinics = _clinics;
     final doctors = _doctors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Activation requests')),
+      appBar: AppBar(title: Text(t('Activation requests'))),
       body: PageBody(
         onRefresh: () => Future.wait([clinics.reload(), doctors.reload()]),
         children: [
-          const Hint(
-              'New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating '
-              'hides them; their admins or the doctor are notified either way.',
+          Hint(
+              t('New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the doctor are notified either way.'),
               padding: EdgeInsets.zero),
           SegmentedButton<String>(
-            segments: [for (final (status, label) in _statuses) ButtonSegment(value: status, label: Text(label))],
+            segments: [for (final (status, label) in _statuses) ButtonSegment(value: status, label: Text(t(label)))],
             selected: {_status},
             showSelectedIcon: false,
             onSelectionChanged: (selection) => _show(selection.first),
           ),
           _ModeratedList(
-            title: 'Clinics',
+            title: t('Clinics'),
             list: clinics,
-            emptyText: _empty[_status]!,
+            emptyText: t(_empty[_status]!),
             itemBuilder: (clinic) => _ModeratedItem(
               key: ValueKey(clinic.id),
               title: clinic.name,
@@ -105,14 +105,13 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ),
           _ModeratedList(
-            title: 'Doctors',
+            title: t('Doctors'),
             list: doctors,
-            emptyText: _empty[_status]!,
+            emptyText: t(_empty[_status]!),
             itemBuilder: (doctor) => _ModeratedItem(
               key: ValueKey(doctor.userId),
-              title: 'Dr. ${doctor.fullName}',
-              meta: '${doctor.specializations.map((s) => s.name).join(', ')} · ${doctor.address.city}, '
-                  '${doctor.address.country} · license ${doctor.licenseNumber}',
+              title: t('Dr. {name}', {'name': doctor.fullName}),
+              meta: '${doctor.specializations.map((s) => t(s.name)).join(', ')} · ${doctor.address.city}, ${doctor.address.country} · ${t('license {number}', {'number': doctor.licenseNumber})}',
               status: doctor.status,
               onOpen: () => _open('/doctors/${doctor.userId}', doctors),
               onSetStatus: (status) async {
@@ -126,7 +125,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       load: () => DoctorApi.getLicenseFile(doctor.userId),
                       fileName: 'license-${doctor.licenseNumber}.pdf',
                       contentType: 'application/pdf'),
-                  child: const Text('View license'),
+                  child: Text(t('View license')),
                 ),
               ),
             ),
@@ -157,7 +156,7 @@ class _ModeratedList<T> extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ErrorMessage(list.error),
-                if (items == null && list.error == null) const Hint('Loading…', padding: EdgeInsets.zero),
+                if (items == null && list.error == null) Hint(t('Loading…'), padding: EdgeInsets.zero),
                 if (items != null && items.isEmpty) Hint(emptyText, padding: EdgeInsets.zero),
                 for (final (index, item) in (items ?? <T>[]).indexed) ...[
                   if (index > 0) const Divider(height: 24),

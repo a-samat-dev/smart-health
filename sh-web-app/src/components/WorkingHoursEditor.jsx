@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
 
 const toggle = (values, value) => (values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
 
@@ -18,7 +19,7 @@ export default function WorkingHoursEditor({ membership, onSave, onCancel }) {
   async function save(event) {
     event.preventDefault();
     if (daysOff.length === DAYS_OF_WEEK.length) {
-      setError({ message: 'Leave at least one working day.' });
+      setError({ message: t('Leave at least one working day.') });
       return;
     }
     setSaving(true);
@@ -35,15 +36,15 @@ export default function WorkingHoursEditor({ membership, onSave, onCancel }) {
     <form className="form" onSubmit={save}>
       <div className="form-row">
         <label className="field">
-          <span className="field-label">From</span>
+          <span className="field-label">{t('From')}</span>
           <input className="field-input" type="time" required value={start} onChange={(event) => setStart(event.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">To</span>
+          <span className="field-label">{t('To')}</span>
           <input className="field-input" type="time" required value={end} onChange={(event) => setEnd(event.target.value)} />
         </label>
       </div>
-      <span className="field-label">Days off ({membership.timeZone})</span>
+      <span className="field-label">{t('Days off ({zone})', { zone: membership.timeZone })}</span>
       <div className="chips">
         {DAYS_OF_WEEK.map((day) => (
           <button key={day} type="button" className="chip" aria-pressed={daysOff.includes(day)}
@@ -54,8 +55,8 @@ export default function WorkingHoursEditor({ membership, onSave, onCancel }) {
       </div>
       <ErrorMessage error={error} />
       <div className="actions">
-        <button type="submit" className="button" disabled={saving}>{saving ? 'Saving…' : 'Save hours'}</button>
-        <button type="button" className="button button-secondary" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button type="submit" className="button" disabled={saving}>{saving ? t('Saving…') : t('Save hours')}</button>
+        <button type="button" className="button button-secondary" disabled={saving} onClick={onCancel}>{t('Cancel')}</button>
       </div>
     </form>
   );
@@ -64,6 +65,6 @@ export default function WorkingHoursEditor({ membership, onSave, onCancel }) {
 /** Such as "Mon – Fri, 09:00 – 17:00". */
 export function describeHours(membership) {
   const workingDays = DAYS_OF_WEEK.filter((day) => !membership.daysOff.includes(day))
-    .map((day) => formatDayOfWeek(day).slice(0, 3));
+    .map((day) => formatDayOfWeek(day, 'short'));
   return `${workingDays.join(', ')} · ${membership.workingHours.start} – ${membership.workingHours.end}`;
 }

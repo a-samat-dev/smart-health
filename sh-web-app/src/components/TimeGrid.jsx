@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { isSameDay } from '../utils/dates';
+import { currentLocale } from '../i18n';
+import { formatDatePart, isSameDay } from '../utils/dates';
 
 const DEFAULT_FIRST_HOUR = 8;
 const DEFAULT_LAST_HOUR = 18;
@@ -50,7 +51,7 @@ export default function TimeGrid({ days, items, dayNote = () => null }) {
             const note = dayNote(day);
             return (
               <div key={day.toISOString()} className={`time-grid-day${isSameDay(day, now) ? ' is-today' : ''}`}>
-                <span className="time-grid-weekday">{day.toLocaleDateString([], { weekday: 'short' })}</span>
+                <span className="time-grid-weekday">{formatDatePart(day, { weekday: 'short' })}</span>
                 <span className="time-grid-date">{day.getDate()}</span>
                 {note && <span className="time-grid-note">{note}</span>}
               </div>
@@ -61,7 +62,7 @@ export default function TimeGrid({ days, items, dayNote = () => null }) {
           <div className="time-grid-gutter">
             {hours.map((hour) => (
               <span key={hour} className="time-grid-hour" style={{ top: percentOfDay(hour * 60) }}>
-                {new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: 'numeric' })}
+                {new Date(2000, 0, 1, hour).toLocaleTimeString(currentLocale(), { hour: 'numeric' })}
               </span>
             ))}
           </div>

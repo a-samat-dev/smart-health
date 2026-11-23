@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/token_storage.dart';
 import '../api/user_api.dart';
+import '../i18n/language.dart';
 import '../models/user.dart';
 
 /// The signed-in user's account, for what their roles let them do, such as managing clinics. Loaded after sign-in
@@ -26,8 +27,19 @@ class CurrentUser extends ChangeNotifier {
       profile = await UserApi.getProfile();
       _loadedFor = profile?.id;
       notifyListeners();
+      // The account's language wins over this phone's, so it follows the user to every device.
+      await LanguageController.instance.set(fromApiLanguage(profile!.language));
     } catch (_) {
       // Screens that need the roles show what they can without them.
+    }
+  }
+
+  /// Shows the app in the language and keeps it on the account.
+  Future<void> changeLanguage(String code) async {
+    await LanguageController.instance.set(code);
+    if (TokenStorage.instance.userId != null) {
+      profile = await UserApi.updateLanguage(toApiLanguage(code));
+      notifyListeners();
     }
   }
 

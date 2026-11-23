@@ -6,6 +6,7 @@ import '../models/appointment.dart';
 import '../utils/appointments.dart';
 import '../widgets/appointment_list.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 const _pageSize = 10;
 
@@ -55,14 +56,14 @@ class _VisitsScreenState extends State<VisitsScreen> {
   Widget build(BuildContext context) {
     final userId = currentUserId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Medical history')),
+      appBar: AppBar(title: Text(t('Medical history'))),
       body: PageBody(
         onRefresh: _load,
         children: [
-          const Hint("Your visits, latest first, with the doctor's recommendations and documents", padding: EdgeInsets.zero),
+          Hint(t("Your visits, latest first, with the doctor's recommendations and documents"), padding: EdgeInsets.zero),
           ErrorMessage(_error),
           if (!_loading && _error == null && _items.isEmpty)
-            const EmptyState('You have no visits yet.', hint: 'After a visit starts, it appears here with its medical record.'),
+            EmptyState(t('You have no visits yet.'), hint: t('After a visit starts, it appears here with its medical record.')),
           for (final appointment in _items)
             AppointmentRow(
               appointment: appointment,
@@ -70,7 +71,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
               showYear: true,
               onTap: () => context.push('/visits/${appointment.id}'),
             ),
-          if (_loading) const Hint('Loading your visits…'),
+          if (_loading) Hint(t('Loading your visits…')),
           if (_nextCursor != null && !_loading) LoadMoreButton(loading: false, onPressed: () => _load(cursor: _nextCursor)),
         ],
       ),

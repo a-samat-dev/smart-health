@@ -4,6 +4,7 @@ import { usePagedList } from '../utils/usePagedList';
 import ErrorMessage from './ErrorMessage';
 import FeedbackItem from './FeedbackItem';
 import { StarInput, Stars } from './StarRating';
+import { t } from '../i18n';
 
 const MAX_LENGTH = 2000;
 
@@ -65,24 +66,24 @@ export default function Reviews({ about, name, canReview, canModerate = false, o
     <section className="panel feedback-section" aria-labelledby="reviews-heading">
       <div className="panel-header">
         <h2 id="reviews-heading" className="panel-title">
-          Ratings and reviews {list.items && <span className="count">{list.totalItems}</span>}
+          {t('Ratings and reviews')} {list.items && <span className="count">{list.totalItems}</span>}
         </h2>
         {rating && <Stars value={rating.average} count={rating.count} size="large" />}
       </div>
 
       {canReview && (
         <form className="feedback-form" onSubmit={post}>
-          <StarInput value={stars} onChange={setStars} label={`Your rating of ${name}`} />
+          <StarInput value={stars} onChange={setStars} label={t('Your rating of {name}', { name })} />
           <label className="field">
-            <span className="field-label">Your review of {name} (optional)</span>
+            <span className="field-label">{t('Your review of {name} (optional)', { name })}</span>
             <textarea className="field-input feedback-textarea" value={text} maxLength={MAX_LENGTH}
-                      placeholder="How was your visit? What went well, what could be better?"
+                      placeholder={t('How was your visit? What went well, what could be better?')}
                       onChange={(event) => setText(event.target.value)} />
           </label>
           <div className="feedback-form-footer">
             <span className="hint-flush">{text.length} / {MAX_LENGTH}</span>
             <button type="submit" className="button" disabled={posting || stars === null}>
-              {posting ? 'Posting…' : 'Post review'}
+              {posting ? t('Posting…') : t('Post review')}
             </button>
           </div>
           <ErrorMessage error={postError} />
@@ -90,9 +91,9 @@ export default function Reviews({ about, name, canReview, canModerate = false, o
       )}
 
       <ErrorMessage error={list.error} />
-      {!list.items && !list.error && <p className="hint">Loading reviews…</p>}
+      {!list.items && !list.error && <p className="hint">{t('Loading reviews…')}</p>}
       {list.items?.length === 0 && (
-        <p className="empty-state">{canReview ? 'No reviews yet. Be the first to rate.' : 'No reviews yet.'}</p>
+        <p className="empty-state">{canReview ? t('No reviews yet. Be the first to rate.') : t('No reviews yet.')}</p>
       )}
       {list.items?.length > 0 && (
         <div className="feedback-list">
@@ -106,7 +107,7 @@ export default function Reviews({ about, name, canReview, canModerate = false, o
       {list.hasMore && (
         <div className="pager">
           <button type="button" className="button button-secondary" disabled={list.loadingMore} onClick={list.loadMore}>
-            {list.loadingMore ? 'Loading…' : 'Load more'}
+            {list.loadingMore ? t('Loading…') : t('Load more')}
           </button>
         </div>
       )}

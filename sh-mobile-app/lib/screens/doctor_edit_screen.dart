@@ -6,6 +6,7 @@ import '../api/token_storage.dart';
 import '../models/doctor.dart';
 import '../widgets/common.dart';
 import '../widgets/doctor_form.dart';
+import '../i18n/language.dart';
 
 class DoctorEditScreen extends StatefulWidget {
   const DoctorEditScreen({super.key});
@@ -20,7 +21,7 @@ class _DoctorEditScreenState extends State<DoctorEditScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Edit doctor profile')),
+        appBar: AppBar(title: Text(t('Edit doctor profile'))),
         body: FutureBuilder<Doctor>(
           future: _doctor,
           builder: (context, snapshot) {
@@ -28,12 +29,12 @@ class _DoctorEditScreenState extends State<DoctorEditScreen> {
               return Padding(padding: const EdgeInsets.all(16), child: ErrorMessage(snapshot.error));
             }
             if (!snapshot.hasData) {
-              return const Padding(padding: EdgeInsets.all(16), child: Hint('Loading your doctor profile…'));
+              return Padding(padding: EdgeInsets.all(16), child: Hint(t('Loading your doctor profile…')));
             }
             return DoctorForm(
               doctor: snapshot.data,
-              submitLabel: 'Save',
-              submittingLabel: 'Saving…',
+              submitLabel: t('Save'),
+              submittingLabel: t('Saving…'),
               onSubmit: (profile, licenseFile) async {
                 await DoctorApi.updateDoctor(_userId, profile);
                 if (licenseFile != null) {

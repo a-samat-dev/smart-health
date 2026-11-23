@@ -4,7 +4,8 @@ import { appointmentApi } from '../api/appointmentApi';
 import { tokenStorage } from '../api/tokenStorage';
 import ErrorMessage from '../components/ErrorMessage';
 import { otherParty, roleClass } from '../utils/appointments';
-import { formatTimeRange } from '../utils/dates';
+import { formatDatePart, formatTimeRange } from '../utils/dates';
+import { t } from '../i18n';
 
 const PAGE_SIZE = 10;
 
@@ -44,16 +45,16 @@ export default function VisitsPage() {
     <section className="card">
       <div className="card-header">
         <div>
-          <h1>Medical history</h1>
-          <p className="hint-flush">Your visits, latest first, with the doctor's recommendations and documents</p>
+          <h1>{t('Medical history')}</h1>
+          <p className="hint-flush">{t("Your visits, latest first, with the doctor's recommendations and documents")}</p>
         </div>
       </div>
 
       <ErrorMessage error={error} />
       {!loading && !error && items.length === 0 && (
         <div className="empty-state">
-          <p>You have no visits yet.</p>
-          <p className="hint-flush">After a visit starts, it appears here with its medical record.</p>
+          <p>{t('You have no visits yet.')}</p>
+          <p className="hint-flush">{t('After a visit starts, it appears here with its medical record.')}</p>
         </div>
       )}
       <ul className="appointment-rows">
@@ -65,26 +66,26 @@ export default function VisitsPage() {
                 <span className="appointment-date">
                   <span className="appointment-day">{start.getDate()}</span>
                   <span className="appointment-month">
-                    {start.toLocaleDateString([], { month: 'short', year: 'numeric' })}
+                    {formatDatePart(start, { month: 'short', year: 'numeric' })}
                   </span>
                 </span>
                 <span className="appointment-main">
                   <span className="appointment-who">{otherParty(appointment, userId)}</span>
                   <span className="appointment-when">
-                    {start.toLocaleDateString([], { weekday: 'long' })},{' '}
+                    {formatDatePart(start, { weekday: 'long' })},{' '}
                     {formatTimeRange(start, new Date(appointment.endTime))}
                   </span>
                 </span>
-                <span className="chip">{appointment.specializationName}</span>
+                <span className="chip">{t(appointment.specializationName)}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-      {loading && <p className="hint">Loading your visits…</p>}
+      {loading && <p className="hint">{t('Loading your visits…')}</p>}
       {nextCursor && !loading && (
         <button type="button" className="button button-secondary button-block" onClick={() => load(nextCursor)}>
-          Load more
+          {t('Load more')}
         </button>
       )}
     </section>

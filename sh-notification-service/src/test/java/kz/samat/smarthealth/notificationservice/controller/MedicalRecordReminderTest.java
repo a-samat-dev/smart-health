@@ -3,6 +3,7 @@ package kz.samat.smarthealth.notificationservice.controller;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import kz.samat.smarthealth.notificationservice.TestcontainersConfig;
@@ -14,6 +15,8 @@ import kz.samat.smarthealth.notificationservice.repository.NotificationRepositor
 import kz.samat.smarthealth.notificationservice.service.NotificationScheduler;
 import kz.samat.smarthealth.notificationservice.service.NotificationService;
 import kz.samat.smarthealth.notificationservice.service.PushSender;
+import kz.samat.smarthealth.notificationservice.service.UserClient;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +37,12 @@ class MedicalRecordReminderTest {
     @Autowired private DeviceTokenRepository devices;
     @Autowired private NotificationScheduler scheduler;
     @MockitoBean private PushSender sender;
+    @MockitoBean private UserClient userClient;
+
+    @BeforeEach
+    void patientReadsEnglish() {
+        when(userClient.getLocale(any())).thenReturn(Locale.ENGLISH);
+    }
 
     private final UUID recordId = UUID.randomUUID();
     private final UUID appointmentId = UUID.randomUUID();

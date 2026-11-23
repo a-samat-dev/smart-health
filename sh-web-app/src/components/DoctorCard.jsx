@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 import { DAYS_OF_WEEK, formatDayOfWeek } from '../utils/dates';
 import { doctorPath } from '../utils/doctors';
 import Avatar from './Avatar';
+import { t } from '../i18n';
 
 /**
  * A doctor in a list. The whole card opens the doctor's page; it also links to booking an appointment,
@@ -10,7 +11,7 @@ import Avatar from './Avatar';
 export default function DoctorCard({ doctor, isYou, canBook = true }) {
   const { pathname, search } = useLocation();
   const workingDays = DAYS_OF_WEEK.filter((day) => !doctor.daysOff.includes(day))
-    .map((day) => formatDayOfWeek(day).slice(0, 3));
+    .map((day) => formatDayOfWeek(day, 'short'));
   return (
     <article className="doctor-card">
       <div className="doctor-card-header">
@@ -19,7 +20,7 @@ export default function DoctorCard({ doctor, isYou, canBook = true }) {
           <h2 className="doctor-name">
             {/* Stretched over the card by CSS, so a click anywhere on the card follows it. */}
             <Link to={doctorPath(doctor.userId)} state={{ backTo: pathname + search }} className="doctor-card-link">
-              Dr. {doctor.firstName} {doctor.lastName}
+              {t('Dr. {name}', { name: `${doctor.firstName} ${doctor.lastName}` })}
             </Link>
           </h2>
           <p className="doctor-meta">{doctor.address.city}, {doctor.address.country}</p>
@@ -27,14 +28,14 @@ export default function DoctorCard({ doctor, isYou, canBook = true }) {
       </div>
       <div className="chips chips-static">
         {doctor.specializations.map((specialization) => (
-          <span key={specialization.id} className="chip">{specialization.name}</span>
+          <span key={specialization.id} className="chip">{t(specialization.name)}</span>
         ))}
       </div>
       <p className="doctor-meta">
         {workingDays.join(', ')} · {doctor.workingHours.start} – {doctor.workingHours.end}
       </p>
-      {isYou && <p className="doctor-meta doctor-you">This is you</p>}
-      {!isYou && canBook && <Link to={`/doctors/${doctor.userId}/book`} className="button">Book an appointment</Link>}
+      {isYou && <p className="doctor-meta doctor-you">{t('This is you')}</p>}
+      {!isYou && canBook && <Link to={`/doctors/${doctor.userId}/book`} className="button">{t('Book an appointment')}</Link>}
     </article>
   );
 }

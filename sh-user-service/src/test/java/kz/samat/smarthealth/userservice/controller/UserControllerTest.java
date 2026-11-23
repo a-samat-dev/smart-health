@@ -51,8 +51,18 @@ class UserControllerTest {
                     .andExpect(jsonPath("$.email").value(email))
                     .andExpect(jsonPath("$.firstName").value("Aigerim"))
                     .andExpect(jsonPath("$.type").value("CLIENT"))
+                    .andExpect(jsonPath("$.language").value("RU"))
                     .andExpect(jsonPath("$.createdAt").isNotEmpty())
                     .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        }
+
+        @Test
+        void keepsTheLanguageSignedUpIn() throws Exception {
+            mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content("""
+                            {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova", "language": "RU"}
+                            """.formatted(uniqueEmail(), PASSWORD)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.language").value("RU"));
         }
 
         @Test
@@ -112,6 +122,39 @@ class UserControllerTest {
                     .andExpect(jsonPath("$.phoneNumber").value("+7 701 123 45 67"))
                     .andExpect(jsonPath("$.dateOfBirth").value("1995-04-12"))
                     .andExpect(jsonPath("$.email").value(email));
+        }
+
+        @Test
+        void changesTheLanguageAndKeepsItOnProfileUpdates() throws Exception {
+            String userId = field(createUser(mvc, uniqueEmail()), "id");
+
+            mvc.perform(put("/api/v1/users/{id}/language", userId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"language": "RU"}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.language").value("RU"));
+
+            mvc.perform(put("/api/v1/users/{id}", userId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON).content("""
+                            {"firstName": "Aidana", "lastName": "Sarsenova"}
+                            """))
+                    .andExpect(jsonPath("$.language").value("RU"));
+        }
+
+        @Test
+        void rejectsAnUnknownLanguage() throws Exception {
+            String userId = field(createUser(mvc, uniqueEmail()), "id");
+
+            mvc.perform(put("/api/v1/users/{id}/language", userId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"language": "DE"}
+                                    """))
+                    .andExpect(status().isBadRequest());
+
+            mvc.perform(put("/api/v1/users/{id}/language", userId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details", containsInAnyOrder("language: must not be null")));
         }
 
         @Test

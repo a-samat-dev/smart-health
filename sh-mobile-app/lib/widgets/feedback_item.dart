@@ -9,6 +9,7 @@ import '../utils/dates.dart';
 import 'avatar.dart';
 import 'common.dart';
 import 'stars.dart';
+import '../i18n/language.dart';
 
 const maxFeedbackLength = 2000;
 
@@ -76,7 +77,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
     final feedback = widget.feedback;
     final isOwn = feedback.authorId == TokenStorage.instance.userId;
     final draft = _draft;
-    final subject = feedback.isAboutClinic ? feedback.clinicName! : 'Dr. ${feedback.doctorName}';
+    final subject = feedback.isAboutClinic ? feedback.clinicName! : t('Dr. {name}', {'name': feedback.doctorName});
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -114,7 +115,7 @@ class _FeedbackItemState extends State<FeedbackItem> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(feedback.authorName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (isOwn) const Tag('You', color: AppColors.accent, background: AppColors.accentSoft),
+                          if (isOwn) Tag(t('You'), color: AppColors.accent, background: AppColors.accentSoft),
                         ],
                       ),
                     Text('${formatDate(feedback.createdAt)}${feedback.wasEdited ? ' · edited' : ''}',
@@ -136,21 +137,21 @@ class _FeedbackItemState extends State<FeedbackItem> {
               maxLines: 5,
               minLines: 3,
               maxLength: maxFeedbackLength,
-              decoration: const InputDecoration(labelText: 'Your review (optional)'),
+              decoration: InputDecoration(labelText: t('Your review (optional)')),
             ),
             Wrap(
               spacing: 8,
               children: [
                 FilledButton(
                   onPressed: _busy || _draftStars == null ? null : _save,
-                  child: Text(_busy ? 'Saving…' : 'Save'),
+                  child: Text(_busy ? t('Saving…') : t('Save')),
                 ),
                 OutlinedButton(
                   onPressed: _busy ? null : () => setState(() {
                     _draft = null;
                     _error = null;
                   }),
-                  child: const Text('Cancel'),
+                  child: Text(t('Cancel')),
                 ),
               ],
             ),
@@ -159,9 +160,9 @@ class _FeedbackItemState extends State<FeedbackItem> {
           if ((isOwn || widget.canModerate) && draft == null)
             _confirming
                 ? ConfirmBox(
-                    question: 'Delete this review? This cannot be undone.',
-                    confirmLabel: 'Delete',
-                    busyLabel: 'Deleting…',
+                    question: t('Delete this review? This cannot be undone.'),
+                    confirmLabel: t('Delete'),
+                    busyLabel: t('Deleting…'),
                     busy: _busy,
                     onConfirm: _delete,
                     onCancel: () => setState(() => _confirming = false),
@@ -174,12 +175,12 @@ class _FeedbackItemState extends State<FeedbackItem> {
                             _draft = TextEditingController(text: feedback.text);
                             _draftStars = feedback.rating;
                           }),
-                          child: const Text('Edit'),
+                          child: Text(t('Edit')),
                         ),
                       TextButton(
                         style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
                         onPressed: () => setState(() => _confirming = true),
-                        child: const Text('Delete'),
+                        child: Text(t('Delete')),
                       ),
                     ],
                   ),

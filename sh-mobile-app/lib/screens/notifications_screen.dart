@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../utils/unread_notifications.dart';
 import '../widgets/common.dart';
 import '../widgets/configured_notifications.dart';
+import '../i18n/language.dart';
 
 /// The app's screen for a web app link in a notification, such as /profile#clinics or /clinics/{id}.
 String appPath(String link) => link.split('#').first;
@@ -111,12 +112,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final items = _items;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(t('Notifications')),
         actions: [
           if (!_configured)
             TextButton(
               onPressed: items?.any((n) => !n.read) ?? false ? _markAllRead : null,
-              child: const Text('Mark all read'),
+              child: Text(t('Mark all read')),
             ),
         ],
       ),
@@ -124,11 +125,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           if (CurrentUser.instance.isPatient)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Inbox')),
-                  ButtonSegment(value: true, label: Text('Configured')),
+                segments: [
+                  ButtonSegment(value: false, label: Text(t('Inbox'))),
+                  ButtonSegment(value: true, label: Text(t('Configured'))),
                 ],
                 selected: {_configured},
                 showSelectedIcon: false,
@@ -137,14 +138,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           Expanded(
             child: _configured
-                ? const ConfiguredNotifications()
+                ? ConfiguredNotifications()
                 : PageBody(
                     onRefresh: _load,
                     children: [
                       SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('All')),
-                          ButtonSegment(value: true, label: Text('Unread')),
+                        segments: [
+                          ButtonSegment(value: false, label: Text(t('All'))),
+                          ButtonSegment(value: true, label: Text(t('Unread'))),
                         ],
                         selected: {_unreadOnly},
                         showSelectedIcon: false,
@@ -154,11 +155,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         },
                       ),
                       ErrorMessage(_error),
-                      if (items == null && _error == null) const Hint('Loading notifications…'),
+                      if (items == null && _error == null) Hint(t('Loading notifications…')),
                       if (items != null && items.isEmpty)
                         EmptyState(
-                          _unreadOnly ? 'Nothing unread.' : 'No notifications yet.',
-                          hint: 'Clinic invitations, answers to your requests and approvals appear here.',
+                          _unreadOnly ? t('Nothing unread.') : t('No notifications yet.'),
+                          hint: t('Clinic invitations, answers to your requests and approvals appear here.'),
                         ),
                       for (final notification in items ?? const <AppNotification>[])
                         Card(

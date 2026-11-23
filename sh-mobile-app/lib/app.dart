@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'api/token_storage.dart';
@@ -24,6 +25,7 @@ import 'screens/sign_in_screen.dart';
 import 'screens/sign_up_screen.dart';
 import 'screens/visit_screen.dart';
 import 'screens/visits_screen.dart';
+import 'i18n/language.dart';
 import 'theme.dart';
 import 'utils/theme_mode.dart';
 import 'utils/unread_notifications.dart';
@@ -176,12 +178,16 @@ class SmartHealthApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: ThemeController.instance,
+        listenable: Listenable.merge([ThemeController.instance, LanguageController.instance]),
         builder: (context, _) => MaterialApp.router(
-          title: 'Smart Health',
+          title: t('Smart Health'),
           theme: buildTheme(),
           darkTheme: buildDarkTheme(),
           themeMode: ThemeController.instance.mode,
+          // Date pickers and other built-in texts follow the app's language.
+          locale: LanguageController.instance.locale,
+          supportedLocales: [for (final code in languages.keys) Locale(code)],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           routerConfig: _router,
           debugShowCheckedModeBanner: false,
         ),
@@ -205,40 +211,40 @@ class _TabsScaffold extends StatelessWidget {
             final alerts = NavigationDestination(
               icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications_none)),
               selectedIcon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications)),
-              label: 'Alerts',
+              label: t('Alerts'),
             );
-            const menu = NavigationDestination(icon: Icon(Icons.menu), label: 'Menu');
+            final menu = NavigationDestination(icon: Icon(Icons.menu), label: t('Menu'));
             // Each tab with the index of its branch in the routes above.
             final tabs = CurrentUser.instance.hasRole('ADMIN')
                 ? [
                     (
                       5,
-                      const NavigationDestination(
+                      NavigationDestination(
                           icon: Icon(Icons.admin_panel_settings_outlined),
                           selectedIcon: Icon(Icons.admin_panel_settings),
-                          label: 'Requests'),
+                          label: t('Requests')),
                     ),
                     (
                       1,
-                      const NavigationDestination(
-                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: 'Clinics'),
+                      NavigationDestination(
+                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: t('Clinics')),
                     ),
-                    (2, const NavigationDestination(icon: Icon(Icons.search), label: 'Doctors')),
+                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Doctors'))),
                     (3, alerts),
                     (4, menu),
                   ]
                 : [
                     (
                       0,
-                      const NavigationDestination(
-                          icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendar'),
+                      NavigationDestination(
+                          icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: t('Calendar')),
                     ),
                     (
                       1,
-                      const NavigationDestination(
-                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: 'Clinics'),
+                      NavigationDestination(
+                          icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: t('Clinics')),
                     ),
-                    (2, const NavigationDestination(icon: Icon(Icons.search), label: 'Doctors')),
+                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Doctors'))),
                     (3, alerts),
                     (4, menu),
                   ];

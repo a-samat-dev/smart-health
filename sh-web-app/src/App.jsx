@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { GuestOnly, RequireAuth } from './auth/RouteGuards';
 import Layout from './components/Layout';
+import { useLanguage } from './i18n/I18nProvider';
 import AboutPage from './pages/AboutPage';
 import AdminPage from './pages/AdminPage';
 import AppointmentsPage from './pages/AppointmentsPage';
@@ -23,8 +24,10 @@ import VisitPage from './pages/VisitPage';
 import VisitsPage from './pages/VisitsPage';
 
 export default function App() {
+  const { language } = useLanguage();
+  // Keyed by the language, so every page starts over with the new texts.
   return (
-    <Routes>
+    <Routes key={language}>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="/about" element={<AboutPage />} />

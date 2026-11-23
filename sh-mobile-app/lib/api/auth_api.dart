@@ -9,9 +9,10 @@ class AuthApi {
     required String password,
     required String firstName,
     required String lastName,
+    required String language,
   }) =>
       _client.publicRequest('POST', '/user-service/api/v1/users',
-          body: {'email': email, 'password': password, 'firstName': firstName, 'lastName': lastName});
+          body: {'email': email, 'password': password, 'firstName': firstName, 'lastName': lastName, 'language': language});
 
   static Future<Session> createSession(String email, String password) async => Session.fromJson(
       await _client.publicRequest('POST', '/user-service/api/v1/sessions', body: {'email': email, 'password': password}));

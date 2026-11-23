@@ -4,6 +4,7 @@ import { feedbackApi } from '../api/feedbackApi';
 import ErrorMessage from '../components/ErrorMessage';
 import FeedbackItem from '../components/FeedbackItem';
 import { usePagedList } from '../utils/usePagedList';
+import { plural, t } from '../i18n';
 
 /** All the ratings and reviews the signed-in user wrote about doctors and clinics, newest first. */
 export default function MyFeedbackPage() {
@@ -14,19 +15,19 @@ export default function MyFeedbackPage() {
     <section className="card">
       <div className="card-header">
         <div>
-          <h1>My reviews</h1>
+          <h1>{t('My reviews')}</h1>
           <p className="hint-flush">
-            {list.items ? `${list.totalItems} ${list.totalItems === 1 ? 'review' : 'reviews'} you left about doctors and clinics` : ' '}
+            {list.items ? plural(list.totalItems, '{count} review you left about doctors and clinics', '{count} reviews you left about doctors and clinics') : ' '}
           </p>
         </div>
-        <Link to="/doctors" className="button button-secondary">Find a doctor</Link>
+        <Link to="/doctors" className="button button-secondary">{t('Find a doctor')}</Link>
       </div>
       <ErrorMessage error={list.error} />
-      {!list.items && !list.error && <p className="hint">Loading your feedback…</p>}
+      {!list.items && !list.error && <p className="hint">{t('Loading your feedback…')}</p>}
       {list.items?.length === 0 && (
         <div className="empty-state">
-          <p>You have not rated anyone yet.</p>
-          <p className="hint-flush">Open a doctor's or clinic's page after a visit to share how it went.</p>
+          <p>{t('You have not rated anyone yet.')}</p>
+          <p className="hint-flush">{t("Open a doctor's or clinic's page after a visit to share how it went.")}</p>
         </div>
       )}
       {list.items?.length > 0 && (
@@ -39,7 +40,7 @@ export default function MyFeedbackPage() {
       {list.hasMore && (
         <div className="pager">
           <button type="button" className="button button-secondary" disabled={list.loadingMore} onClick={list.loadMore}>
-            {list.loadingMore ? 'Loading…' : 'Load more'}
+            {list.loadingMore ? t('Loading…') : t('Load more')}
           </button>
         </div>
       )}

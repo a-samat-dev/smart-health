@@ -9,6 +9,7 @@ import FormField from '../components/FormField';
 import PhoneInput from '../components/PhoneInput';
 import { browserTimeZone, TIME_ZONES } from '../utils/dates';
 import { loadLocations } from '../utils/locations';
+import { t } from '../i18n';
 
 const EMPTY_FORM = {
   name: '',
@@ -82,29 +83,29 @@ export default function ClinicFormPage() {
   }
 
   if (!form) {
-    return <section className="card">{error ? <ErrorMessage error={error} /> : <p className="hint">Loading the clinic…</p>}</section>;
+    return <section className="card">{error ? <ErrorMessage error={error} /> : <p className="hint">{t('Loading the clinic…')}</p>}</section>;
   }
   return (
     <section className="card">
-      <h1>{clinicId ? 'Edit clinic' : 'Register a clinic'}</h1>
+      <h1>{clinicId ? t('Edit clinic') : t('Register a clinic')}</h1>
       {!clinicId && (
         <p className="hint hint-top">
-          You manage the clinic. An administrator approves it before patients can find it and doctors can join.
+          {t('You manage the clinic. An administrator approves it before patients can find it and doctors can join.')}
         </p>
       )}
       <form className="form" onSubmit={handleSubmit}>
         <fieldset className="fieldset">
-          <legend>About the clinic</legend>
-          <FormField label="Name" name="name" required maxLength={200} value={form.name} onChange={update} />
+          <legend>{t('About the clinic')}</legend>
+          <FormField label={t('Name')} name="name" required maxLength={200} value={form.name} onChange={update} />
           <label className="field">
-            <span className="field-label">Description</span>
+            <span className="field-label">{t('Description')}</span>
             <textarea className="field-input feedback-textarea" name="description" required maxLength={2000}
-                      placeholder="What the clinic offers, its equipment, languages spoken…"
+                      placeholder={t('What the clinic offers, its equipment, languages spoken…')}
                       value={form.description} onChange={update} />
           </label>
         </fieldset>
         <fieldset className="fieldset">
-          <legend>Address and contacts</legend>
+          <legend>{t('Address and contacts')}</legend>
           <div className="form-row">
             <CountrySelect countries={locations?.countries ?? []} value={form.country} required
                            onChange={(country) => setForm({ ...form, country: country?.name ?? '', city: '' })} />
@@ -112,17 +113,17 @@ export default function ClinicFormPage() {
                        onChange={(city) => setForm({ ...form, city })} />
           </div>
           <div className="form-row form-row-wide-first">
-            <FormField label="Street" name="street" required maxLength={200} value={form.street} onChange={update} />
-            <FormField label="House number" name="houseNumber" required maxLength={20} value={form.houseNumber} onChange={update} />
+            <FormField label={t('Street')} name="street" required maxLength={200} value={form.street} onChange={update} />
+            <FormField label={t('House number')} name="houseNumber" required maxLength={20} value={form.houseNumber} onChange={update} />
           </div>
-          <FormField label="Contact email" name="contactEmail" type="email" required maxLength={255}
+          <FormField label={t('Contact email')} name="contactEmail" type="email" required maxLength={255}
                      value={form.contactEmail} onChange={update} />
-          <PhoneInput label="Contact phone" required value={form.contactPhone} defaultCountry={countryCode}
+          <PhoneInput label={t('Contact phone')} required value={form.contactPhone} defaultCountry={countryCode}
                       onChange={(contactPhone) => setForm((current) => ({ ...current, contactPhone }))} />
-          <FormField label="Website (optional)" name="website" type="url" maxLength={300} placeholder="https://"
+          <FormField label={t('Website (optional)')} name="website" type="url" maxLength={300} placeholder="https://"
                      value={form.website} onChange={update} />
           <label className="field">
-            <span className="field-label">Time zone, for doctors' hours at the clinic</span>
+            <span className="field-label">{t("Time zone, for doctors' hours at the clinic")}</span>
             <select className="field-input" name="timeZone" value={form.timeZone} onChange={update}>
               {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
             </select>
@@ -131,10 +132,10 @@ export default function ClinicFormPage() {
         <ErrorMessage error={error} />
         <div className="actions">
           <button type="submit" className="button" disabled={saving}>
-            {saving ? 'Saving…' : clinicId ? 'Save' : 'Register clinic'}
+            {saving ? t('Saving…') : clinicId ? t('Save') : t('Register clinic')}
           </button>
           <button type="button" className="button button-secondary" disabled={saving} onClick={() => navigate(-1)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </form>

@@ -1,14 +1,15 @@
 import { useState } from 'react';
+import { plural, t } from '../i18n';
 
 const STARS = [1, 2, 3, 4, 5];
 
 /** Read-only stars for a rating from 0 to 5, such as an average of 4.3, with the number beside them. */
 export function Stars({ value, count, size = 'normal' }) {
   if (value === null || value === undefined) {
-    return <span className="stars-empty">No ratings yet</span>;
+    return <span className="stars-empty">{t('No ratings yet')}</span>;
   }
   return (
-    <span className={`stars stars-${size}`} role="img" aria-label={`Rated ${value} out of 5${count !== undefined ? ` by ${count}` : ''}`}>
+    <span className={`stars stars-${size}`} role="img" aria-label={count !== undefined ? t('Rated {value} out of 5 by {count}', { value, count }) : t('Rated {value} out of 5', { value })}>
       <span className="stars-track" aria-hidden="true">
         ★★★★★
         <span className="stars-fill" style={{ width: `${(value / 5) * 100}%` }}>★★★★★</span>
@@ -20,7 +21,7 @@ export function Stars({ value, count, size = 'normal' }) {
 }
 
 /** Choosing 0 to 5 stars: a click on a star picks it, and "0" clears them. */
-export function StarInput({ value, onChange, label = 'Your rating' }) {
+export function StarInput({ value, onChange, label = t('Your rating') }) {
   const [hovered, setHovered] = useState(null);
   const shown = hovered ?? value ?? 0;
   return (
@@ -30,14 +31,14 @@ export function StarInput({ value, onChange, label = 'Your rating' }) {
       </button>
       {STARS.map((star) => (
         <button key={star} type="button" role="radio" aria-checked={value === star}
-                aria-label={`${star} star${star > 1 ? 's' : ''}`}
+                aria-label={plural(star, '{count} star', '{count} stars')}
                 className={`star${star <= shown ? ' is-on' : ''}`}
                 onMouseEnter={() => setHovered(star)} onMouseLeave={() => setHovered(null)}
                 onClick={() => onChange(star)}>
           ★
         </button>
       ))}
-      <span className="hint-flush">{value === null || value === undefined ? 'Choose 0 to 5 stars' : `${value} of 5`}</span>
+      <span className="hint-flush">{value === null || value === undefined ? t('Choose 0 to 5 stars') : t('{value} of 5', { value })}</span>
     </div>
   );
 }

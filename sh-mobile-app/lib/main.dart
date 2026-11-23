@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'api/token_storage.dart';
 import 'app.dart';
 import 'auth/current_user.dart';
+import 'i18n/language.dart';
 import 'utils/push_notifications.dart';
 import 'utils/theme_mode.dart';
 import 'utils/time_zones.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   }
   await TokenStorage.instance.load();
   await ThemeController.instance.load();
+  await LanguageController.instance.load();
   tz.initializeTimeZones();
   deviceTimeZone = (await FlutterTimezone.getLocalTimezone()).identifier;
   CurrentUser.instance.start();

@@ -11,6 +11,7 @@ import {
   startOfWeek, toDateKey,
 } from '../utils/dates';
 import { doctorPath } from '../utils/doctors';
+import { t } from '../i18n';
 
 /**
  * A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at
@@ -100,9 +101,10 @@ export default function BookingPage() {
       const start = new Date(saved.startTime);
       navigate(`/appointments?view=week&date=${toDateKey(start)}`, {
         state: {
-          message: `${appointment ? 'Moved to' : 'Booked for'} ${formatLongDate(start)}, `
-            + `${formatTimeRange(start, new Date(saved.endTime))}, with Dr. ${saved.doctorName}`
-            + `${saved.clinicName ? ` at ${saved.clinicName}` : ''}.`,
+          message: t(`${appointment ? 'Moved to' : 'Booked for'} {date}, {time}, with Dr. {name}${saved.clinicName ? ' at {clinic}' : ''}.`, {
+            date: formatLongDate(start), time: formatTimeRange(start, new Date(saved.endTime)), name: saved.doctorName,
+            clinic: saved.clinicName,
+          }),
         },
       });
     } catch (e) {
@@ -120,7 +122,7 @@ export default function BookingPage() {
     return <section className="card"><ErrorMessage error={loadError} /></section>;
   }
   if (!doctor) {
-    return <section className="card"><p className="hint">Loading the doctor's schedule…</p></section>;
+    return <section className="card"><p className="hint">{t("Loading the doctor's schedule…")}</p></section>;
   }
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
@@ -131,14 +133,14 @@ export default function BookingPage() {
     const isSelected = selected?.startTime === slot.startTime;
     const bookable = slot.available && !isOwnSchedule;
     let label = formatTime(start);
-    if (isCurrent) label = 'Current';
-    else if (!slot.available) label = 'Booked';
+    if (isCurrent) label = t('Current');
+    else if (!slot.available) label = t('Booked');
     return {
       key: slot.startTime,
       start,
       end,
       label,
-      title: `${formatTimeRange(start, end)}${slot.available ? '' : ' · booked'}`,
+      title: `${formatTimeRange(start, end)}${slot.available ? '' : ` · ${t('booked')}`}`,
       className: ['slot', isSelected && 'is-selected', isCurrent && 'is-current', !slot.available && 'is-taken']
         .filter(Boolean).join(' '),
       onClick: bookable ? () => setSelected(slot) : undefined,
@@ -150,7 +152,7 @@ export default function BookingPage() {
     ? { daysOff: clinic.daysOff, timeZone: clinic.timeZone, hours: clinic.workingHours, address: clinic.clinicAddress }
     : { daysOff: doctor.daysOff, timeZone: doctor.timeZone, hours: doctor.workingHours, address: doctor.address };
   const dayNote = (day) => (place.daysOff.includes(dayOfWeek(day)) && !items.some((item) => isSameDay(item.start, day))
-    ? 'Day off' : null);
+    ? t('Day off') : null);
   const isCurrentWeek = weekStart <= startOfWeek(new Date());
   const specialization = doctor.specializations.find((s) => String(s.id) === specializationId);
 
@@ -160,28 +162,28 @@ export default function BookingPage() {
         <div>
           <h1>
             {isOwnSchedule
-              ? 'Your schedule'
+              ? t('Your schedule')
               : (
                 <>
-                  {appointment ? 'Reschedule with' : 'Book'}{' '}
-                  <Link to={doctorPath(doctorId)} className="heading-link">Dr. {doctor.firstName} {doctor.lastName}</Link>
+                  {appointment ? t('Reschedule with') : t('Book with')}{' '}
+                  <Link to={doctorPath(doctorId)} className="heading-link">{t('Dr. {name}', { name: `${doctor.firstName} ${doctor.lastName}` })}</Link>
                 </>
               )}
           </h1>
           <p className="hint hint-flush">
-            {doctor.specializations.map((s) => s.name).join(', ')} · {clinic ? `${clinic.clinicName}, ` : ''}
+            {doctor.specializations.map((s) => t(s.name)).join(', ')} · {clinic ? `${clinic.clinicName}, ` : ''}
             {place.address.street} {place.address.houseNumber}, {place.address.city}
           </p>
         </div>
-        <Link to={appointment ? '/appointments' : '/doctors'} className="button button-secondary">Back</Link>
+        <Link to={appointment ? '/appointments' : '/doctors'} className="button button-secondary">{t('Back')}</Link>
       </div>
 
       {clinics.length > 0 && (
-        <div className="place-picker" role="group" aria-label="Where">
+        <div className="place-picker" role="group" aria-label={t('Where')}>
           {(appointment ? [clinic ?? null] : [null, ...clinics]).map((option) => (
             <button key={option?.clinicId ?? 'own'} type="button" aria-pressed={(option?.clinicId ?? null) === (clinicId ?? null)}
                     disabled={Boolean(appointment)} onClick={() => setClinicId(option?.clinicId ?? null)}>
-              {option ? option.clinicName : 'Own practice'}
+              {option ? option.clinicName : t('Own practice')}
               <small>{option ? option.clinicAddress.city : doctor.address.city}</small>
             </button>
           ))}
@@ -190,41 +192,42 @@ export default function BookingPage() {
 
       <div className="calendar-nav">
         <button type="button" className="button button-secondary" onClick={() => setWeekStart(startOfWeek(new Date()))}>
-          This week
+          {t('This week')}
         </button>
         <div className="icon-buttons">
-          <button type="button" className="icon-button" aria-label="Previous week" disabled={isCurrentWeek}
+          <button type="button" className="icon-button" aria-label={t('Previous week')} disabled={isCurrentWeek}
                   onClick={() => setWeekStart(addDays(weekStart, -7))}>‹</button>
-          <button type="button" className="icon-button" aria-label="Next week"
+          <button type="button" className="icon-button" aria-label={t('Next week')}
                   onClick={() => setWeekStart(addDays(weekStart, 7))}>›</button>
         </div>
         <h2 className="calendar-title">{formatWeekRange(weekStart)}</h2>
         <div className="legend">
-          <span className="legend-item legend-free">Free</span>
-          <span className="legend-item legend-taken">Booked</span>
+          <span className="legend-item legend-free">{t('Free')}</span>
+          <span className="legend-item legend-taken">{t('Booked')}</span>
         </div>
       </div>
       {place.timeZone !== browserTimeZone && (
         <p className="hint hint-flush">
-          Times are in your time zone, {browserTimeZone}. The doctor works {place.hours.start} –{' '}
-          {place.hours.end} in {place.timeZone} there.
+          {t('Times are in your time zone, {zone}. The doctor works {start} – {end} in {placeZone} there.', {
+            zone: browserTimeZone, start: place.hours.start, end: place.hours.end, placeZone: place.timeZone,
+          })}
         </p>
       )}
 
       <div className="booking-layout">
         <div>
           <TimeGrid days={days} items={items} dayNote={dayNote} />
-          {slots?.length === 0 && <p className="empty-state">No free slots this week. Try the next one.</p>}
-          {!slots && <p className="hint">Loading slots…</p>}
+          {slots?.length === 0 && <p className="empty-state">{t('No free slots this week. Try the next one.')}</p>}
+          {!slots && <p className="hint">{t('Loading slots…')}</p>}
         </div>
 
         <aside className="booking-panel" ref={panelRef}>
           {isOwnSchedule ? (
-            <p className="hint hint-flush">This is your own schedule. Patients book these slots.</p>
+            <p className="hint hint-flush">{t('This is your own schedule. Patients book these slots.')}</p>
           ) : !selected ? (
             <>
-              <h2>Choose a time</h2>
-              <p className="hint hint-flush">Pick a free slot in the calendar.</p>
+              <h2>{t('Choose a time')}</h2>
+              <p className="hint hint-flush">{t('Pick a free slot in the calendar.')}</p>
               <ErrorMessage error={error} />
             </>
           ) : (
@@ -232,36 +235,36 @@ export default function BookingPage() {
               <h2>{formatLongDate(new Date(selected.startTime))}</h2>
               <p className="booking-time">{formatTimeRange(new Date(selected.startTime), new Date(selected.endTime))}</p>
               <p className="hint hint-flush">
-                {clinic ? clinic.clinicName : 'Own practice'} · {place.address.street} {place.address.houseNumber},{' '}
+                {clinic ? clinic.clinicName : t('Own practice')} · {place.address.street} {place.address.houseNumber},{' '}
                 {place.address.city}
               </p>
               {appointment ? (
-                <p className="hint hint-flush">{appointment.specializationName}</p>
+                <p className="hint hint-flush">{t(appointment.specializationName)}</p>
               ) : doctor.specializations.length > 1 ? (
                 <label className="field">
-                  <span className="field-label">Specialization</span>
+                  <span className="field-label">{t('Specialization')}</span>
                   <select className="field-input" value={specializationId}
                           onChange={(event) => setSpecializationId(event.target.value)}>
-                    {doctor.specializations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {doctor.specializations.map((s) => <option key={s.id} value={s.id}>{t(s.name)}</option>)}
                   </select>
                 </label>
               ) : (
-                <p className="hint hint-flush">{specialization?.name}</p>
+                <p className="hint hint-flush">{specialization && t(specialization.name)}</p>
               )}
               <label className="field">
-                <span className="field-label">Notes for the doctor (optional)</span>
+                <span className="field-label">{t('Notes for the doctor (optional)')}</span>
                 <textarea className="field-input" rows={4} maxLength={1000} value={notes}
-                          placeholder="Symptoms, questions, anything the doctor should know"
+                          placeholder={t('Symptoms, questions, anything the doctor should know')}
                           onChange={(event) => setNotes(event.target.value)} />
               </label>
               <ErrorMessage error={error} />
               <div className="actions">
                 <button type="submit" className="button" disabled={saving}>
-                  {saving ? 'Saving…' : appointment ? 'Move appointment' : 'Book appointment'}
+                  {saving ? t('Saving…') : appointment ? t('Move appointment') : t('Book appointment')}
                 </button>
                 <button type="button" className="button button-secondary" disabled={saving}
                         onClick={() => setSelected(null)}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </div>
             </form>

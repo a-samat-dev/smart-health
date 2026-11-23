@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
 
 /**
  * For administrators: the buttons that change a doctor's or clinic's status. A new one is activated or rejected,
@@ -25,12 +26,12 @@ export default function StatusActions({ status, onSetStatus }) {
     <>
       {status !== 'ACTIVE' && (
         <button type="button" className="button" disabled={busy} onClick={() => change('ACTIVE')}>
-          {status === 'PENDING' ? 'Activate' : 'Reactivate'}
+          {status === 'PENDING' ? t('Activate') : t('Reactivate')}
         </button>
       )}
       {status !== 'INACTIVE' && (
         <button type="button" className="button button-danger" disabled={busy} onClick={() => change('INACTIVE')}>
-          {status === 'PENDING' ? 'Reject' : 'Deactivate'}
+          {status === 'PENDING' ? t('Reject') : t('Deactivate')}
         </button>
       )}
       <ErrorMessage error={error} />

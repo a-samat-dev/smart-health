@@ -1,5 +1,6 @@
 import '../api/auth_api.dart';
 import '../api/token_storage.dart';
+import '../i18n/language.dart';
 import '../utils/push_notifications.dart';
 
 /// Signing up, in and out. Whether the user is signed in is TokenStorage.instance.hasTokens.
@@ -13,7 +14,12 @@ class Auth {
     required String email,
     required String password,
   }) async {
-    await AuthApi.createUser(email: email, password: password, firstName: firstName, lastName: lastName);
+    await AuthApi.createUser(
+        email: email,
+        password: password,
+        firstName: firstName,
+        lastName: lastName,
+        language: toApiLanguage(LanguageController.instance.code));
     await _tokens.save(await AuthApi.createSession(email, password));
   }
 

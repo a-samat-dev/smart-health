@@ -11,6 +11,7 @@ import '../utils/time_zones.dart';
 import '../widgets/common.dart';
 import '../widgets/phone_field.dart';
 import '../widgets/search_picker.dart';
+import '../i18n/language.dart';
 
 /// Registering a clinic, or editing one you manage (clinicId).
 class ClinicFormScreen extends StatefulWidget {
@@ -95,7 +96,7 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
 
   Future<void> _chooseCountry() async {
     final chosen = await showSearchPicker<CountryInfo>(context,
-        title: 'Country', options: _countries, label: (c) => '${c.flag} ${c.name}');
+        title: t('Country'), options: _countries, label: (c) => '${c.flag} ${c.name}');
     if (chosen != null && chosen.name != _country) {
       setState(() {
         _country = chosen.name;
@@ -106,14 +107,14 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
   }
 
   Future<void> _chooseTimeZone() async {
-    final chosen = await showSearchPicker<String>(context, title: 'Time zone', options: allTimeZones(), label: (z) => z);
+    final chosen = await showSearchPicker<String>(context, title: t('Time zone'), options: allTimeZones(), label: (z) => z);
     if (chosen != null) setState(() => _timeZone = chosen);
   }
 
   Future<void> _save() async {
     setState(() => _tried = true);
     if (!_form.currentState!.validate() || _country.isEmpty) {
-      setState(() => _error = _country.isEmpty ? const FileChoiceError('Choose the country of the clinic.') : null);
+      setState(() => _error = _country.isEmpty ? FileChoiceError(t('Choose the country of the clinic.')) : null);
       return;
     }
     setState(() {
@@ -149,43 +150,42 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
     }
   }
 
-  String? _required(String? value) => value!.trim().isEmpty ? 'Required' : null;
+  String? _required(String? value) => value!.trim().isEmpty ? t('Required') : null;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(_editing ? 'Edit clinic' : 'Register a clinic')),
+        appBar: AppBar(title: Text(_editing ? t('Edit clinic') : t('Register a clinic'))),
         body: !_loaded
             ? Padding(
                 padding: const EdgeInsets.all(16),
-                child: _error == null ? const Hint('Loading the clinic…') : ErrorMessage(_error),
+                child: _error == null ? Hint(t('Loading the clinic…')) : ErrorMessage(_error),
               )
             : Form(
                 key: _form,
                 child: PageBody(
                   children: [
                     if (!_editing)
-                      const Hint('You manage the clinic. An administrator approves it before patients can find it and '
-                          'doctors can join.', padding: EdgeInsets.zero),
+                      Hint(t('You manage the clinic. An administrator approves it before patients can find it and doctors can join.'), padding: EdgeInsets.zero),
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(labelText: 'Name'),
+                      decoration: InputDecoration(labelText: t('Name')),
                       maxLength: 200,
                       validator: _required,
                     ),
                     TextFormField(
                       controller: _description,
-                      decoration: const InputDecoration(
-                          labelText: 'Description', hintText: 'What the clinic offers, its equipment, languages spoken…'),
+                      decoration: InputDecoration(
+                          labelText: t('Description'), hintText: t('What the clinic offers, its equipment, languages spoken…')),
                       minLines: 3,
                       maxLines: 8,
                       maxLength: 2000,
                       validator: _required,
                     ),
                     PickerField(
-                      label: 'Country',
+                      label: t('Country'),
                       value: _country.isEmpty ? null : _country,
                       onTap: _countries.isEmpty ? null : _chooseCountry,
-                      errorText: _tried && _country.isEmpty ? 'Required' : null,
+                      errorText: _tried && _country.isEmpty ? t('Required') : null,
                     ),
                     Autocomplete<String>(
                       initialValue: _city.value,
@@ -198,26 +198,26 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
                         focusNode: focusNode,
                         enabled: _country.isNotEmpty,
                         decoration: InputDecoration(
-                          labelText: 'City',
-                          hintText: _country.isEmpty ? 'Choose a country first' : 'Start typing to search',
+                          labelText: t('City'),
+                          hintText: _country.isEmpty ? t('Choose a country first') : t('Start typing to search'),
                         ),
                         maxLength: 100,
                         onChanged: (value) => _city.text = value,
                         validator: _required,
                       ),
                     ),
-                    TextFormField(controller: _street, decoration: const InputDecoration(labelText: 'Street'), maxLength: 200, validator: _required),
+                    TextFormField(controller: _street, decoration: InputDecoration(labelText: t('Street')), maxLength: 200, validator: _required),
                     TextFormField(
-                        controller: _houseNumber, decoration: const InputDecoration(labelText: 'House number'), maxLength: 20, validator: _required),
+                        controller: _houseNumber, decoration: InputDecoration(labelText: t('House number')), maxLength: 20, validator: _required),
                     TextFormField(
                       controller: _contactEmail,
-                      decoration: const InputDecoration(labelText: 'Contact email'),
+                      decoration: InputDecoration(labelText: t('Contact email')),
                       keyboardType: TextInputType.emailAddress,
                       maxLength: 255,
                       validator: _required,
                     ),
                     PhoneField(
-                      label: 'Contact phone',
+                      label: t('Contact phone'),
                       required: true,
                       initialValue: _contactPhone,
                       defaultCountry: _countryCode,
@@ -225,20 +225,20 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
                     ),
                     TextFormField(
                       controller: _website,
-                      decoration: const InputDecoration(labelText: 'Website (optional)', hintText: 'https://'),
+                      decoration: InputDecoration(labelText: t('Website (optional)'), hintText: 'https://'),
                       keyboardType: TextInputType.url,
                       maxLength: 300,
                       validator: (value) => value!.trim().isEmpty || RegExp(r'^https?://\S+$').hasMatch(value.trim())
                           ? null
-                          : 'Start with http:// or https://',
+                          : t('Start with http:// or https://'),
                     ),
-                    PickerField(label: "Time zone, for doctors' hours at the clinic", value: _timeZone, onTap: _chooseTimeZone),
+                    PickerField(label: t("Time zone, for doctors' hours at the clinic"), value: _timeZone, onTap: _chooseTimeZone),
                     ErrorMessage(_error),
                     FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? 'Saving…' : _editing ? 'Save' : 'Register clinic'),
+                      child: Text(_saving ? t('Saving…') : _editing ? t('Save') : t('Register clinic')),
                     ),
-                    OutlinedButton(onPressed: _saving ? null : () => context.pop(), child: const Text('Cancel')),
+                    OutlinedButton(onPressed: _saving ? null : () => context.pop(), child: Text(t('Cancel'))),
                   ],
                 ),
               ),

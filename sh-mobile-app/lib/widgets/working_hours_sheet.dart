@@ -4,11 +4,12 @@ import '../models/clinic.dart';
 import '../utils/dates.dart';
 import 'common.dart';
 import 'search_picker.dart';
+import '../i18n/language.dart';
 
 /// Such as "Mon, Tue, Wed, Thu, Fri · 09:00 – 17:00".
 String describeHours(ClinicDoctor membership) {
   final workingDays =
-      daysOfWeek.where((day) => !membership.daysOff.contains(day)).map((day) => formatDayOfWeek(day).substring(0, 3));
+      daysOfWeek.where((day) => !membership.daysOff.contains(day)).map((day) => formatDayOfWeek(day, short: true));
   return '${workingDays.join(', ')} · ${membership.workStart} – ${membership.workEnd}';
 }
 
@@ -52,7 +53,7 @@ class _WorkingHoursSheetState<T> extends State<_WorkingHoursSheet<T>> {
 
   Future<void> _save() async {
     if (_daysOff.length == daysOfWeek.length) {
-      setState(() => _error = 'Leave at least one working day.');
+      setState(() => _error = t('Leave at least one working day.'));
       return;
     }
     setState(() {
@@ -78,17 +79,17 @@ class _WorkingHoursSheetState<T> extends State<_WorkingHoursSheet<T>> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Hours at ${widget.membership.clinicName}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            Hint('In the clinic\'s time zone, ${widget.membership.timeZone}.'),
+            Text(t('Hours at {clinic}', {'clinic': widget.membership.clinicName}), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Hint(t("In the clinic's time zone, {zone}.", {'zone': widget.membership.timeZone})),
             Row(
               children: [
-                Expanded(child: PickerField(label: 'From', value: _start, onTap: () => _pick(true))),
+                Expanded(child: PickerField(label: t('From'), value: _start, onTap: () => _pick(true))),
                 const SizedBox(width: 12),
-                Expanded(child: PickerField(label: 'To', value: _end, onTap: () => _pick(false))),
+                Expanded(child: PickerField(label: t('To'), value: _end, onTap: () => _pick(false))),
               ],
             ),
             const SizedBox(height: 12),
-            const Text('Days off'),
+            Text(t('Days off')),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -105,9 +106,9 @@ class _WorkingHoursSheetState<T> extends State<_WorkingHoursSheet<T>> {
             ),
             ErrorMessage(_error),
             const SizedBox(height: 12),
-            FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save hours')),
+            FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? t('Saving…') : t('Save hours'))),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(t('Cancel'))),
           ],
         ),
       );

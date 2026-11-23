@@ -1,6 +1,7 @@
 import { Link, Navigate } from 'react-router';
 import doctorIllustration from '../assets/doctor.jpeg';
 import { useAuth } from '../auth/AuthContext';
+import { t } from '../i18n';
 
 const FEATURES = [
   {
@@ -41,41 +42,40 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-text">
           <span className="eyebrow">Smart Health</span>
-          <h1 className="hero-title">Care from trusted doctors, <span className="hero-accent">on your schedule</span></h1>
+          <h1 className="hero-title">{t('Care from trusted doctors,')} <span className="hero-accent">{t('on your schedule')}</span></h1>
           <p className="hero-lead">
-            Find a doctor who fits your needs, check their credentials and what other patients say, and book a
-            visit in minutes.
+            {t('Find a doctor who fits your needs, check their credentials and what other patients say, and book a visit in minutes.')}
           </p>
           <div className="actions hero-actions">
             {isAuthenticated
               ? (
                 <>
-                  <Link to="/doctors" className="button button-large">Find a doctor</Link>
-                  <Link to="/clinics" className="button button-secondary button-large">Browse clinics</Link>
-                  <Link to="/appointments" className="button button-secondary button-large">My appointments</Link>
+                  <Link to="/doctors" className="button button-large">{t('Find a doctor')}</Link>
+                  <Link to="/clinics" className="button button-secondary button-large">{t('Browse clinics')}</Link>
+                  <Link to="/appointments" className="button button-secondary button-large">{t('My appointments')}</Link>
                 </>
               )
               : (
                 <>
-                  <Link to="/sign-up" className="button button-large">Get started</Link>
-                  <Link to="/sign-in" className="button button-secondary button-large">Sign in</Link>
+                  <Link to="/sign-up" className="button button-large">{t('Get started')}</Link>
+                  <Link to="/sign-in" className="button button-secondary button-large">{t('Sign in')}</Link>
                 </>
               )}
           </div>
         </div>
         <div className="hero-art">
-          <img src={doctorIllustration} alt="A doctor listening to a patient's heart with a stethoscope"
+          <img src={doctorIllustration} alt={t("A doctor listening to a patient's heart with a stethoscope")}
                className="hero-image" width="678" height="452" />
         </div>
       </section>
 
-      <section className="features" aria-label="What you can do">
+      <section className="features" aria-label={t('What you can do')}>
         {FEATURES.map((feature) => (
           <article key={feature.title} className="feature">
             <span className="feature-icon" aria-hidden="true">{feature.icon}</span>
-            <h2 className="feature-title">{feature.title}</h2>
-            <p className="feature-text">{feature.text}</p>
-            {feature.link && <Link to={feature.link[0]} className="button button-secondary">{feature.link[1]}</Link>}
+            <h2 className="feature-title">{t(feature.title)}</h2>
+            <p className="feature-text">{t(feature.text)}</p>
+            {feature.link && <Link to={feature.link[0]} className="button button-secondary">{t(feature.link[1])}</Link>}
           </article>
         ))}
       </section>
@@ -83,19 +83,19 @@ export default function HomePage() {
       {!isAuthenticated && (
         <section className="cta-band">
           <div>
-            <h2 className="cta-title">Are you a doctor?</h2>
-            <p className="hint-flush">Add your license and working hours, and patients can book with you.</p>
+            <h2 className="cta-title">{t('Are you a doctor?')}</h2>
+            <p className="hint-flush">{t('Add your license and working hours, and patients can book with you.')}</p>
           </div>
-          <Link to="/sign-up/doctor" className="button">Join as a doctor</Link>
+          <Link to="/sign-up/doctor" className="button">{t('Join as a doctor')}</Link>
         </section>
       )}
 
       <section className="cta-band">
         <div>
-          <h2 className="cta-title">Run a clinic?</h2>
-          <p className="hint-flush">Register it, invite your doctors, and patients can book them at your clinic.</p>
+          <h2 className="cta-title">{t('Run a clinic?')}</h2>
+          <p className="hint-flush">{t('Register it, invite your doctors, and patients can book them at your clinic.')}</p>
         </div>
-        <Link to={isAuthenticated ? '/clinics/new' : '/sign-up'} className="button">Register a clinic</Link>
+        <Link to={isAuthenticated ? '/clinics/new' : '/sign-up'} className="button">{t('Register a clinic')}</Link>
       </section>
     </div>
   );

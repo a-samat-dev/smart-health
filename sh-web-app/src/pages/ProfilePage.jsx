@@ -8,12 +8,14 @@ import ErrorMessage from '../components/ErrorMessage';
 import FormField from '../components/FormField';
 import PhoneInput from '../components/PhoneInput';
 import ProfilePictureEditor from '../components/ProfilePictureEditor';
+import { formatDate, formatDatePart } from '../utils/dates';
+import { t } from '../i18n';
 
 // Today's local date as YYYY-MM-DD, the format date inputs use.
 const today = new Date().toLocaleDateString('en-CA');
 
 // Dates of birth have no time zone; parsing "1995-04-12" as local midnight keeps the day unchanged.
-const formatDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString();
+const formatBirthDate = (isoDate) => formatDatePart(new Date(`${isoDate}T00:00:00`), { day: 'numeric', month: 'long', year: 'numeric' });
 
 function toForm(profile) {
   return {
@@ -93,30 +95,30 @@ export default function ProfilePage() {
     return <section className="card"><ErrorMessage error={loadError} /></section>;
   }
   if (!profile) {
-    return <section className="card"><p className="hint">Loading your profile…</p></section>;
+    return <section className="card"><p className="hint">{t('Loading your profile…')}</p></section>;
   }
 
   if (form) {
     return (
       <section className="card">
-        <h1>Edit profile</h1>
+        <h1>{t('Edit profile')}</h1>
         <form className="form" onSubmit={handleSubmit}>
           <div className="form-row">
-            <FormField label="First name" name="firstName" required maxLength={100}
+            <FormField label={t('First name')} name="firstName" required maxLength={100}
                        value={form.firstName} onChange={update} />
-            <FormField label="Last name" name="lastName" required maxLength={100}
+            <FormField label={t('Last name')} name="lastName" required maxLength={100}
                        value={form.lastName} onChange={update} />
           </div>
-          <PhoneInput label="Phone number (optional)" value={form.phoneNumber}
+          <PhoneInput label={t('Phone number (optional)')} value={form.phoneNumber}
                       onChange={(phoneNumber) => setForm((current) => ({ ...current, phoneNumber }))} />
-          <FormField label="Date of birth" name="dateOfBirth" type="date" max={today}
+          <FormField label={t('Date of birth')} name="dateOfBirth" type="date" max={today}
                      value={form.dateOfBirth} onChange={update} />
           <ErrorMessage error={saveError} />
           <div className="actions">
-            <button type="submit" className="button" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+            <button type="submit" className="button" disabled={saving}>{saving ? t('Saving…') : t('Save')}</button>
             <button type="button" className="button button-secondary" disabled={saving}
                     onClick={() => { setForm(null); setSaveError(null); }}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </form>
@@ -130,28 +132,28 @@ export default function ProfilePage() {
         <div className="card-header">
           <h1>{profile.firstName} {profile.lastName}</h1>
           <button type="button" className="button button-secondary" onClick={() => setForm(toForm(profile))}>
-            Edit profile
+            {t('Edit profile')}
           </button>
         </div>
         <ProfilePictureEditor profile={profile} onChange={(changed) => { setProfile(changed); reloadProfile(); }} />
         <dl className="details">
-          <dt>Email</dt>
+          <dt>{t('Email')}</dt>
           <dd>{profile.email}</dd>
-          <dt>First name</dt>
+          <dt>{t('First name')}</dt>
           <dd>{profile.firstName}</dd>
-          <dt>Last name</dt>
+          <dt>{t('Last name')}</dt>
           <dd>{profile.lastName}</dd>
-          <dt>Phone number</dt>
-          <dd>{profile.phoneNumber ?? <span className="empty">Not set</span>}</dd>
-          <dt>Date of birth</dt>
-          <dd>{profile.dateOfBirth ? formatDate(profile.dateOfBirth) : <span className="empty">Not set</span>}</dd>
-          <dt>Account type</dt>
+          <dt>{t('Phone number')}</dt>
+          <dd>{profile.phoneNumber ?? <span className="empty">{t('Not set')}</span>}</dd>
+          <dt>{t('Date of birth')}</dt>
+          <dd>{profile.dateOfBirth ? formatBirthDate(profile.dateOfBirth) : <span className="empty">{t('Not set')}</span>}</dd>
+          <dt>{t('Account type')}</dt>
           <dd>
-            {profile.roles?.includes('ADMIN') ? 'Administrator' : [profile.type === 'DOCTOR' ? 'Doctor' : 'Patient',
-              profile.roles?.includes('CLINIC_ADMIN') && 'Clinic admin'].filter(Boolean).join(', ')}
+            {profile.roles?.includes('ADMIN') ? t('Administrator') : [profile.type === 'DOCTOR' ? t('Doctor') : t('Patient'),
+              profile.roles?.includes('CLINIC_ADMIN') && t('Clinic admin')].filter(Boolean).join(', ')}
           </dd>
-          <dt>Member since</dt>
-          <dd>{new Date(profile.createdAt).toLocaleDateString()}</dd>
+          <dt>{t('Member since')}</dt>
+          <dd>{formatDate(profile.createdAt)}</dd>
         </dl>
       </section>
       <section className="card">
@@ -159,22 +161,21 @@ export default function ProfilePage() {
           // Administrators are not patients, so they cannot register as doctors.
           <div className="card-header">
             <div>
-              <h2>You are an administrator</h2>
+              <h2>{t('You are an administrator')}</h2>
               <p className="hint hint-flush">
-                You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its
-                doctors, and remove reviews.
+                {t('You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its doctors, and remove reviews.')}
               </p>
             </div>
-            <Link to="/admin" className="button">Activation requests</Link>
+            <Link to="/admin" className="button">{t('Activation requests')}</Link>
           </div>
         )}
         {!profile.roles?.includes('ADMIN') && (profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
           <div className="card-header">
             <div>
-              <h2>Are you a doctor?</h2>
-              <p className="hint hint-flush">Add your license and working hours so patients can book appointments with you.</p>
+              <h2>{t('Are you a doctor?')}</h2>
+              <p className="hint hint-flush">{t('Add your license and working hours so patients can book appointments with you.')}</p>
             </div>
-            <Link to="/doctor-registration" className="button">Register as a doctor</Link>
+            <Link to="/doctor-registration" className="button">{t('Register as a doctor')}</Link>
           </div>
         ))}
       </section>

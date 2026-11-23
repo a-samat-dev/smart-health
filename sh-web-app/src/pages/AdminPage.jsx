@@ -7,6 +7,7 @@ import StatusActions from '../components/StatusActions';
 import StatusBadge from '../components/StatusBadge';
 import { doctorPath } from '../utils/doctors';
 import { usePagedList } from '../utils/usePagedList';
+import { t } from '../i18n';
 
 const STATUSES = [['PENDING', 'Activation requests'], ['ACTIVE', 'Active'], ['INACTIVE', 'Deactivated']];
 
@@ -48,13 +49,13 @@ function ModeratedList({ title, status, load, idOf, renderItem }) {
     <section className="panel" aria-label={title}>
       <h2 className="panel-title">{title} {list.items && <span className="count">{list.totalItems}</span>}</h2>
       <ErrorMessage error={list.error} />
-      {!list.items && !list.error && <p className="hint">Loading…</p>}
-      {list.items?.length === 0 && <p className="hint-flush">{EMPTY[status]}</p>}
+      {!list.items && !list.error && <p className="hint">{t('Loading…')}</p>}
+      {list.items?.length === 0 && <p className="hint-flush">{t(EMPTY[status])}</p>}
       {list.items?.length > 0 && <ul className="item-list">{list.items.map((item) => renderItem(item, list))}</ul>}
       {list.hasMore && (
         <div className="pager">
           <button type="button" className="button button-secondary" disabled={list.loadingMore} onClick={list.loadMore}>
-            {list.loadingMore ? 'Loading…' : 'Load more'}
+            {list.loadingMore ? t('Loading…') : t('Load more')}
           </button>
         </div>
       )}
@@ -75,22 +76,21 @@ export default function AdminPage() {
     <section className="card card-wide">
       <div className="card-header">
         <div>
-          <h1>Activation requests</h1>
+          <h1>{t('Activation requests')}</h1>
           <p className="hint-flush">
-            New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating
-            hides them; their admins or the doctor are notified either way.
+            {t('New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the doctor are notified either way.')}
           </p>
         </div>
       </div>
       <div className="filters">
-        <div className="segmented" role="group" aria-label="Status">
+        <div className="segmented" role="group" aria-label={t('Status')}>
           {STATUSES.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>
+            <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{t(label)}</button>
           ))}
         </div>
       </div>
 
-      <ModeratedList title="Clinics" status={status} load={loadClinics} idOf={(clinic) => clinic.id}
+      <ModeratedList title={t('Clinics')} status={status} load={loadClinics} idOf={(clinic) => clinic.id}
                      renderItem={(clinic, list) => (
                        <ModeratedItem key={clinic.id} status={clinic.status}
                                       title={<Link to={`/clinics/${clinic.id}`}>{clinic.name}</Link>}
@@ -102,12 +102,12 @@ export default function AdminPage() {
                                       }} />
                      )} />
 
-      <ModeratedList title="Doctors" status={status} load={loadDoctors} idOf={(doctor) => doctor.userId}
+      <ModeratedList title={t('Doctors')} status={status} load={loadDoctors} idOf={(doctor) => doctor.userId}
                      renderItem={(doctor, list) => (
                        <ModeratedItem key={doctor.userId} status={doctor.status}
-                                      title={<Link to={doctorPath(doctor.userId)}>Dr. {doctor.firstName} {doctor.lastName}</Link>}
-                                      meta={`${doctor.specializations.map((s) => s.name).join(', ')} · ${doctor.address.city}, ${doctor.address.country} · license ${doctor.licenseNumber}`}
-                                      extra={<button type="button" className="link-button" onClick={() => openLicense(doctor.userId)}>View license</button>}
+                                      title={<Link to={doctorPath(doctor.userId)}>{t('Dr. {name}', { name: `${doctor.firstName} ${doctor.lastName}` })}</Link>}
+                                      meta={`${doctor.specializations.map((s) => t(s.name)).join(', ')} · ${doctor.address.city}, ${doctor.address.country} · ${t('license {number}', { number: doctor.licenseNumber })}`}
+                                      extra={<button type="button" className="link-button" onClick={() => openLicense(doctor.userId)}>{t('View license')}</button>}
                                       onSetStatus={async (next) => {
                                         await doctorApi.updateStatus(doctor.userId, next);
                                         list.removed(doctor.userId);

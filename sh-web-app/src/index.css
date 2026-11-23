@@ -2010,6 +2010,51 @@ a.appointment-row {
   transform: translateX(1rem);
 }
 
+.footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* English or Русский, in the profile menu and the footer. */
+.language-switch {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 0.125rem;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.language-switch button {
+  padding: 0.1875rem 0.625rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 999px;
+}
+
+.language-switch button.is-selected {
+  color: #ffffff;
+  background: var(--color-primary);
+}
+
+.language-switch button:disabled {
+  cursor: progress;
+}
+
+.menu-row {
+  cursor: default;
+}
+
+.menu-row:hover {
+  background: none;
+}
+
 @media (max-width: 40rem) {
   .profile-menu-name {
     display: none;

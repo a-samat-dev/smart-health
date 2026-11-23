@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 const _values = [
   ('Trusted doctors', 'Every doctor shows their license, and an administrator approves them before patients can book.'),
@@ -17,24 +18,23 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('About us')),
+        appBar: AppBar(title: Text(t('About us'))),
         body: PageBody(
           children: [
-            const Text('Care from trusted doctors, on your schedule', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const Text(
-              'Smart Health connects patients with doctors and clinics: find the right specialist, check their '
-              'credentials and reviews, book a visit in minutes, and keep the record of every visit.',
+            Text(t('Care from trusted doctors, on your schedule'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            Text(
+              t('Smart Health connects patients with doctors and clinics: find the right specialist, check their credentials and reviews, book a visit in minutes, and keep the record of every visit.'),
               style: TextStyle(color: AppColors.muted, fontSize: 16),
             ),
-            for (final (title, text) in _values) SectionCard(title: title, child: Text(text)),
+            for (final (title, text) in _values) SectionCard(title: t(title), child: Text(t(text))),
             SectionCard(
-              title: 'Help & Support',
+              title: t('Help & Support'),
               child: DetailsList([
-                ('Patients', const Text('Questions about a booking: open it in the calendar, or contact the doctor or clinic from their page.')),
-                ('Doctors', const Text('Register from your profile; an administrator checks your license and approves you, usually within a day.')),
-                ('Clinics', const Text('Register a clinic from the Clinics tab; once approved, invite doctors or accept their requests to join.')),
+                (t('Patients'), Text(t('Questions about a booking: open it in the calendar, or contact the doctor or clinic from their page.'))),
+                (t('Doctors'), Text(t('Register from your profile; an administrator checks your license and approves you, usually within a day.'))),
+                (t('Clinics'), Text(t('Register a clinic from the Clinics tab; once approved, invite doctors or accept their requests to join.'))),
                 (
-                  'Email',
+                  t('Email'),
                   InkWell(
                     onTap: () => launchUrl(Uri(scheme: 'mailto', path: 'support@smarthealth.example')),
                     child: Text('support@smarthealth.example',

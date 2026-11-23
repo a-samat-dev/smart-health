@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { t } from '../i18n';
+import LanguageSwitch from './LanguageSwitch';
 import NotificationBell from './NotificationBell';
 import ProfileMenu from './ProfileMenu';
 
@@ -29,13 +31,13 @@ export default function Layout() {
             <span className="brand-mark" aria-hidden="true">+</span>
             Smart Health
           </Link>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav" aria-label={t('Main')}>
             {isAdmin
-              ? <NavLink to="/admin" className="nav-link">Activation requests</NavLink>
-              : <NavLink to="/" end className="nav-link">Home</NavLink>}
-            <NavLink to="/clinics" className="nav-link">Clinics</NavLink>
-            <NavLink to="/doctors" className="nav-link">Doctors</NavLink>
-            <NavLink to="/about" className="nav-link">About us</NavLink>
+              ? <NavLink to="/admin" className="nav-link">{t('Activation requests')}</NavLink>
+              : <NavLink to="/" end className="nav-link">{t('Home')}</NavLink>}
+            <NavLink to="/clinics" className="nav-link">{t('Clinics')}</NavLink>
+            <NavLink to="/doctors" className="nav-link">{t('Doctors')}</NavLink>
+            <NavLink to="/about" className="nav-link">{t('About us')}</NavLink>
           </nav>
         </div>
         {isAuthenticated
@@ -47,8 +49,8 @@ export default function Layout() {
           )
           : (
             <div className="actions">
-              <Link to="/sign-in" className="button button-ghost">Sign in</Link>
-              <Link to="/sign-up" className="button">Sign up</Link>
+              <Link to="/sign-in" className="button button-ghost">{t('Sign in')}</Link>
+              <Link to="/sign-up" className="button">{t('Sign up')}</Link>
             </div>
           )}
       </header>
@@ -57,7 +59,11 @@ export default function Layout() {
       </main>
       <footer className="footer">
         <span>© {new Date().getFullYear()} Smart Health</span>
-        <span><Link to="/about">About us</Link> · <Link to="/about#contact">Help &amp; Support</Link></span>
+        <span className="footer-links">
+          <Link to="/about">{t('About us')}</Link> · <Link to="/about#contact">{t('Help & Support')}</Link>
+          {/* Signed-in users also have it in the profile menu; guests choose it here. */}
+          {!isAuthenticated && <LanguageSwitch />}
+        </span>
       </footer>
     </>
   );

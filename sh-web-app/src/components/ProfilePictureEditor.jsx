@@ -3,6 +3,7 @@ import { userApi } from '../api/userApi';
 import { forgetProfilePicture } from '../utils/profilePictures';
 import Avatar from './Avatar';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -38,11 +39,11 @@ export default function ProfilePictureEditor({ profile, onChange }) {
     }
     // The service checks too; these give a clear message before a long upload.
     if (!TYPES.includes(file.type)) {
-      setError({ message: 'Choose a JPEG, PNG or WebP image.' });
+      setError({ message: t('Choose a JPEG, PNG or WebP image.') });
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError({ message: 'The picture must be at most 5 MB.' });
+      setError({ message: t('The picture must be at most 5 MB.') });
       return;
     }
     change(() => userApi.updateProfilePicture(file));
@@ -54,7 +55,7 @@ export default function ProfilePictureEditor({ profile, onChange }) {
       <div className="picture-editor-controls">
         <div className="actions">
           <label className={`button button-secondary${busy ? ' button-busy' : ''}`}>
-            {busy ? 'Saving…' : profile.hasProfilePicture ? 'Change picture' : 'Upload picture'}
+            {busy ? t('Saving…') : profile.hasProfilePicture ? t('Change picture') : t('Upload picture')}
             <input type="file" accept={TYPES.join(',')} className="visually-hidden" disabled={busy} onChange={upload} />
           </label>
           {profile.hasProfilePicture && (
@@ -63,11 +64,11 @@ export default function ProfilePictureEditor({ profile, onChange }) {
                       await userApi.deleteProfilePicture();
                       return { ...profile, hasProfilePicture: false };
                     })}>
-              Remove
+              {t('Remove')}
             </button>
           )}
         </div>
-        <p className="hint-flush">JPEG, PNG or WebP, up to 5 MB. Everyone signed in can see it.</p>
+        <p className="hint-flush">{t('JPEG, PNG or WebP, up to 5 MB. Everyone signed in can see it.')}</p>
         <ErrorMessage error={error} />
       </div>
     </div>

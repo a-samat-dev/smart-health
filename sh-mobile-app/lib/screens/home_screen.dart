@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 const _features = [
   (
@@ -38,33 +39,34 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         child: PageBody(
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.add_box_rounded, color: AppColors.primary, size: 32),
                 SizedBox(width: 8),
-                Text('Smart Health', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(t('Smart Health'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const Spacer(),
+                const LanguageButton(),
               ],
             ),
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: Image.asset('assets/images/doctor.jpeg',
-                  semanticLabel: "A doctor listening to a patient's heart with a stethoscope"),
+                  semanticLabel: t("A doctor listening to a patient's heart with a stethoscope")),
             ),
             Text.rich(
               TextSpan(children: [
-                const TextSpan(text: 'Care from trusted doctors, '),
-                TextSpan(text: 'on your schedule', style: TextStyle(color: AppColors.primary)),
+                TextSpan(text: t('Care from trusted doctors, ')),
+                TextSpan(text: t('on your schedule'), style: TextStyle(color: AppColors.primary)),
               ]),
               style: text.headlineMedium!.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
             ),
-            const Text(
-              "Find a doctor who fits your needs, check their credentials and what other patients say, and book a "
-              'visit in minutes.',
+            Text(
+              t('Find a doctor who fits your needs, check their credentials and what other patients say, and book a visit in minutes.'),
               style: TextStyle(color: AppColors.muted, fontSize: 16),
             ),
-            FilledButton(onPressed: () => context.push('/sign-up'), child: const Text('Get started')),
-            OutlinedButton(onPressed: () => context.push('/sign-in'), child: const Text('Sign in')),
-            for (final (icon, title, description) in _features)
+            FilledButton(onPressed: () => context.push('/sign-up'), child: Text(t('Get started'))),
+            OutlinedButton(onPressed: () => context.push('/sign-in'), child: Text(t('Sign in'))),
+            for (final (icon, title, description) in [for (final (i, a, b) in _features) (i, t(a), t(b))])
               SectionCard(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,22 +89,22 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             SectionCard(
-              title: 'Run a clinic?',
-              subtitle: 'Register it, invite your doctors, and patients can book them at your clinic.',
+              title: t('Run a clinic?'),
+              subtitle: t('Register it, invite your doctors, and patients can book them at your clinic.'),
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: FilledButton.tonal(onPressed: () => context.push('/sign-up'), child: const Text('Register a clinic')),
+                child: FilledButton.tonal(onPressed: () => context.push('/sign-up'), child: Text(t('Register a clinic'))),
               ),
             ),
-            TextButton(onPressed: () => context.push('/about'), child: const Text('About us · Help & Support')),
+            TextButton(onPressed: () => context.push('/about'), child: Text(t('About us · Help & Support'))),
             SectionCard(
-              title: 'Are you a doctor?',
-              subtitle: 'Add your license and working hours, and patients can book with you.',
+              title: t('Are you a doctor?'),
+              subtitle: t('Add your license and working hours, and patients can book with you.'),
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: FilledButton.tonal(
                   onPressed: () => context.push('/sign-up/doctor'),
-                  child: const Text('Join as a doctor'),
+                  child: Text(t('Join as a doctor')),
                 ),
               ),
             ),

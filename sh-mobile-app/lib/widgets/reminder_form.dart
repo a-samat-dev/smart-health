@@ -14,6 +14,7 @@ import '../utils/time_zones.dart';
 import 'common.dart';
 import 'notification_appointment.dart';
 import 'search_picker.dart';
+import '../i18n/language.dart';
 
 Future<bool> showReminderForm(BuildContext context, {AppNotification? notification, String scope = 'ONE'}) async =>
     await showModalBottomSheet<bool>(
@@ -135,98 +136,98 @@ class _ReminderFormState extends State<_ReminderForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.notification == null ? 'New notification' : 'Edit notification',
+            widget.notification == null ? t('New notification') : t('Edit notification'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          if (widget.scope == 'SERIES') const Hint('Changes apply to all remaining notifications in this series.'),
+          if (widget.scope == 'SERIES') Hint(t('Changes apply to all remaining notifications in this series.')),
           const SizedBox(height: 16),
           TextFormField(
             controller: _title,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Title'),
-            validator: (value) => value == null || value.trim().isEmpty ? 'Enter a title' : null,
+            decoration: InputDecoration(labelText: t('Title')),
+            validator: (value) => value == null || value.trim().isEmpty ? t('Enter a title') : null,
           ),
           TextFormField(
             controller: _message,
             minLines: 2,
             maxLines: 5,
             maxLength: 1000,
-            decoration: const InputDecoration(labelText: 'Message'),
-            validator: (value) => value == null || value.trim().isEmpty ? 'Enter a message' : null,
+            decoration: InputDecoration(labelText: t('Message')),
+            validator: (value) => value == null || value.trim().isEmpty ? t('Enter a message') : null,
           ),
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: PickerField(
-                  label: 'Date',
+                  label: t('Date'),
                   value: DateFormat.yMMMd().format(_date),
                   onTap: _saving ? null : _pickDate,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: PickerField(label: 'Time', value: _time.format(context), onTap: _saving ? null : _pickTime),
+                child: PickerField(label: t('Time'), value: _time.format(context), onTap: _saving ? null : _pickTime),
               ),
             ],
           ),
           const SizedBox(height: 12),
           PickerField(
-            label: 'Time zone',
+            label: t('Time zone'),
             value: _zone,
             onTap: _saving
                 ? null
                 : () async {
                     final zone = await showSearchPicker(
                       context,
-                      title: 'Time zone',
+                      title: t('Time zone'),
                       options: allTimeZones(),
                       label: (zone) => zone,
                     );
                     if (zone != null && mounted) setState(() => _zone = zone);
                   },
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           if (widget.notification == null) ...[
             DropdownButtonFormField<int>(
               initialValue: _everyDays,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Repeat'),
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('Once')),
-                DropdownMenuItem(value: 1, child: Text('Daily')),
-                DropdownMenuItem(value: 7, child: Text('Weekly')),
+              decoration: InputDecoration(labelText: t('Repeat')),
+              items: [
+                DropdownMenuItem(value: 0, child: Text(t('Once'))),
+                DropdownMenuItem(value: 1, child: Text(t('Daily'))),
+                DropdownMenuItem(value: 7, child: Text(t('Weekly'))),
               ],
               onChanged: _saving ? null : (value) => setState(() => _everyDays = value!),
             ),
             if (_everyDays != 0) ...[
               const SizedBox(height: 12),
               PickerField(
-                label: 'Repeat through',
+                label: t('Repeat through'),
                 value: DateFormat.yMMMd().format(_until),
                 onTap: _saving ? null : () => _pickDate(end: true),
               ),
-              const Hint('The end date is included. At most 1000 notifications.'),
+              Hint(t('The end date is included. At most 1000 notifications.')),
             ],
             const SizedBox(height: 12),
             PickerField(
-              label: 'Appointment (optional)',
+              label: t('Appointment (optional)'),
               value: _appointment == null
-                  ? 'Personal notification'
-                  : '${_appointment!.specializationName} · Dr. ${_appointment!.doctorName}',
+                  ? t('Personal notification')
+                  : '${t(_appointment!.specializationName)} · ${t('Dr. {name}', {'name': _appointment!.doctorName})}',
               onTap: _saving ? null : _pickAppointment,
             ),
             if (_appointment != null)
               TextButton(
                 onPressed: _saving ? null : () => setState(() => _appointment = null),
-                child: const Text('Remove appointment link'),
+                child: Text(t('Remove appointment link')),
               ),
           ] else if (widget.notification!.appointmentId != null)
             NotificationAppointment(appointmentId: widget.notification!.appointmentId!),
           ErrorMessage(_error),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save notification')),
-          TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? t('Saving…') : t('Save notification'))),
+          TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(t('Cancel'))),
         ],
       ),
     ),
@@ -293,7 +294,7 @@ class _AppointmentPickerState extends State<_AppointmentPicker> {
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(
-            decoration: const InputDecoration(labelText: 'Search appointments by specialization'),
+            decoration: InputDecoration(labelText: t('Search appointments by specialization')),
             onChanged: (value) {
               _search?.cancel();
               _search = Timer(const Duration(milliseconds: 300), () {
@@ -309,12 +310,12 @@ class _AppointmentPickerState extends State<_AppointmentPicker> {
             children: [
               for (final appointment in _items)
                 ListTile(
-                  title: Text('${appointment.specializationName} · Dr. ${appointment.doctorName}'),
+                  title: Text('${t(appointment.specializationName)} · ${t('Dr. {name}', {'name': appointment.doctorName})}'),
                   subtitle: Text(formatLongDate(appointment.startTime)),
                   onTap: () => Navigator.of(context).pop(appointment),
                 ),
-              if (_items.isEmpty && !_loading && _error == null) const EmptyState('No appointments found.'),
-              if (_loading) const Hint('Loading appointments…'),
+              if (_items.isEmpty && !_loading && _error == null) EmptyState(t('No appointments found.')),
+              if (_loading) Hint(t('Loading appointments…')),
               if (_cursor != null && !_loading) LoadMoreButton(loading: false, onPressed: () => _load(more: true)),
             ],
           ),

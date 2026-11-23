@@ -6,21 +6,27 @@ import { useAuth } from '../auth/AuthContext';
 import DoctorCard from '../components/DoctorCard';
 import ErrorMessage from '../components/ErrorMessage';
 import { flagOf } from '../utils/locations';
+import { currentLanguage, plural, t } from '../i18n';
 
 const FILTERS = ['name', 'specializationId', 'country', 'city'];
 
 // How long typing in the name box pauses before the list is searched again.
 const SEARCH_DELAY_MS = 300;
 
-const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const englishCountryNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
 // The flag of a country from its English name, when the browser knows the name, such as 🇰🇿 for Kazakhstan.
 const FLAGS = new Map(
   Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
-    .map((code) => [countryNames.of(code), code])
+    .map((code) => [englishCountryNames.of(code), code])
     .filter(([name, code]) => name && name !== code),
 );
 const flagFor = (country) => (FLAGS.has(country) ? `${flagOf(FLAGS.get(country))} ` : '');
+
+// Countries are saved by their English names; this shows one in the app's language.
+const countryLabel = (country) => (FLAGS.has(country) && currentLanguage() !== 'en'
+  ? new Intl.DisplayNames([currentLanguage()], { type: 'region' }).of(FLAGS.get(country)) ?? country
+  : country);
 
 /**
  * Doctors, searched by name and filtered by specialization, country and city. The filters and the page live in
@@ -82,12 +88,12 @@ export default function DoctorsPage() {
     <section className="card card-wide">
       <div className="card-header">
         <div>
-          <h1>Find a doctor</h1>
+          <h1>{t('Find a doctor')}</h1>
           <p className="hint-flush">
             {doctors
-              ? doctors.totalItems === 1
-                ? `1 doctor${isFiltered ? ' matches' : ''}`
-                : `${doctors.totalItems} doctors${isFiltered ? ' match' : ''}`
+              ? isFiltered
+                ? plural(doctors.totalItems, '{count} doctor matches', '{count} doctors match')
+                : plural(doctors.totalItems, '{count} doctor', '{count} doctors')
               : ' '}
           </p>
         </div>
@@ -95,53 +101,53 @@ export default function DoctorsPage() {
 
       <div className="filters" role="search">
         <label className="field filter-name">
-          <span className="field-label">Name</span>
-          <input className="field-input" type="search" placeholder="Search by first or last name" value={nameDraft}
+          <span className="field-label">{t('Name')}</span>
+          <input className="field-input" type="search" placeholder={t('Search by first or last name')} value={nameDraft}
                  maxLength={100} onChange={(event) => setNameDraft(event.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">Specialization</span>
+          <span className="field-label">{t('Specialization')}</span>
           <select className="field-input" value={filters.specializationId}
                   onChange={(event) => show({ specializationId: event.target.value, page: 0 })}>
-            <option value="">All specializations</option>
+            <option value="">{t('All specializations')}</option>
             {specializations.map((specialization) => (
-              <option key={specialization.id} value={specialization.id}>{specialization.name}</option>
+              <option key={specialization.id} value={specialization.id}>{t(specialization.name)}</option>
             ))}
           </select>
         </label>
         <label className="field">
-          <span className="field-label">Country</span>
+          <span className="field-label">{t('Country')}</span>
           <select className="field-input" value={filters.country}
                   onChange={(event) => show({ country: event.target.value, city: '', page: 0 })}>
-            <option value="">All countries</option>
+            <option value="">{t('All countries')}</option>
             {filters.country && !locations.some((location) => location.country === filters.country) && (
               <option value={filters.country}>{filters.country}</option>
             )}
             {locations.map((location) => (
-              <option key={location.country} value={location.country}>{flagFor(location.country)}{location.country}</option>
+              <option key={location.country} value={location.country}>{flagFor(location.country)}{countryLabel(location.country)}</option>
             ))}
           </select>
         </label>
         <label className="field">
-          <span className="field-label">City</span>
+          <span className="field-label">{t('City')}</span>
           <select className="field-input" value={filters.city} disabled={!filters.country}
                   onChange={(event) => show({ city: event.target.value, page: 0 })}>
-            <option value="">{filters.country ? 'All cities' : 'Choose a country first'}</option>
+            <option value="">{filters.country ? t('All cities') : t('Choose a country first')}</option>
             {filters.city && !cities.includes(filters.city) && <option value={filters.city}>{filters.city}</option>}
             {cities.map((city) => <option key={city} value={city}>{city}</option>)}
           </select>
         </label>
         {isFiltered && (
-          <button type="button" className="button button-ghost filter-clear" onClick={clearFilters}>Clear filters</button>
+          <button type="button" className="button button-ghost filter-clear" onClick={clearFilters}>{t('Clear filters')}</button>
         )}
       </div>
 
       <ErrorMessage error={error} />
-      {!doctors && !error && <p className="hint">Loading doctors…</p>}
+      {!doctors && !error && <p className="hint">{t('Loading doctors…')}</p>}
       {doctors?.items.length === 0 && (
         <div className="empty-state">
-          <p>No doctors match these filters.</p>
-          {isFiltered && <button type="button" className="link-button" onClick={clearFilters}>Clear filters</button>}
+          <p>{t('No doctors match these filters.')}</p>
+          {isFiltered && <button type="button" className="link-button" onClick={clearFilters}>{t('Clear filters')}</button>}
         </div>
       )}
       {doctors?.items.length > 0 && (
@@ -155,10 +161,10 @@ export default function DoctorsPage() {
           {doctors.totalPages > 1 && (
             <div className="pager">
               <button type="button" className="button button-secondary" disabled={page === 0}
-                      onClick={() => show({ page: page - 1 })}>Previous</button>
-              <span className="hint-flush">Page {page + 1} of {doctors.totalPages}</span>
+                      onClick={() => show({ page: page - 1 })}>{t('Previous')}</button>
+              <span className="hint-flush">{t('Page {page} of {total}', { page: page + 1, total: doctors.totalPages })}</span>
               <button type="button" className="button button-secondary" disabled={page + 1 >= doctors.totalPages}
-                      onClick={() => show({ page: page + 1 })}>Next</button>
+                      onClick={() => show({ page: page + 1 })}>{t('Next')}</button>
             </div>
           )}
         </>

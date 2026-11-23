@@ -3,6 +3,7 @@ import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
 import '../utils/locations.dart';
 import 'search_picker.dart';
+import '../i18n/language.dart';
 
 IsoCode? _isoCode(String code) {
   try {
@@ -110,7 +111,7 @@ class _PhoneFieldState extends State<PhoneField> {
       return;
     }
     final chosen = await showSearchPicker<CountryInfo>(context,
-        title: 'Country code', options: countries, label: (c) => '${c.flag} ${c.name} +${c.phoneCode}');
+        title: t('Country code'), options: countries, label: (c) => '${c.flag} ${c.name} +${c.phoneCode}');
     if (chosen != null) {
       setState(() {
         _country = _isoCode(chosen.isoCode)!;
@@ -126,7 +127,7 @@ class _PhoneFieldState extends State<PhoneField> {
         children: [
           SizedBox(
             width: 112,
-            child: PickerField(label: 'Code', value: '${flagOf(_country.name)} +$_code', onTap: _chooseCountry),
+            child: PickerField(label: t('Code'), value: '${flagOf(_country.name)} +$_code', onTap: _chooseCountry),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -146,9 +147,9 @@ class _PhoneFieldState extends State<PhoneField> {
               },
               validator: (value) {
                 if (value!.trim().isEmpty) {
-                  return widget.required ? 'Enter a phone number' : null;
+                  return widget.required ? t('Enter a phone number') : null;
                 }
-                return _parse(value, _country) == null ? 'Not a valid number for this country code' : null;
+                return _parse(value, _country) == null ? t('Not a valid number for this country code') : null;
               },
             ),
           ),

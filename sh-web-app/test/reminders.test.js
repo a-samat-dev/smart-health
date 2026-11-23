@@ -24,8 +24,8 @@ test('single and repeating submissions include the right range and preserve an e
 
 test('rejects reversed ranges and past times before sending a request', () => {
   const form = { title: 'Walk', message: 'Outside', when: '2032-01-01T10:00', repeat: '1', until: '2031-12-31' };
-  assert.throws(() => reminderValues(form), /end date/);
-  assert.throws(() => reminderValues({ ...form, when: '2020-01-01T10:00' }), /future/);
+  assert.throws(() => reminderValues(form), /Дата окончания повторов/);
+  assert.throws(() => reminderValues({ ...form, when: '2020-01-01T10:00' }), /в будущем/);
 });
 
 test('date-time inputs use local components rather than accidentally shifting dates through UTC', () => {

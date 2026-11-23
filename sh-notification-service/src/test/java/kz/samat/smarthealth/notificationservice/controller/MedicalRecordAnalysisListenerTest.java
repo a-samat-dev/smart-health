@@ -56,9 +56,10 @@ class MedicalRecordAnalysisListenerTest {
                 """.formatted(UUID.randomUUID(), appointmentId, UUID.randomUUID(), clientId, UUID.randomUUID()));
 
         awaitNotifications(1);
+        // sh-user-service is not running here, so the title is in Russian, the default language.
         mvc.perform(get("/api/v1/notifications").header(USER_ID_HEADER, clientId))
                 .andExpect(jsonPath("$.items[0].type").value("MEDICAL_RECORD_ANALYZED"))
-                .andExpect(jsonPath("$.items[0].title").value("Your medical record has been analyzed"))
+                .andExpect(jsonPath("$.items[0].title").value("Ваша медицинская запись проанализирована"))
                 .andExpect(jsonPath("$.items[0].message").value("No signs of concern."))
                 .andExpect(jsonPath("$.items[0].link").value("/visits/" + appointmentId))
                 .andExpect(jsonPath("$.items[0].read").value(false));

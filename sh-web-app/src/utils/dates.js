@@ -1,5 +1,7 @@
 // Calendar arithmetic in the browser's time zone. Weeks start on Monday.
 
+import { currentLocale } from '../i18n/index.js';
+
 export const DAYS_OF_WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 
 export function startOfDay(date) {
@@ -48,26 +50,38 @@ export function fromDateKey(key) {
 }
 
 export function formatTime(date) {
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatTimeRange(start, end) {
   return `${formatTime(start)} – ${formatTime(end)}`;
 }
 
-/** Such as "Tuesday, 28 October 2026", in the browser's language. */
+/** Such as "Tuesday, 28 October 2026", in the app's language. */
 export function formatLongDate(date) {
-  return date.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return date.toLocaleDateString(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Such as "28 October 2026", in the browser's language. */
+/** Such as "28 October 2026", in the app's language. */
 export function formatDate(iso) {
-  return new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Such as "Monday" for MONDAY. */
-export function formatDayOfWeek(day) {
-  return day.charAt(0) + day.slice(1).toLowerCase();
+/** Such as "Monday" for MONDAY, or "Mon" with width 'short', in the app's language. */
+export function formatDayOfWeek(day, width = 'long') {
+  // 5 January 2026 was a Monday.
+  const name = new Date(2026, 0, 5 + DAYS_OF_WEEK.indexOf(day)).toLocaleDateString(currentLocale(), { weekday: width });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Such as "28 Oct 2026, 14:30", in the app's language. */
+export function formatDateTime(iso) {
+  return new Date(iso).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** Such as "Oct" for the month of the date, or "Monday" with { weekday: 'long' }: toLocaleDateString in the app's language. */
+export function formatDatePart(date, options) {
+  return date.toLocaleDateString(currentLocale(), options);
 }
 
 /** The browser's time zone, such as Asia/Almaty. */
@@ -76,8 +90,8 @@ export const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Such as "27 Oct – 2 Nov 2026" for the week that starts on the date. */
 export function formatWeekRange(weekStart) {
   const weekEnd = addDays(weekStart, 6);
-  return `${weekStart.toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${
-    weekEnd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  return `${weekStart.toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' })} – ${
+    weekEnd.toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
 
 /** Every time zone the browser knows, with the browser's own among them. */

@@ -4,6 +4,7 @@ import { doctorApi } from '../api/doctorApi';
 import { tokenStorage } from '../api/tokenStorage';
 import DoctorForm from '../components/DoctorForm';
 import ErrorMessage from '../components/ErrorMessage';
+import { t } from '../i18n';
 
 export default function DoctorEditPage() {
   const navigate = useNavigate();
@@ -33,12 +34,12 @@ export default function DoctorEditPage() {
     return <section className="card"><ErrorMessage error={loadError} /></section>;
   }
   if (!doctor) {
-    return <section className="card"><p className="hint">Loading your doctor profile…</p></section>;
+    return <section className="card"><p className="hint">{t('Loading your doctor profile…')}</p></section>;
   }
   return (
     <section className="card">
-      <h1>Edit doctor profile</h1>
-      <DoctorForm doctor={doctor} submitLabel="Save" submittingLabel="Saving…" onSubmit={save}
+      <h1>{t('Edit doctor profile')}</h1>
+      <DoctorForm doctor={doctor} submitLabel={t('Save')} submittingLabel={t('Saving…')} onSubmit={save}
                   onCancel={() => navigate('/profile')} />
     </section>
   );

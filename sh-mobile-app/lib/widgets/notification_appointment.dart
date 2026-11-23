@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api/appointment_api.dart';
 import '../models/appointment.dart';
 import '../utils/dates.dart';
+import '../i18n/language.dart';
 
 /// Loads a readable appointment label once, while always keeping the medical-record link available.
 class NotificationAppointment extends StatefulWidget {
@@ -42,14 +43,14 @@ class _NotificationAppointmentState extends State<NotificationAppointment> {
         children: [
           Text(
             appointment == null
-                ? 'Appointment'
-                : '${appointment.specializationName} · Dr. ${appointment.doctorName}\n${formatDate(appointment.startTime)}',
+                ? t('Appointment')
+                : '${t(appointment.specializationName)} · ${t('Dr. {name}', {'name': appointment.doctorName})}\n${formatDate(appointment.startTime)}',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           TextButton.icon(
             onPressed: () => context.go('/visits/${widget.appointmentId}'),
             icon: const Icon(Icons.description_outlined),
-            label: const Text('Open medical record'),
+            label: Text(t('Open medical record')),
           ),
         ],
       );

@@ -22,6 +22,7 @@ import '../widgets/stars.dart';
 import '../widgets/status_actions.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/working_hours_sheet.dart';
+import '../i18n/language.dart';
 
 /// Everything about one doctor: specializations, practice, clinics, contacts, working hours, license and reviews.
 /// Administrators check and activate or deactivate doctors here and remove reviews; they do not book or review them.
@@ -63,11 +64,11 @@ class _DoctorScreenState extends State<DoctorScreen> {
         builder: (context, snapshot) {
           final doctor = snapshot.data;
           return Scaffold(
-            appBar: AppBar(title: Text(doctor == null ? 'Doctor' : 'Dr. ${doctor.fullName}')),
+            appBar: AppBar(title: Text(doctor == null ? t('Doctor') : t('Dr. {name}', {'name': doctor.fullName}))),
             body: doctor == null
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: snapshot.hasError ? ErrorMessage(snapshot.error) : const Hint("Loading the doctor's profile…"),
+                    child: snapshot.hasError ? ErrorMessage(snapshot.error) : Hint(t("Loading the doctor's profile…")),
                   )
                 : PageBody(
                     onRefresh: _reload,
@@ -79,12 +80,12 @@ class _DoctorScreenState extends State<DoctorScreen> {
                       _practice(doctor),
                       _hours(doctor),
                       _license(context, doctor),
-                      Hint('On Smart Health since ${DateFormat.yMMMM().format(doctor.createdAt)}',
+                      Hint(t('On Smart Health since {date}', {'date': DateFormat.yMMMM().format(doctor.createdAt)}),
                           padding: EdgeInsets.zero),
                       if (doctor.status == 'ACTIVE')
                         Reviews(
                             doctorId: doctor.userId,
-                            name: 'Dr. ${doctor.lastName}',
+                            name: t('Dr. {name}', {'name': doctor.lastName}),
                             canReview: !_isYou && CurrentUser.instance.isPatient,
                             canModerate: _isAdmin),
                     ],
@@ -105,7 +106,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Dr. ${doctor.fullName}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      Text(t('Dr. {name}', {'name': doctor.fullName}), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                       Text('${doctor.address.city}, ${doctor.address.country}', style: const TextStyle(color: AppColors.muted)),
                     ],
                   ),
@@ -127,14 +128,14 @@ class _DoctorScreenState extends State<DoctorScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(s.name)]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(t(s.name))]),
             const SizedBox(height: 12),
             if (_isAdmin)
               StatusActions(status: doctor.status, onSetStatus: _setStatus)
             else if (_isYou)
-              OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: const Text('Edit doctor profile'))
+              OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: Text(t('Edit doctor profile')))
             else if (CurrentUser.instance.isPatient)
-              FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: const Text('Book an appointment')),
+              FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: Text(t('Book an appointment'))),
           ],
         ),
       );
@@ -146,7 +147,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
           final clinics = snapshot.data ?? const <ClinicDoctor>[];
           if (clinics.isEmpty) return const SizedBox.shrink();
           return SectionCard(
-            title: 'Also sees patients at',
+            title: t('Also sees patients at'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -154,14 +155,13 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(membership.clinicName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${membership.clinicAddress.street} ${membership.clinicAddress.houseNumber}, '
-                        '${membership.clinicAddress.city}\n${describeHours(membership)}'),
+                    subtitle: Text('${membership.clinicAddress.street} ${membership.clinicAddress.houseNumber}, ${membership.clinicAddress.city}\n${describeHours(membership)}'),
                     isThreeLine: true,
                     onTap: () => context.push('/clinics/${membership.clinicId}'),
                     trailing: !_isYou && CurrentUser.instance.isPatient && membership.clinicStatus == 'ACTIVE'
                         ? TextButton(
                             onPressed: () => context.push('/doctors/${doctor.userId}/book?clinic=${membership.clinicId}'),
-                            child: const Text('Book here'),
+                            child: Text(t('Book here')),
                           )
                         : null,
                   ),
@@ -172,16 +172,16 @@ class _DoctorScreenState extends State<DoctorScreen> {
       );
 
   Widget _practice(Doctor doctor) => SectionCard(
-        title: 'Practice and contacts',
+        title: t('Practice and contacts'),
         child: DetailsList([
-          ('Address', Text('${doctor.address.street} ${doctor.address.houseNumber}\n${doctor.address.city}, ${doctor.address.country}')),
-          ('Email', _Link(doctor.contactEmail, Uri(scheme: 'mailto', path: doctor.contactEmail))),
-          ('Phone', _Link(doctor.contactPhone, Uri(scheme: 'tel', path: doctor.contactPhone.replaceAll(RegExp(r'[^+\d]'), '')))),
+          (t('Address'), Text('${doctor.address.street} ${doctor.address.houseNumber}\n${doctor.address.city}, ${doctor.address.country}')),
+          (t('Email'), _Link(doctor.contactEmail, Uri(scheme: 'mailto', path: doctor.contactEmail))),
+          (t('Phone'), _Link(doctor.contactPhone, Uri(scheme: 'tel', path: doctor.contactPhone.replaceAll(RegExp(r'[^+\d]'), '')))),
         ]),
       );
 
   Widget _hours(Doctor doctor) => SectionCard(
-        title: 'Hours at their own practice',
+        title: t('Hours at their own practice'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -193,22 +193,22 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   children: [
                     Text(formatDayOfWeek(day)),
                     doctor.daysOff.contains(day)
-                        ? const Text('Day off', style: TextStyle(color: AppColors.muted))
+                        ? Text(t('Day off'), style: TextStyle(color: AppColors.muted))
                         : Text('${doctor.workStart} – ${doctor.workEnd}'),
                   ],
                 ),
               ),
-            if (doctor.timeZone != deviceTimeZone) Hint("Hours are in the doctor's time zone, ${doctor.timeZone}."),
+            if (doctor.timeZone != deviceTimeZone) Hint(t("Hours are in the doctor's time zone, {zone}.", {'zone': doctor.timeZone})),
           ],
         ),
       );
 
   Widget _license(BuildContext context, Doctor doctor) => SectionCard(
-        title: 'Medical license',
-        subtitle: 'License number ${doctor.licenseNumber}',
+        title: t('Medical license'),
+        subtitle: t('License number {number}', {'number': doctor.licenseNumber}),
         child: OutlinedButton.icon(
           icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text('View the license'),
+          label: Text(t('View the license')),
           onPressed: () => openFile(context,
               load: () => DoctorApi.getLicenseFile(doctor.userId),
               fileName: 'license-${doctor.licenseNumber.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-')}.pdf',
@@ -287,21 +287,21 @@ class _InviteToClinicState extends State<_InviteToClinic> {
     final open = _open;
     if (open == null || open.isEmpty) return _error == null ? const SizedBox.shrink() : ErrorMessage(_error);
     return SectionCard(
-      title: 'Invite to your clinic',
+      title: t('Invite to your clinic'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_sentFrom != null)
-            Hint('Invitation sent from $_sentFrom. Dr. ${widget.doctor.lastName} is notified.')
+            Hint(t('Invitation sent from {clinic}. Dr. {name} is notified.', {'clinic': _sentFrom, 'name': widget.doctor.lastName}))
           else ...[
             DropdownButtonFormField<Clinic>(
               initialValue: _chosen,
-              decoration: const InputDecoration(labelText: 'Clinic'),
+              decoration: InputDecoration(labelText: t('Clinic')),
               items: [for (final clinic in open) DropdownMenuItem(value: clinic, child: Text(clinic.name))],
               onChanged: (clinic) => setState(() => _chosen = clinic),
             ),
             const SizedBox(height: 8),
-            FilledButton(onPressed: _invite, child: const Text('Invite')),
+            FilledButton(onPressed: _invite, child: Text(t('Invite'))),
           ],
           ErrorMessage(_error),
         ],

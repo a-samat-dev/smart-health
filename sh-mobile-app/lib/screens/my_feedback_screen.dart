@@ -6,6 +6,7 @@ import '../models/feedback.dart';
 import '../utils/paged_list.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback_item.dart';
+import '../i18n/language.dart';
 
 /// All the ratings and reviews the signed-in user wrote about doctors and clinics, newest first.
 class MyFeedbackScreen extends StatefulWidget {
@@ -26,7 +27,7 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('My reviews')),
+        appBar: AppBar(title: Text(t('My reviews'))),
         body: ListenableBuilder(
           listenable: _list,
           builder: (context, _) {
@@ -35,15 +36,15 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
               onRefresh: _list.reload,
               children: [
                 if (items != null)
-                  Hint('${_list.totalItems} ${_list.totalItems == 1 ? 'review' : 'reviews'} you left about doctors and clinics',
+                  Hint(plural(_list.totalItems, '{count} review you left about doctors and clinics', '{count} reviews you left about doctors and clinics'),
                       padding: EdgeInsets.zero),
                 ErrorMessage(_list.error),
-                if (items == null && _list.error == null) const Hint('Loading your feedback…'),
+                if (items == null && _list.error == null) Hint(t('Loading your feedback…')),
                 if (items != null && items.isEmpty)
                   EmptyState(
-                    'You have not rated anyone yet.',
-                    hint: "Open a doctor's or clinic's page after a visit to share how it went.",
-                    action: OutlinedButton(onPressed: () => context.go('/doctors'), child: const Text('Find a doctor')),
+                    t('You have not rated anyone yet.'),
+                    hint: t("Open a doctor's or clinic's page after a visit to share how it went."),
+                    action: OutlinedButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a doctor'))),
                   ),
                 if (items != null && items.isNotEmpty)
                   SectionCard(

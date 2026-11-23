@@ -10,6 +10,7 @@ import '../utils/dates.dart';
 import '../widgets/appointment_list.dart';
 import '../widgets/appointment_sheet.dart';
 import '../widgets/common.dart';
+import '../i18n/language.dart';
 
 enum CalendarView { day, week, month, list }
 
@@ -117,7 +118,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Future<void> _select(Appointment appointment) async {
     if (await showAppointmentSheet(context, appointment) && mounted) {
-      setState(() => _message = 'The appointment was cancelled.');
+      setState(() => _message = t('The appointment was cancelled.'));
       await _reload();
     }
   }
@@ -128,18 +129,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final hasPatients = _appointments?.any((appointment) => !appointment.isPatient(userId)) ?? false;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Appointments'),
-        actions: [TextButton.icon(onPressed: () => context.go('/doctors'), icon: const Icon(Icons.add), label: const Text('Book'))],
+        title: Text(t('Appointments')),
+        actions: [TextButton.icon(onPressed: () => context.go('/doctors'), icon: Icon(Icons.add), label: Text(t('Book')))],
       ),
       body: PageBody(
         onRefresh: _reload,
         children: [
           SegmentedButton<CalendarView>(
-            segments: const [
-              ButtonSegment(value: CalendarView.day, label: Text('Day')),
-              ButtonSegment(value: CalendarView.week, label: Text('Week')),
-              ButtonSegment(value: CalendarView.month, label: Text('Month')),
-              ButtonSegment(value: CalendarView.list, label: Text('List')),
+            segments: [
+              ButtonSegment(value: CalendarView.day, label: Text(t('Day'))),
+              ButtonSegment(value: CalendarView.week, label: Text(t('Week'))),
+              ButtonSegment(value: CalendarView.month, label: Text(t('Month'))),
+              ButtonSegment(value: CalendarView.list, label: Text(t('List'))),
             ],
             selected: {_view},
             showSelectedIcon: false,
@@ -152,7 +153,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               child: Row(
                 children: [
                   Expanded(child: Text(_message!, style: const TextStyle(color: AppColors.text))),
-                  IconButton(tooltip: 'Dismiss', icon: const Icon(Icons.close), onPressed: () => setState(() => _message = null)),
+                  IconButton(tooltip: t('Dismiss'), icon: Icon(Icons.close), onPressed: () => setState(() => _message = null)),
                 ],
               ),
             ),
@@ -161,14 +162,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           else ...[
             Row(
               children: [
-                OutlinedButton(onPressed: () => _show(date: startOfDay(DateTime.now())), child: const Text('Today')),
+                OutlinedButton(onPressed: () => _show(date: startOfDay(DateTime.now())), child: Text(t('Today'))),
                 IconButton(
-                  tooltip: 'Previous ${_view.name}',
+                  tooltip: t('Previous ${_view.name}'),
                   icon: const Icon(Icons.chevron_left),
                   onPressed: () => _show(date: _move(_view, _date, -1)),
                 ),
                 IconButton(
-                  tooltip: 'Next ${_view.name}',
+                  tooltip: t('Next ${_view.name}'),
                   icon: const Icon(Icons.chevron_right),
                   onPressed: () => _show(date: _move(_view, _date, 1)),
                 ),
@@ -179,9 +180,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ],
             ),
             if (hasPatients)
-              const Wrap(
+              Wrap(
                 spacing: 16,
-                children: [_Legend(AppColors.primary, 'You booked'), _Legend(AppColors.doctor, 'Your patients')],
+                children: [_Legend(AppColors.primary, t('You booked')), _Legend(AppColors.doctor, t('Your patients'))],
               ),
             ErrorMessage(_error),
             for (final appointment in _appointments ?? const <Appointment>[])
@@ -194,10 +195,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ),
             if (_appointments?.isEmpty ?? false)
               EmptyState(
-                'No appointments ${_view == CalendarView.day ? 'on this day' : 'this ${_view.name}'}.',
-                action: TextButton(onPressed: () => context.go('/doctors'), child: const Text('Find a doctor to book one')),
+                t('No appointments this ${_view.name}.'),
+                action: TextButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a doctor to book one'))),
               ),
-            if (_appointments == null && _error == null) const Hint('Loading appointments…'),
+            if (_appointments == null && _error == null) Hint(t('Loading appointments…')),
           ],
         ],
       ),

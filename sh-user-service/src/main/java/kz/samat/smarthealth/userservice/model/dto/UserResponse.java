@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import kz.samat.smarthealth.userservice.model.entity.Language;
 import kz.samat.smarthealth.userservice.model.entity.Role;
 import kz.samat.smarthealth.userservice.model.entity.UserType;
 import lombok.Data;
@@ -23,6 +24,9 @@ public class UserResponse {
     private String phoneNumber;
 
     private LocalDate dateOfBirth;
+
+    /** The language the apps show and notifications are written in: EN or RU. */
+    private Language language;
 
     /** DOCTOR for users with the DOCTOR role, otherwise CLIENT. */
     private UserType type;

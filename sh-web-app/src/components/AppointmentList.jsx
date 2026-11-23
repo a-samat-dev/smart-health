@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { appointmentApi } from '../api/appointmentApi';
 import { otherParty, roleClass } from '../utils/appointments';
-import { addDays, formatTimeRange, fromDateKey } from '../utils/dates';
+import { addDays, formatDatePart, formatTimeRange, fromDateKey } from '../utils/dates';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
 
 const SORTS = [
   ['createdAt,desc', 'Newest bookings first'],
@@ -78,30 +79,30 @@ export default function AppointmentList({ userId, version, onSelect }) {
     <div className="appointment-list">
       <div className="filters">
         <label className="field">
-          <span className="field-label">Specialization</span>
-          <input className="field-input" type="search" placeholder="Search, such as cardio" value={search}
+          <span className="field-label">{t('Specialization')}</span>
+          <input className="field-input" type="search" placeholder={t('Search, such as cardio')} value={search}
                  onChange={(event) => setSearch(event.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">Sort</span>
+          <span className="field-label">{t('Sort')}</span>
           <select className="field-input" value={sort} onChange={(event) => setSort(event.target.value)}>
-            {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {SORTS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </select>
         </label>
         <label className="field">
-          <span className="field-label">From</span>
+          <span className="field-label">{t('From')}</span>
           <input className="field-input" type="date" value={fromKey} max={toKey || undefined}
                  onChange={(event) => setFromKey(event.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">To</span>
+          <span className="field-label">{t('To')}</span>
           <input className="field-input" type="date" value={toKey} min={fromKey || undefined}
                  onChange={(event) => setToKey(event.target.value)} />
         </label>
       </div>
 
       <ErrorMessage error={error} />
-      {!loading && !error && items.length === 0 && <p className="empty-state">No appointments match.</p>}
+      {!loading && !error && items.length === 0 && <p className="empty-state">{t('No appointments match.')}</p>}
       <ul className="appointment-rows">
         {items.map((appointment) => {
           const start = new Date(appointment.startTime);
@@ -111,24 +112,24 @@ export default function AppointmentList({ userId, version, onSelect }) {
                       onClick={() => onSelect(appointment)}>
                 <span className="appointment-date">
                   <span className="appointment-day">{start.getDate()}</span>
-                  <span className="appointment-month">{start.toLocaleDateString([], { month: 'short' })}</span>
+                  <span className="appointment-month">{formatDatePart(start, { month: 'short' })}</span>
                 </span>
                 <span className="appointment-main">
                   <span className="appointment-who">{otherParty(appointment, userId)}</span>
                   <span className="appointment-when">
-                    {start.toLocaleDateString([], { weekday: 'long' })},{' '}
+                    {formatDatePart(start, { weekday: 'long' })},{' '}
                     {formatTimeRange(start, new Date(appointment.endTime))}
                   </span>
                 </span>
-                <span className="chip">{appointment.specializationName}</span>
+                <span className="chip">{t(appointment.specializationName)}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      {loading && <p className="hint">Loading appointments…</p>}
+      {loading && <p className="hint">{t('Loading appointments…')}</p>}
       {nextCursor && !loading && (
-        <button type="button" className="button button-secondary button-block" onClick={loadMore}>Load more</button>
+        <button type="button" className="button button-secondary button-block" onClick={loadMore}>{t('Load more')}</button>
       )}
     </div>
   );

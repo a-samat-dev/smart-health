@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'common.dart';
+import '../i18n/language.dart';
 
 /// Opens a file from the API full screen: a PDF page by page, or an image that can be zoomed. Share saves it to
 /// the phone or sends it to another app.
@@ -43,7 +44,7 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
               title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
               actions: [
                 if (bytes != null)
-                  IconButton(tooltip: 'Share or save', icon: const Icon(Icons.ios_share), onPressed: () => _share(bytes)),
+                  IconButton(tooltip: t('Share or save'), icon: Icon(Icons.ios_share), onPressed: () => _share(bytes)),
               ],
             ),
             body: snapshot.hasError
@@ -56,9 +57,9 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
                             sourceName: widget.fileName,
                             params: PdfViewerParams(
                               // A damaged file still downloaded fine, so Share can hand it to another app.
-                              errorBannerBuilder: (context, error, stackTrace, documentRef) => const Padding(
+                              errorBannerBuilder: (context, error, stackTrace, documentRef) => Padding(
                                 padding: EdgeInsets.all(16),
-                                child: ErrorMessage('This PDF cannot be shown here. Use the share button to open it in another app.'),
+                                child: ErrorMessage(t('This PDF cannot be shown here. Use the share button to open it in another app.')),
                               ),
                             ),
                           )

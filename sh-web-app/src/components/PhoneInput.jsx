@@ -4,13 +4,14 @@ import {
 } from 'libphonenumber-js';
 import examples from 'libphonenumber-js/mobile/examples';
 import { browserCountry, flagOf } from '../utils/locations';
+import { currentLanguage, t } from '../i18n';
 
-const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const countryName = (isoCode) => new Intl.DisplayNames([currentLanguage()], { type: 'region' }).of(isoCode) ?? isoCode;
 
-// Every country with a calling code, by name, such as "Kazakhstan +7".
-const COUNTRIES = getCountries()
-  .map((isoCode) => ({ isoCode, name: countryNames.of(isoCode) ?? isoCode, code: getCountryCallingCode(isoCode) }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+// Every country with a calling code, by name in the app's language, such as "Kazakhstan +7".
+const countriesWithCodes = () => getCountries()
+  .map((isoCode) => ({ isoCode, name: countryName(isoCode), code: getCountryCallingCode(isoCode) }))
+  .sort((a, b) => a.name.localeCompare(b.name, currentLanguage()));
 
 /** Drops the "+7" from "+7 701 589 6111": what is written after the country code. */
 const afterCode = (international, country) => international.replace(`+${getCountryCallingCode(country)}`, '').trim();
@@ -55,6 +56,8 @@ export default function PhoneInput({ label, value, onChange, required = false, d
   const [number, setNumber] = useState(initial.number);
   const [countryChosen, setCountryChosen] = useState(Boolean(initial.country));
   const inputRef = useRef(null);
+  // The app starts over when its language changes, so the names are built once per language.
+  const [countries] = useState(countriesWithCodes);
 
   // Until the user picks a code or types a number, the code follows the form's country, such as the practice's.
   useEffect(() => {
@@ -66,7 +69,7 @@ export default function PhoneInput({ label, value, onChange, required = false, d
   const isValid = !number.trim() || isValidPhoneNumber(withCode(number, country));
 
   useEffect(() => {
-    inputRef.current?.setCustomValidity(isValid ? '' : 'Enter a valid phone number for the chosen country.');
+    inputRef.current?.setCustomValidity(isValid ? '' : t('Enter a valid phone number for the chosen country.'));
   }, [isValid]);
 
   // Saves "+7 701 589 6111"; a number that is not valid yet is kept as typed, and the form will not submit.
@@ -85,7 +88,7 @@ export default function PhoneInput({ label, value, onChange, required = false, d
     <div className="field">
       <span className="field-label">{label}</span>
       <div className="phone-input">
-        <select className="field-input phone-country" value={country} aria-label={`${label}: country code`}
+        <select className="field-input phone-country" value={country} aria-label={t('{label}: country code', { label })}
                 onChange={(event) => {
                   const nextCountry = event.target.value;
                   const formatted = formatAfterCode(number, nextCountry);
@@ -94,15 +97,15 @@ export default function PhoneInput({ label, value, onChange, required = false, d
                   setNumber(formatted);
                   emit(nextCountry, formatted);
                 }}>
-          {COUNTRIES.map((option) => (
+          {countries.map((option) => (
             <option key={option.isoCode} value={option.isoCode}>
               {flagOf(option.isoCode)} {option.name} +{option.code}
             </option>
           ))}
         </select>
         <input ref={inputRef} className="field-input" type="tel" autoComplete="tel-national" required={required}
-               aria-label={`${label}: number`} aria-invalid={!isValid}
-               placeholder={afterCode(getExampleNumber(country, examples)?.formatInternational() ?? '', country) || 'Number'}
+               aria-label={t('{label}: number', { label })} aria-invalid={!isValid}
+               placeholder={afterCode(getExampleNumber(country, examples)?.formatInternational() ?? '', country) || t('Number')}
                value={number}
                onChange={(event) => {
                  // Deleting is left alone, so backspace can remove a space the formatting added.
@@ -112,7 +115,7 @@ export default function PhoneInput({ label, value, onChange, required = false, d
                  emit(country, formatted);
                }} />
       </div>
-      {!isValid && <span className="field-error">Not a valid {countryNames.of(country)} number</span>}
+      {!isValid && <span className="field-error">{t('Not a valid {country} number', { country: countryName(country) })}</span>}
     </div>
   );
 }

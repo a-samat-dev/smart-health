@@ -4,6 +4,9 @@ import { clinicApi } from '../api/clinicApi';
 import { formatDate } from '../utils/dates';
 import { doctorPath } from '../utils/doctors';
 import ErrorMessage from './ErrorMessage';
+import { t } from '../i18n';
+
+const REQUEST_STATUSES = { ACCEPTED: 'accepted', DECLINED: 'declined', CANCELLED: 'cancelled' };
 
 /**
  * A request between a clinic and a doctor, seen by one side (side is "clinic" or "doctor"). The side that was
@@ -27,8 +30,8 @@ export default function MembershipRequestItem({ request, side, onDecided }) {
   }
 
   const title = side === 'clinic'
-    ? <>{askedByClinic ? 'Invited ' : ''}<Link to={doctorPath(request.doctorId)}>Dr. {request.doctorName}</Link>{askedByClinic ? '' : ' asks to join'}</>
-    : <><Link to={`/clinics/${request.clinicId}`}>{request.clinicName}</Link>{askedByClinic ? ' invites you to join' : ': you asked to join'}</>;
+    ? <>{askedByClinic && `${t('Invited')} `}<Link to={doctorPath(request.doctorId)}>{t('Dr. {name}', { name: request.doctorName })}</Link>{!askedByClinic && ` ${t('asks to join')}`}</>
+    : <><Link to={`/clinics/${request.clinicId}`}>{request.clinicName}</Link>{askedByClinic ? ` ${t('invites you to join')}` : `: ${t('you asked to join')}`}</>;
 
   return (
     <li className="item">
@@ -36,7 +39,7 @@ export default function MembershipRequestItem({ request, side, onDecided }) {
         <p className="item-title">{title}</p>
         <p className="item-meta">
           {formatDate(request.createdAt)}
-          {request.status !== 'PENDING' && ` · ${request.status.toLowerCase()}`}
+          {request.status !== 'PENDING' && ` · ${t(REQUEST_STATUSES[request.status] ?? request.status.toLowerCase())}`}
         </p>
         {request.message && <p className="feedback-text">“{request.message}”</p>}
         <ErrorMessage error={error} />
@@ -46,15 +49,15 @@ export default function MembershipRequestItem({ request, side, onDecided }) {
           {isAsked
             ? (
               <>
-                <button type="button" className="button" disabled={busy} onClick={() => decide('ACCEPTED')}>Accept</button>
+                <button type="button" className="button" disabled={busy} onClick={() => decide('ACCEPTED')}>{t('Accept')}</button>
                 <button type="button" className="button button-secondary" disabled={busy} onClick={() => decide('DECLINED')}>
-                  Decline
+                  {t('Decline')}
                 </button>
               </>
             )
             : (
               <button type="button" className="button button-secondary" disabled={busy} onClick={() => decide('CANCELLED')}>
-                {askedByClinic ? 'Withdraw invitation' : 'Cancel request'}
+                {askedByClinic ? t('Withdraw invitation') : t('Cancel request')}
               </button>
             )}
         </div>

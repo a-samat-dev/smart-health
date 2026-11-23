@@ -1,3 +1,5 @@
+import '../i18n/language.dart';
+
 /// An appointment, which the signed-in user has as its patient or as its doctor.
 class Appointment {
   const Appointment({
@@ -48,7 +50,7 @@ class Appointment {
   bool isPatient(String? userId) => clientId == userId;
 
   /// The other person: the doctor for its patient, the patient for its doctor.
-  String otherParty(String? userId) => isPatient(userId) ? 'Dr. $doctorName' : clientName;
+  String otherParty(String? userId) => isPatient(userId) ? t('Dr. {name}', {'name': doctorName}) : clientName;
 
   bool get hasStarted => !startTime.isAfter(DateTime.now());
 }

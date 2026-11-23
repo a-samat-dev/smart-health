@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../utils/appointments.dart';
 import '../utils/dates.dart';
 import 'common.dart';
+import '../i18n/language.dart';
 
 const _sorts = [
   ('createdAt,desc', 'Newest bookings first'),
@@ -111,7 +112,7 @@ class _AppointmentListState extends State<AppointmentList> {
             suffixIcon: value == null
                 ? const Icon(Icons.calendar_today, size: 18)
                 : IconButton(
-                    tooltip: 'Clear',
+                    tooltip: t('Clear'),
                     icon: const Icon(Icons.clear, size: 18),
                     onPressed: () {
                       setState(() => from ? _from = null : _to = null);
@@ -131,8 +132,8 @@ class _AppointmentListState extends State<AppointmentList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          decoration: const InputDecoration(
-              labelText: 'Specialization', hintText: 'Search, such as cardio', prefixIcon: Icon(Icons.search)),
+          decoration: InputDecoration(
+              labelText: t('Specialization'), hintText: t('Search, such as cardio'), prefixIcon: Icon(Icons.search)),
           onChanged: (value) {
             // Searches once the user stops typing, not on every key.
             _searchTimer?.cancel();
@@ -146,8 +147,8 @@ class _AppointmentListState extends State<AppointmentList> {
         DropdownButtonFormField<String>(
           initialValue: _sort,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Sort'),
-          items: [for (final (value, label) in _sorts) DropdownMenuItem(value: value, child: Text(label))],
+          decoration: InputDecoration(labelText: t('Sort')),
+          items: [for (final (value, label) in _sorts) DropdownMenuItem(value: value, child: Text(t(label)))],
           onChanged: (value) {
             setState(() => _sort = value!);
             _load();
@@ -156,19 +157,19 @@ class _AppointmentListState extends State<AppointmentList> {
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: _dateField('From', _from, true)),
+            Expanded(child: _dateField(t('From'), _from, true)),
             const SizedBox(width: 12),
-            Expanded(child: _dateField('To', _to, false)),
+            Expanded(child: _dateField(t('To'), _to, false)),
           ],
         ),
         ErrorMessage(_error),
-        if (!_loading && _error == null && _items.isEmpty) const EmptyState('No appointments match.'),
+        if (!_loading && _error == null && _items.isEmpty) EmptyState(t('No appointments match.')),
         const SizedBox(height: 8),
         for (final appointment in _items) ...[
           AppointmentRow(appointment: appointment, userId: userId, onTap: () => widget.onSelect(appointment)),
           const SizedBox(height: 8),
         ],
-        if (_loading) const Hint('Loading appointments…'),
+        if (_loading) Hint(t('Loading appointments…')),
         if (_nextCursor != null && !_loading) LoadMoreButton(loading: false, onPressed: () => _load(more: true)),
       ],
     );
@@ -221,7 +222,7 @@ class AppointmentRow extends StatelessWidget {
                     Text('${DateFormat.EEEE().format(start)}, ${formatTimeRange(start, appointment.endTime)}',
                         style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                     const SizedBox(height: 4),
-                    Tag(appointment.specializationName),
+                    Tag(t(appointment.specializationName)),
                   ],
                 ),
               ),

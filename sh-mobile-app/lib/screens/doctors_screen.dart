@@ -13,6 +13,7 @@ import '../utils/dates.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/search_picker.dart';
+import '../i18n/language.dart';
 
 // How long typing in the name box pauses before the list is searched again.
 const _searchDelay = Duration(milliseconds: 300);
@@ -106,14 +107,14 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
   Future<void> _chooseSpecialization() async {
     final chosen = await showSearchPicker<Specialization?>(context,
-        title: 'Specialization', options: [null, ..._specializations], label: (s) => s?.name ?? 'All specializations');
+        title: t('Specialization'), options: [null, ..._specializations], label: (s) => s == null ? t('All specializations') : t(s.name));
     if (!mounted) return;
     _filter(() => _specialization = chosen);
   }
 
   Future<void> _chooseCountry() async {
     final chosen = await showSearchPicker<String?>(context,
-        title: 'Country', options: [null, ..._locations.map((l) => l.country)], label: (c) => c ?? 'All countries');
+        title: t('Country'), options: [null, ..._locations.map((l) => l.country)], label: (c) => c ?? t('All countries'));
     if (!mounted) return;
     _filter(() {
       _country = chosen;
@@ -124,7 +125,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   Future<void> _chooseCity() async {
     final cities = _locations.where((l) => l.country == _country).firstOrNull?.cities ?? const <String>[];
     final chosen =
-        await showSearchPicker<String?>(context, title: 'City', options: [null, ...cities], label: (c) => c ?? 'All cities');
+        await showSearchPicker<String?>(context, title: t('City'), options: [null, ...cities], label: (c) => c ?? t('All cities'));
     if (!mounted) return;
     _filter(() => _city = chosen);
   }
@@ -134,13 +135,13 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     final doctors = _doctors;
     final userId = TokenStorage.instance.userId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Find a doctor')),
+      appBar: AppBar(title: Text(t('Find a doctor'))),
       body: PageBody(
         onRefresh: _load,
         children: [
           TextField(
             controller: _nameDraft,
-            decoration: const InputDecoration(labelText: 'Name', hintText: 'Search by first or last name', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(labelText: t('Name'), hintText: t('Search by first or last name'), prefixIcon: Icon(Icons.search)),
             maxLength: 100,
             onChanged: (value) {
               // Searches once typing pauses, rather than on every key.
@@ -150,28 +151,28 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
               });
             },
           ),
-          PickerField(label: 'Specialization', value: _specialization?.name ?? 'All specializations', onTap: _chooseSpecialization),
+          PickerField(label: t('Specialization'), value: _specialization == null ? t('All specializations') : t(_specialization!.name), onTap: _chooseSpecialization),
           Row(
             children: [
-              Expanded(child: PickerField(label: 'Country', value: _country ?? 'All countries', onTap: _chooseCountry)),
+              Expanded(child: PickerField(label: t('Country'), value: _country ?? t('All countries'), onTap: _chooseCountry)),
               const SizedBox(width: 12),
               Expanded(
                 child: PickerField(
-                  label: 'City',
-                  value: _country == null ? 'Choose a country first' : _city ?? 'All cities',
+                  label: t('City'),
+                  value: _country == null ? t('Choose a country first') : _city ?? t('All cities'),
                   onTap: _country == null ? null : _chooseCity,
                 ),
               ),
             ],
           ),
-          if (_isFiltered) TextButton(onPressed: _clearFilters, child: const Text('Clear filters')),
+          if (_isFiltered) TextButton(onPressed: _clearFilters, child: Text(t('Clear filters'))),
           if (doctors != null)
-            Hint(doctors.totalItems == 1
-                ? '1 doctor${_isFiltered ? ' matches' : ''}'
-                : '${doctors.totalItems} doctors${_isFiltered ? ' match' : ''}'),
+            Hint(_isFiltered
+                ? plural(doctors.totalItems, '{count} doctor matches', '{count} doctors match')
+                : plural(doctors.totalItems, '{count} doctor', '{count} doctors')),
           ErrorMessage(_error),
-          if (doctors == null && _error == null) const Hint('Loading doctors…'),
-          if (doctors != null && doctors.items.isEmpty) const EmptyState('No doctors match these filters.'),
+          if (doctors == null && _error == null) Hint(t('Loading doctors…')),
+          if (doctors != null && doctors.items.isEmpty) EmptyState(t('No doctors match these filters.')),
           for (final doctor in doctors?.items ?? const <Doctor>[]) DoctorCard(doctor: doctor, isYou: doctor.userId == userId, canBook: CurrentUser.instance.isPatient),
           if (doctors != null && doctors.totalPages > 1)
             Row(
@@ -179,12 +180,12 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
               children: [
                 OutlinedButton(
                   onPressed: _page == 0 ? null : () => _goToPage(_page - 1),
-                  child: const Text('Previous'),
+                  child: Text(t('Previous')),
                 ),
-                Text('Page ${_page + 1} of ${doctors.totalPages}'),
+                Text(t('Page {page} of {total}', {'page': _page + 1, 'total': doctors.totalPages})),
                 OutlinedButton(
                   onPressed: _page + 1 >= doctors.totalPages ? null : () => _goToPage(_page + 1),
-                  child: const Text('Next'),
+                  child: Text(t('Next')),
                 ),
               ],
             ),
@@ -206,7 +207,7 @@ class DoctorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final workingDays =
-        daysOfWeek.where((day) => !doctor.daysOff.contains(day)).map((day) => formatDayOfWeek(day).substring(0, 3));
+        daysOfWeek.where((day) => !doctor.daysOff.contains(day)).map((day) => formatDayOfWeek(day, short: true));
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -224,7 +225,7 @@ class DoctorCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Dr. ${doctor.fullName}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        Text(t('Dr. {name}', {'name': doctor.fullName}), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                         Text('${doctor.address.city}, ${doctor.address.country}', style: const TextStyle(color: AppColors.muted)),
                       ],
                     ),
@@ -232,12 +233,12 @@ class DoctorCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(s.name)]),
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final s in doctor.specializations) Tag(t(s.name))]),
               Hint('${workingDays.join(', ')} · ${doctor.workStart} – ${doctor.workEnd}'),
               if (isYou)
-                const Text('This is you', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600))
+                Text(t('This is you'), style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600))
               else if (canBook)
-                FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: const Text('Book an appointment')),
+                FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: Text(t('Book an appointment'))),
             ],
           ),
         ),

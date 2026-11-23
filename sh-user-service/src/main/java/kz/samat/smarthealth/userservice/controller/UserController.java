@@ -12,6 +12,7 @@ import kz.samat.smarthealth.userservice.config.OpenApiConfig;
 import kz.samat.smarthealth.userservice.model.dto.CreateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.userservice.model.dto.ProfilePicture;
+import kz.samat.smarthealth.userservice.model.dto.UpdateLanguageRequest;
 import kz.samat.smarthealth.userservice.model.dto.UpdateUserRequest;
 import kz.samat.smarthealth.userservice.model.dto.UserResponse;
 import kz.samat.smarthealth.userservice.service.UserService;
@@ -76,6 +77,17 @@ public class UserController {
                                    @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
                                    @Valid @RequestBody UpdateUserRequest request) {
         return userService.updateUser(id, new CurrentUser(currentUserId, roles), request);
+    }
+
+    @PutMapping("/{id}/language")
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @Operation(summary = "Set a user's language", description = "EN or RU: the apps show it and notifications are "
+            + "written in it. Your own, or anyone's for an administrator; any other id gets 403.")
+    public UserResponse updateLanguage(@PathVariable UUID id,
+                                       @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                       @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
+                                       @Valid @RequestBody UpdateLanguageRequest request) {
+        return userService.updateLanguage(id, new CurrentUser(currentUserId, roles), request.getLanguage());
     }
 
     @DeleteMapping("/{id}")

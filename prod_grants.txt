@@ -1,0 +1,7 @@
+        table_name        |    grantee    | privilege_type 
+--------------------------+---------------+----------------
+ hourly_reading           | dev_read_only | SELECT
+ ytd_readings             | dev_read_only | SELECT
+ ytd_readings_energy_unit | dev_read_only | SELECT
+(3 rows)
+

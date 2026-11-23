@@ -56,6 +56,11 @@ public class User {
     @Column(name = "profile_picture_type")
     private String profilePictureType;
 
+    /** The language of the apps and of the user's notifications. */
+    @Column(nullable = false, length = 2)
+    @Enumerated(EnumType.STRING)
+    private Language language = Language.RU;
+
     /** Loaded with the user, since every access token lists them. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))

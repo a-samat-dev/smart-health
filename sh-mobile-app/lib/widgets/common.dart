@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_error.dart';
 import '../theme.dart';
+import '../i18n/language.dart';
 
 /// An error from the API, with its details, in a red box. Shows nothing when error is null.
 class ErrorMessage extends StatelessWidget {
@@ -201,7 +202,7 @@ class ConfirmBox extends StatelessWidget {
                   onPressed: busy ? null : onConfirm,
                   child: Text(busy ? busyLabel : confirmLabel),
                 ),
-                OutlinedButton(onPressed: busy ? null : onCancel, child: Text(cancelLabel)),
+                OutlinedButton(onPressed: busy ? null : onCancel, child: Text(t(cancelLabel))),
               ],
             ),
           ],
@@ -219,7 +220,7 @@ class LoadMoreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: OutlinedButton(onPressed: loading ? null : onPressed, child: Text(loading ? 'Loading…' : 'Load more')),
+        child: OutlinedButton(onPressed: loading ? null : onPressed, child: Text(loading ? t('Loading…') : t('Load more'))),
       );
 }
 
@@ -250,4 +251,20 @@ class PageBody extends StatelessWidget {
     );
     return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
   }
+}
+
+/// For guests, who have no menu yet: an app bar button that shows the app in English or Russian.
+class LanguageButton extends StatelessWidget {
+  const LanguageButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+        icon: const Icon(Icons.language),
+        tooltip: t('Language'),
+        initialValue: LanguageController.instance.code,
+        onSelected: LanguageController.instance.set,
+        itemBuilder: (context) => [
+          for (final MapEntry(:key, :value) in languages.entries) PopupMenuItem(value: key, child: Text(value)),
+        ],
+      );
 }

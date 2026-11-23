@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t } from '../i18n';
 
 /** A modal dialog, shown while open is true. Escape and the close button call onClose. */
 export default function Dialog({ open, title, onClose, children }) {
@@ -19,7 +20,7 @@ export default function Dialog({ open, title, onClose, children }) {
         <>
           <div className="dialog-header">
             <h2 id="dialog-title">{title}</h2>
-            <button type="button" className="icon-button" onClick={onClose} aria-label="Close">×</button>
+            <button type="button" className="icon-button" onClick={onClose} aria-label={t('Close')}>×</button>
           </div>
           {children}
         </>
