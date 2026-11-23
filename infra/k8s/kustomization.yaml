@@ -28,22 +28,22 @@ patches:
     kind: Deployment
 images:
 - name: ghcr.io/a-samat-dev/sh-api-gateway
-  newTag: 008b0be5fba20dd1128c3698fc800140b901322f
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-appointment-service
-  newTag: 008b0be5fba20dd1128c3698fc800140b901322f
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-clinic-service
-  newTag: 008b0be5fba20dd1128c3698fc800140b901322f
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-doctor-service
-  newTag: 008b0be5fba20dd1128c3698fc800140b901322f
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-feedback-service
   newTag: 008b0be5fba20dd1128c3698fc800140b901322f
 - name: ghcr.io/a-samat-dev/sh-medical-record-analyzer
   newTag: df12759e701cc7fc7a2221c2d766f018d6ded21f
 - name: ghcr.io/a-samat-dev/sh-medical-record-service
-  newTag: 008b0be5fba20dd1128c3698fc800140b901322f
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-notification-service
-  newTag: e28cb0e8210a5db0fd8ae077b2ec5b2dc50d24c4
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-user-service
-  newTag: e28cb0e8210a5db0fd8ae077b2ec5b2dc50d24c4
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
 - name: ghcr.io/a-samat-dev/sh-web-app
-  newTag: e28cb0e8210a5db0fd8ae077b2ec5b2dc50d24c4
+  newTag: 42ea837ccca55ceb0ad1fd26f89a732a3020ca9c
