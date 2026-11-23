@@ -10,6 +10,8 @@ import { t } from '../i18n';
  */
 export default function DoctorCard({ doctor, isYou, canBook = true }) {
   const { pathname, search } = useLocation();
+  // A guardian who came to book for a dependent (?patient={id}) keeps booking for them.
+  const patientId = new URLSearchParams(search).get('patient');
   const workingDays = DAYS_OF_WEEK.filter((day) => !doctor.daysOff.includes(day))
     .map((day) => formatDayOfWeek(day, 'short'));
   return (
@@ -35,7 +37,7 @@ export default function DoctorCard({ doctor, isYou, canBook = true }) {
         {workingDays.join(', ')} · {doctor.workingHours.start} – {doctor.workingHours.end}
       </p>
       {isYou && <p className="doctor-meta doctor-you">{t('This is you')}</p>}
-      {!isYou && canBook && <Link to={`/doctors/${doctor.userId}/book`} className="button">{t('Book an appointment')}</Link>}
+      {!isYou && canBook && <Link to={`/doctors/${doctor.userId}/book${patientId ? `?patient=${patientId}` : ''}`} className="button">{t('Book an appointment')}</Link>}
     </article>
   );
 }

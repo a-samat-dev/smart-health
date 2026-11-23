@@ -155,11 +155,13 @@ export default function VisitPage() {
   const isPatient = appointment.clientId === userId;
   const isDoctor = appointment.doctorId === userId;
   const hasStarted = start <= new Date();
+  // A guardian goes back to their dependent's history.
+  const historyPath = isPatient || isDoctor ? '/visits' : `/visits?patient=${appointment.clientId}`;
   return (
     <section className="card">
       <div className="card-header">
         <div>
-          <Link to="/visits" className="hint-flush">← {t('Medical history')}</Link>
+          <Link to={historyPath} className="hint-flush">← {t('Medical history')}</Link>
           <h1>{t('{specialization} visit', { specialization: t(appointment.specializationName) })}</h1>
           <p className="hint-flush">{t('With {name}', { name: otherParty(appointment, userId) })}</p>
         </div>
@@ -170,7 +172,7 @@ export default function VisitPage() {
         <dd>{formatLongDate(start)}<br />{formatTimeRange(start, new Date(appointment.endTime))}</dd>
         <dt>{t('Doctor')}</dt>
         <dd>
-          {isPatient
+          {!isDoctor
             ? <Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link>
             : t('Dr. {name}', { name: appointment.doctorName })}
         </dd>

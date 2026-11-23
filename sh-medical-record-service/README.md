@@ -37,13 +37,14 @@ A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at
   document creates the record; the doctor can change the recommendation and add or remove documents later.
 - **Documents**: a PDF, JPEG or PNG of at most 10 MB; the kind is read from the file's first bytes. Files are in
   a private bucket and only downloaded through this service.
-- **Reading**: the visit's patient and doctor. Until the doctor writes something, the record is 404.
+- **Reading**: the visit's patient and doctor, and the patient's guardians, whom sh-appointment-service lets see
+  the visit. Until the doctor writes something, the record is 404.
 
 | Status | When                                                                          |
 |--------|-------------------------------------------------------------------------------|
 | 400    | Invalid input, a visit that has not started, or a file of the wrong kind      |
 | 401    | No `X-User-Id` header                                                         |
-| 403    | A visit that is not yours, or writing as anyone but its doctor                |
+| 403    | A visit that is not yours or your dependent's, or writing as anyone but its doctor |
 | 404    | An unknown appointment, a visit without a record yet, or an unknown document  |
 | 409    | Two requests created the same visit's record at once; send it again           |
 | 413    | A file over 10 MB                                                             |

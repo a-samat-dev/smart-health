@@ -59,12 +59,27 @@ public final class ServicesStub {
         exchange.close();
     }
 
-    /** Adds a user with a new id and returns the id. */
+    /** Adds an adult user with a new id and no guardians, and returns the id. */
     public UUID addUser(String firstName, String lastName) {
+        return addUser(firstName, lastName, false);
+    }
+
+    /** Adds a user under 18 with a new id and no guardians yet, and returns the id. */
+    public UUID addMinor(String firstName, String lastName) {
+        return addUser(firstName, lastName, true);
+    }
+
+    /** Makes the user a guardian of the dependent, replacing any guardians they had. */
+    public void setGuardian(UUID dependentId, UUID guardianId) {
+        resources.put(USERS_PATH + dependentId + "/guardians", "[" + resources.get(USERS_PATH + guardianId) + "]");
+    }
+
+    private UUID addUser(String firstName, String lastName, boolean minor) {
         UUID id = UUID.randomUUID();
         resources.put(USERS_PATH + id, """
-                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "CLIENT"}
-                """.formatted(id, id, firstName, lastName));
+                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "CLIENT", "minor": %s}
+                """.formatted(id, id, firstName, lastName, minor));
+        resources.put(USERS_PATH + id + "/guardians", "[]");
         return id;
     }
 

@@ -72,6 +72,9 @@ public class DoctorService {
         applyRequest(request, doctor);
 
         UserDto user = userClient.getUser(userId);
+        if (user.minor()) {
+            throw new ForbiddenException(UserClient.MINOR_CANNOT_REGISTER);
+        }
         doctor.setFirstName(user.firstName());
         doctor.setLastName(user.lastName());
         doctor.setLicenseFileUrl(licenseStorageService.store(userId, licenseFile));

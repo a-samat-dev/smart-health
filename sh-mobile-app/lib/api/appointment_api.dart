@@ -27,8 +27,11 @@ class AppointmentApi {
     required int specializationId,
     required DateTime startTime,
     required String? notes,
+    String? patientId,
   }) async =>
       Appointment.fromJson(await _client.request('POST', _appointmentsPath, body: {
+        // A dependent of the guardian booking for them; left out to book for yourself.
+        'patientId': ?patientId,
         'doctorId': doctorId,
         'clinicId': clinicId,
         'specializationId': specializationId,
@@ -36,8 +39,10 @@ class AppointmentApi {
         'notes': notes,
       }));
 
-  /// One page of the user's appointments. sort is such as "startTime,asc"; from and to are when they start.
+  /// One page of the user's appointments, or only those of patientId: theirs or a dependent's. sort is such as
+  /// "startTime,asc"; from and to are when they start.
   static Future<AppointmentPage> getAppointments({
+    String? patientId,
     String? cursor,
     int? size,
     String? specialization,
@@ -46,6 +51,7 @@ class AppointmentApi {
     String? sort,
   }) async =>
       AppointmentPage.fromJson(await _client.request('GET', withQuery(_appointmentsPath, {
+        'patientId': patientId,
         'cursor': cursor,
         'size': size,
         'specialization': specialization,

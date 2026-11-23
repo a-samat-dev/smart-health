@@ -18,7 +18,6 @@ import static kz.samat.smarthealth.userservice.TestUsers.uniqueEmail;
 import static kz.samat.smarthealth.userservice.controller.UserController.USER_ID_HEADER;
 import static kz.samat.smarthealth.userservice.controller.UserController.USER_ROLES_HEADER;
 import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -59,7 +58,8 @@ class UserControllerTest {
         @Test
         void keepsTheLanguageSignedUpIn() throws Exception {
             mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content("""
-                            {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova", "language": "RU"}
+                            {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova", "language": "RU",
+                             "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1990-05-17"}
                             """.formatted(uniqueEmail(), PASSWORD)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.language").value("RU"));
@@ -74,6 +74,26 @@ class UserControllerTest {
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.status").value(409))
                     .andExpect(jsonPath("$.message").value("An account with email " + email + " already exists"));
+        }
+
+        @Test
+        void requiresThePhoneNumberAndTheDateOfBirth() throws Exception {
+            mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content("""
+                            {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova"}
+                            """.formatted(uniqueEmail(), PASSWORD)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details", containsInAnyOrder(
+                            "dateOfBirth: must not be null",
+                            "phoneNumber: must not be blank")));
+        }
+
+        @Test
+        void storesThePhoneNumberAndTheDateOfBirth() throws Exception {
+            mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(newUserJson(uniqueEmail(), PASSWORD)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.phoneNumber").value("+7 701 123 45 67"))
+                    .andExpect(jsonPath("$.dateOfBirth").value("1990-05-17"))
+                    .andExpect(jsonPath("$.minor").value(false));
         }
 
         @Test
@@ -100,7 +120,7 @@ class UserControllerTest {
                     .andExpect(jsonPath("$.id").value(userId))
                     .andExpect(jsonPath("$.email").value(email))
                     .andExpect(jsonPath("$.lastName").value("Nurlanova"))
-                    .andExpect(jsonPath("$.phoneNumber").value(nullValue()))
+                    .andExpect(jsonPath("$.phoneNumber").value("+7 701 123 45 67"))
                     .andExpect(jsonPath("$.passwordHash").doesNotExist());
         }
 
@@ -136,7 +156,7 @@ class UserControllerTest {
                     .andExpect(jsonPath("$.language").value("RU"));
 
             mvc.perform(put("/api/v1/users/{id}", userId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON).content("""
-                            {"firstName": "Aidana", "lastName": "Sarsenova"}
+                            {"firstName": "Aidana", "lastName": "Sarsenova", "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1995-04-12"}
                             """))
                     .andExpect(jsonPath("$.language").value("RU"));
         }
@@ -217,7 +237,7 @@ class UserControllerTest {
             String otherUserId = field(createUser(mvc, uniqueEmail()), "id");
 
             mvc.perform(put("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, userId).contentType(APPLICATION_JSON).content("""
-                            {"firstName": "Aidana", "lastName": "Sarsenova"}
+                            {"firstName": "Aidana", "lastName": "Sarsenova", "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1995-04-12"}
                             """))
                     .andExpect(status().isForbidden());
             mvc.perform(delete("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, userId))
@@ -238,7 +258,7 @@ class UserControllerTest {
                     .andExpect(jsonPath("$.roles[0]").value("PATIENT"));
             mvc.perform(put("/api/v1/users/{id}", otherUserId).header(USER_ID_HEADER, adminId).header(USER_ROLES_HEADER, "ADMIN")
                             .contentType(APPLICATION_JSON).content("""
-                                    {"firstName": "Aidana", "lastName": "Sarsenova"}
+                                    {"firstName": "Aidana", "lastName": "Sarsenova", "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1995-04-12"}
                                     """))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.firstName").value("Aidana"));

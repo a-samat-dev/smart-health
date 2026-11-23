@@ -15,10 +15,10 @@ const PAGE_SIZE = 10;
 const SEARCH_DELAY_MS = 300;
 
 /**
- * The user's appointments as a list that loads a page at a time, with search by specialization, sorting
+ * The user's appointments, or a dependent's with patientId, as a list that loads a page at a time, with search by specialization, sorting
  * and a date range. version changes when an appointment was changed elsewhere, to load the list again.
  */
-export default function AppointmentList({ userId, version, onSelect }) {
+export default function AppointmentList({ userId, patientId, version, onSelect }) {
   const [search, setSearch] = useState('');
   const [specialization, setSpecialization] = useState('');
   const [sort, setSort] = useState(SORTS[0][0]);
@@ -38,6 +38,7 @@ export default function AppointmentList({ userId, version, onSelect }) {
   // The "to" date counts as a whole day: the range ends at the start of the next day.
   const filters = {
     specialization,
+    patientId,
     sort,
     size: PAGE_SIZE,
     from: fromDateKey(fromKey) ?? undefined,
@@ -60,7 +61,7 @@ export default function AppointmentList({ userId, version, onSelect }) {
       current = false;
     };
     // filters is rebuilt on every render from these values.
-  }, [specialization, sort, fromKey, toKey, version]);
+  }, [specialization, sort, fromKey, toKey, version, patientId]);
 
   async function loadMore() {
     setLoading(true);

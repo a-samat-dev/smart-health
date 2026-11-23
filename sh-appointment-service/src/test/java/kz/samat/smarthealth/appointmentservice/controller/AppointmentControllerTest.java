@@ -407,6 +407,88 @@ class AppointmentControllerTest {
     }
 
     @Nested
+    class Dependents {
+
+        private ResultActions bookFor(UUID guardianId, UUID dependentId, UUID doctorId, Instant startTime) throws Exception {
+            return mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, guardianId).header(USER_ROLES_HEADER, "PATIENT")
+                    .contentType(APPLICATION_JSON).content("""
+                            {"patientId": "%s", "doctorId": "%s", "specializationId": %d, "startTime": "%s"}
+                            """.formatted(dependentId, doctorId, CARDIOLOGIST, startTime)));
+        }
+
+        @Test
+        void aPatientUnder18CannotBook() throws Exception {
+            book(mvc, services.addMinor("Dana", "Omarova"), newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value(
+                            "Patients under 18 cannot book or reschedule appointments; ask your guardian to do it"));
+        }
+
+        @Test
+        void aGuardianBooksForTheirDependent() throws Exception {
+            UUID dependentId = services.addMinor("Dana", "Omarova");
+            UUID guardianId = newClient();
+            services.setGuardian(dependentId, guardianId);
+
+            bookFor(guardianId, dependentId, newDoctor(), at(nextMonday(), "09:00"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.clientId").value(dependentId.toString()))
+                    .andExpect(jsonPath("$.clientName").value("Dana Omarova"));
+        }
+
+        @Test
+        void onlyAGuardianBooksForSomeoneElse() throws Exception {
+            UUID dependentId = services.addMinor("Dana", "Omarova");
+
+            bookFor(newClient(), dependentId, newDoctor(), at(nextMonday(), "09:00"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("You can only act for your own dependents"));
+        }
+
+        @Test
+        void aGuardianSeesAndManagesTheDependentsAppointments() throws Exception {
+            UUID dependentId = services.addMinor("Dana", "Omarova");
+            UUID guardianId = newClient();
+            services.setGuardian(dependentId, guardianId);
+            UUID doctorId = newDoctor();
+            String id = field(bookFor(guardianId, dependentId, doctorId, at(nextMonday(), "09:00"))
+                    .andReturn().getResponse().getContentAsString(), "id");
+            booked(mvc, guardianId, doctorId, CARDIOLOGIST, at(nextMonday(), "10:00"));
+
+            mvc.perform(get("/api/v1/appointments").param("patientId", dependentId.toString()).header(USER_ID_HEADER, guardianId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].id", contains(id)));
+            mvc.perform(get("/api/v1/appointments").param("patientId", dependentId.toString()).header(USER_ID_HEADER, newClient()))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, guardianId)).andExpect(status().isOk());
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, guardianId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:00"))))
+                    .andExpect(status().isOk());
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, guardianId))
+                    .andExpect(status().isNoContent());
+        }
+
+        @Test
+        void aDependentCancelsButDoesNotReschedule() throws Exception {
+            UUID dependentId = services.addMinor("Dana", "Omarova");
+            UUID guardianId = newClient();
+            services.setGuardian(dependentId, guardianId);
+            String id = field(bookFor(guardianId, dependentId, newDoctor(), at(nextMonday(), "09:00"))
+                    .andReturn().getResponse().getContentAsString(), "id");
+
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, dependentId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:00"))))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, dependentId))
+                    .andExpect(status().isNoContent());
+        }
+    }
+
+    @Nested
     class Managing {
 
         @Test

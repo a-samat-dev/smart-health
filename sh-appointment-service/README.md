@@ -20,8 +20,13 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 | DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot; only before it starts      | 204     |
 
 An appointment belongs to its patient, who booked it, and its doctor: both can see, reschedule and cancel
-it. Administrators (the `ADMIN` role in `X-User-Roles`) manage every appointment, so they can too. Nobody else
-can.
+it. Administrators (the `ADMIN` role in `X-User-Roles`) manage every appointment, so they can too, and so can the
+patient's guardians. Nobody else can.
+
+Patients under 18 (`minor` in sh-user-service) cannot book or reschedule; they can only cancel. A guardian books
+for them with `patientId`, the dependent's id, in the booking, which makes the dependent the appointment's
+patient, and lists their appointments with `?patientId=`. Anyone who is not one of the patient's accepted
+guardians gets 403.
 
 ### Slots
 
@@ -69,6 +74,7 @@ you. The query parameters:
 | `sort`           | `createdAt` (when it was booked) or `startTime`, then `asc` or `desc`; `createdAt,desc` by default |
 | `specialization` | Searches: only appointments whose specialization contains the text, ignoring case, such as `cardio` |
 | `from`, `to`     | Filters by date: only appointments that start at or after `from` and before `to` (instants) |
+| `patientId`      | Only that patient's appointments: yours, or a dependent's if you are their guardian |
 
 ```json
 {"items": [{"id": "…", "doctorName": "…", "clientName": "…", "clinicId": null, "clinicName": null,
@@ -91,7 +97,7 @@ lists rejected fields.
 |--------|-------------------------------------------------------------------------------------------|
 | 400    | Invalid input, a time that is not a future slot of the doctor, a clinic the doctor does not work at or that is not taking appointments, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
 | 401    | No `X-User-Id` header                                                                     |
-| 403    | Another user's appointment, unless you are an administrator, or booking without the `PATIENT` or `DOCTOR` role |
+| 403    | Another user's appointment, unless you are an administrator or the patient's guardian; booking without the `PATIENT` or `DOCTOR` role; a patient under 18 booking or rescheduling; booking for or listing someone who is not your dependent |
 | 404    | An appointment, doctor or user that does not exist                                       |
 | 409    | A slot that is taken, or a patient who has another appointment then                      |
 | 503    | sh-doctor-service, sh-clinic-service or sh-user-service cannot be reached                 |
@@ -104,7 +110,8 @@ The service calls these directly, not through the gateway:
   specializations,
 - sh-clinic-service, `GET /internal/v1/clinics/{clinicId}/doctors/{doctorId}`, for the doctor's hours, days off
   and time zone at a clinic, and whether the clinic is active,
-- sh-user-service, `GET /internal/v1/users/{id}`, for the patient's name when they book.
+- sh-user-service, `GET /internal/v1/users/{id}`, for the patient's name and whether they are under 18, and
+  `GET /internal/v1/users/{id}/guardians` to tell whether the caller is the patient's guardian.
 
 Connection errors and 5xx responses are retried three times, after 100 ms, 200 ms and 400 ms (Spring
 `RetryTemplate`). Each service has its own Resilience4j circuit breaker (Spring Cloud Circuit Breaker) that

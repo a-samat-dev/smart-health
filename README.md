@@ -18,6 +18,7 @@ Each folder here is a separate system with its own build, configuration and READ
 
 ```
 browser, mobile app ──► sh-api-gateway ──┬──► sh-user-service ────────► PostgreSQL (schema user_service)
+                                         │        └─► sh-notification-service
                                          ├──► sh-doctor-service ──────► PostgreSQL (schema doctor_service), RustFS
                                          │        ├─► sh-user-service
                                          │        └─► sh-notification-service
@@ -87,7 +88,17 @@ New doctors and clinics wait for an administrator to approve them before patient
 page lists the activation requests, the clinics and doctors waiting, to activate or reject, and deactivates and
 reactivates them later. Administrators are not patients: they hold no other role, and the services refuse their
 bookings, feedback, doctor registration and clinics. Medical records stay between a visit's patient and doctor,
-and notifications with the user they are for.
+and notifications with the user they are for, except that a patient's guardians see them too.
+
+## Patients under 18 and their guardians
+
+Signing up asks for a phone number and a date of birth, both required. A patient whose date of birth makes them under 18 cannot book or reschedule appointments, nor become a doctor or
+a clinic admin. On the My guardians page they find an adult by name or email and ask them to be their guardian;
+the adult accepts or declines on their Dependents page. A guardian books appointments for their dependents,
+reschedules and cancels them, sees their medical history and gets a copy of their medical record notifications,
+and can stop being their guardian. The dependent sees their own history and notifications and can cancel their
+own appointments. A dependent has at most 2 guardians and a guardian at most 10 dependents. sh-user-service keeps
+the guardianships; sh-appointment-service and sh-notification-service ask it who a patient's guardians are.
 
 For testing, the SQL files in [testing-data](testing-data/README.md) clear the services' data and fill them with
 1,000,000 users, 500 clinics and their doctors and appointments, and one administrator, `admin@test.com`.

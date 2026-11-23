@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
 import { tokenStorage } from '../api/tokenStorage';
 import ErrorMessage from '../components/ErrorMessage';
 import { otherParty, roleClass } from '../utils/appointments';
+import { usePatientName } from '../utils/usePatientName';
 import { formatDatePart, formatTimeRange } from '../utils/dates';
 import { t } from '../i18n';
 
 const PAGE_SIZE = 10;
 
 /**
- * The medical history: every visit that has started, latest first, as patient and as doctor. Each opens the
- * visit's details and medical record.
+ * The medical history: every visit that has started, latest first, as patient and as doctor, or a dependent's
+ * with ?patient={id}. Each opens the visit's details and medical record.
  */
 export default function VisitsPage() {
   const userId = tokenStorage.getUserId();
+  const [searchParams] = useSearchParams();
+  const patientId = searchParams.get('patient') ?? undefined;
+  const patientName = usePatientName(patientId);
   // Fixed when the page opens, so the pages after the first one cut the same list.
   const [now] = useState(() => new Date());
   const [items, setItems] = useState([]);
@@ -26,7 +30,7 @@ export default function VisitsPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await appointmentApi.getAppointments({ to: now, sort: 'startTime,desc', size: PAGE_SIZE, cursor });
+      const page = await appointmentApi.getAppointments({ to: now, patientId, sort: 'startTime,desc', size: PAGE_SIZE, cursor });
       setItems((existing) => (cursor ? [...existing, ...page.items] : page.items));
       setNextCursor(page.nextCursor);
     } catch (e) {
@@ -38,15 +42,19 @@ export default function VisitsPage() {
 
   useEffect(() => {
     load();
-    // Loads the first page once; later pages come from "Load more".
-  }, []);
+    // Loads the first page once per patient; later pages come from "Load more".
+  }, [patientId]);
 
   return (
     <section className="card">
       <div className="card-header">
         <div>
-          <h1>{t('Medical history')}</h1>
-          <p className="hint-flush">{t("Your visits, latest first, with the doctor's recommendations and documents")}</p>
+          <h1>{patientId ? t('Medical history of {name}', { name: patientName ?? '…' }) : t('Medical history')}</h1>
+          <p className="hint-flush">
+            {patientId
+              ? <Link to="/dependents">← {t('Dependents')}</Link>
+              : t("Your visits, latest first, with the doctor's recommendations and documents")}
+          </p>
         </div>
       </div>
 

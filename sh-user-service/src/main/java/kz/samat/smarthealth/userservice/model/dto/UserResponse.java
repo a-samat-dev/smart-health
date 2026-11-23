@@ -25,6 +25,12 @@ public class UserResponse {
 
     private LocalDate dateOfBirth;
 
+    /**
+     * Under 18 by the date of birth, which keeps the user from booking appointments and from becoming a doctor
+     * or a clinic admin; a guardian books for them. False without a date of birth.
+     */
+    private boolean minor;
+
     /** The language the apps show and notifications are written in: EN or RU. */
     private Language language;
 

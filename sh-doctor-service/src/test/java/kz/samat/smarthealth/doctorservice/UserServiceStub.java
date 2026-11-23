@@ -84,10 +84,19 @@ public final class UserServiceStub {
 
     /** Adds a client with a new id and returns the id. */
     public UUID addUser(String firstName, String lastName) {
+        return addUser(firstName, lastName, false);
+    }
+
+    /** Adds a client under 18 with a new id and returns the id. */
+    public UUID addMinor(String firstName, String lastName) {
+        return addUser(firstName, lastName, true);
+    }
+
+    private UUID addUser(String firstName, String lastName, boolean minor) {
         UUID id = UUID.randomUUID();
         users.put(id, """
-                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "CLIENT"}
-                """.formatted(id, id, firstName, lastName));
+                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "CLIENT", "minor": %s}
+                """.formatted(id, id, firstName, lastName, minor));
         return id;
     }
 

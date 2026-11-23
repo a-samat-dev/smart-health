@@ -13,12 +13,16 @@ class Auth {
     required String lastName,
     required String email,
     required String password,
+    required String phoneNumber,
+    required DateTime dateOfBirth,
   }) async {
     await AuthApi.createUser(
         email: email,
         password: password,
         firstName: firstName,
         lastName: lastName,
+        phoneNumber: phoneNumber,
+        dateOfBirth: dateOfBirth,
         language: toApiLanguage(LanguageController.instance.code));
     await _tokens.save(await AuthApi.createSession(email, password));
   }

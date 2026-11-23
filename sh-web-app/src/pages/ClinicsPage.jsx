@@ -34,7 +34,7 @@ function ClinicCard({ clinic }) {
 
 /** Active clinics, searched by name and city. */
 export default function ClinicsPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, isMinor } = useAuth();
   const [nameDraft, setNameDraft] = useState('');
   const [cityDraft, setCityDraft] = useState('');
   const [filters, setFilters] = useState({ name: '', city: '' });
@@ -73,7 +73,7 @@ export default function ClinicsPage() {
             {hasRole('DOCTOR') && ` · ${t('Open a clinic to ask to join it')}`}
           </p>
         </div>
-        {!hasRole('ADMIN') && <Link to="/clinics/new" className="button button-secondary">{t('Register a clinic')}</Link>}
+        {!hasRole('ADMIN') && !isMinor && <Link to="/clinics/new" className="button button-secondary">{t('Register a clinic')}</Link>}
       </div>
 
       <div className="filters" role="search">

@@ -12,6 +12,7 @@ class User {
     required this.hasProfilePicture,
     required this.createdAt,
     this.language = 'RU',
+    this.minor = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -26,6 +27,7 @@ class User {
         hasProfilePicture: json['hasProfilePicture'] as bool? ?? false,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
         language: json['language'] as String? ?? 'RU',
+        minor: json['minor'] as bool? ?? false,
       );
 
   final String id;
@@ -46,6 +48,9 @@ class User {
   /// EN or RU: the language of the app and of the user's notifications.
   final String language;
 
+  /// Under 18: a guardian books for them, and they cannot become a doctor or a clinic admin.
+  final bool minor;
+
   bool get isClinicAdmin => roles.contains('CLINIC_ADMIN');
 
   bool get isAdmin => roles.contains('ADMIN');
@@ -62,5 +67,6 @@ class User {
         hasProfilePicture: false,
         createdAt: createdAt,
         language: language,
+        minor: minor,
       );
 }

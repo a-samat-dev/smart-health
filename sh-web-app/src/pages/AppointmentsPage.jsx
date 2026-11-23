@@ -12,6 +12,7 @@ import {
   addDays, addMonths, formatDatePart, formatLongDate, formatTime, formatTimeRange, formatWeekRange, fromDateKey, startOfDay,
   startOfMonth, startOfWeek, toDateKey,
 } from '../utils/dates';
+import { usePatientName } from '../utils/usePatientName';
 import { t } from '../i18n';
 
 const VIEWS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']];
@@ -36,6 +37,9 @@ export default function AppointmentsPage() {
   const date = fromDateKey(searchParams.get('date')) ?? startOfDay(new Date());
   const location = useLocation();
   const userId = tokenStorage.getUserId();
+  // A guardian looks at a dependent's appointments with ?patient={id}.
+  const patientId = searchParams.get('patient') ?? undefined;
+  const patientName = usePatientName(patientId);
 
   const [message, setMessage] = useState(location.state?.message);
   const [appointments, setAppointments] = useState(null);
@@ -51,16 +55,16 @@ export default function AppointmentsPage() {
     let current = true;
     setAppointments(null);
     setError(null);
-    appointmentApi.getAllAppointments(rangeStart, addDays(rangeStart, calendar.days))
+    appointmentApi.getAllAppointments(rangeStart, addDays(rangeStart, calendar.days), patientId)
       .then((loaded) => current && setAppointments(loaded))
       .catch((e) => current && setError(e));
     return () => {
       current = false;
     };
     // rangeStart is a new Date on every render; its time is what matters.
-  }, [view, rangeStart?.getTime(), version]);
+  }, [view, rangeStart?.getTime(), version, patientId]);
 
-  const show = (params) => setSearchParams({ view, date: toDateKey(date), ...params });
+  const show = (params) => setSearchParams({ view, date: toDateKey(date), ...(patientId && { patient: patientId }), ...params });
 
   const items = (appointments ?? []).map((appointment) => {
     const start = new Date(appointment.startTime);
@@ -86,7 +90,10 @@ export default function AppointmentsPage() {
   return (
     <section className="card card-wide">
       <div className="calendar-toolbar">
-        <h1>{t('Appointments')}</h1>
+        <div>
+          <h1>{patientId ? t('Appointments of {name}', { name: patientName ?? '…' }) : t('Appointments')}</h1>
+          {patientId && <Link to="/dependents" className="hint-flush">← {t('Dependents')}</Link>}
+        </div>
         <div className="segmented" role="group" aria-label={t('View')}>
           {VIEWS.map(([name, label]) => (
             <button key={name} type="button" aria-pressed={view === name} onClick={() => show({ view: name })}>
@@ -94,7 +101,7 @@ export default function AppointmentsPage() {
             </button>
           ))}
         </div>
-        <Link to="/doctors" className="button">{t('Book an appointment')}</Link>
+        <Link to={patientId ? `/doctors?patient=${patientId}` : '/doctors'} className="button">{t('Book an appointment')}</Link>
       </div>
 
       {message && (
@@ -105,7 +112,7 @@ export default function AppointmentsPage() {
       )}
 
       {view === 'list' ? (
-        <AppointmentList userId={userId} version={version} onSelect={setSelected} />
+        <AppointmentList userId={userId} patientId={patientId} version={version} onSelect={setSelected} />
       ) : (
         <>
           <div className="calendar-nav">

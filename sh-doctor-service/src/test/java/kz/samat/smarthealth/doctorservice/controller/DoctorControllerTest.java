@@ -169,6 +169,13 @@ class DoctorControllerTest {
         }
 
         @Test
+        void patientsUnder18CannotRegister() throws Exception {
+            register(mvc, userService.addMinor("Dana", "Omarova"), doctorJson(), pdf("license"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Patients under 18 and dependents cannot register as doctors"));
+        }
+
+        @Test
         void rejectsASecondRegistration() throws Exception {
             UUID userId = userService.addUser("Aigerim", "Nurlanova");
             registerDoctor(mvc, userId);

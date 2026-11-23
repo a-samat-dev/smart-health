@@ -152,6 +152,18 @@ class ClinicControllerTest {
         }
 
         @Test
+        void patientsUnder18CannotCreateClinics() throws Exception {
+            UUID minor = UUID.randomUUID();
+            services.refuseRoles(minor);
+
+            create(minor, clinicJson("Teen Clinic"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Patients under 18 and dependents cannot create clinics"));
+            mvc.perform(get("/api/v1/clinics").param("managed", "true").header(USER_ID_HEADER, minor))
+                    .andExpect(jsonPath("$.items", empty()));
+        }
+
+        @Test
         void rejectsAnInvalidClinic() throws Exception {
             create(owner, clinicJson("").replace("Asia/Almaty", "Mars/Olympus").replace("https://", "ftp://"))
                     .andExpect(status().isBadRequest())

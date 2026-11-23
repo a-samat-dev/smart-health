@@ -11,10 +11,12 @@ import 'screens/booking_screen.dart';
 import 'screens/clinic_form_screen.dart';
 import 'screens/clinic_screen.dart';
 import 'screens/clinics_screen.dart';
+import 'screens/dependents_screen.dart';
 import 'screens/doctor_edit_screen.dart';
 import 'screens/doctor_registration_screen.dart';
 import 'screens/doctor_screen.dart';
 import 'screens/doctors_screen.dart';
+import 'screens/guardians_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/my_clinics_screen.dart';
@@ -150,7 +152,10 @@ final _router = GoRouter(
           ),
           GoRoute(
             path: '/visits',
-            builder: (context, state) => const VisitsScreen(),
+            builder: (context, state) => VisitsScreen(
+              patientId: state.uri.queryParameters['patient'],
+              upcoming: state.uri.queryParameters['upcoming'] == 'true',
+            ),
             routes: [
               GoRoute(
                 path: ':appointmentId',
@@ -160,6 +165,8 @@ final _router = GoRouter(
           ),
           GoRoute(path: '/feedback', builder: (context, state) => const MyFeedbackScreen()),
           GoRoute(path: '/my-clinics', builder: (context, state) => const MyClinicsScreen()),
+          GoRoute(path: '/dependents', builder: (context, state) => const DependentsScreen()),
+          GoRoute(path: '/guardians', builder: (context, state) => const GuardiansScreen()),
         ]),
         // Only administrators have this tab, in place of the calendar, clinics and doctors.
         StatefulShellBranch(routes: [

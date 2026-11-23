@@ -6,6 +6,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -23,6 +24,7 @@ public final class ServicesStub {
     private final Map<String, String> doctors = new ConcurrentHashMap<>();
     private final List<String> roleRequests = new CopyOnWriteArrayList<>();
     private final List<String> notifications = new CopyOnWriteArrayList<>();
+    private final Set<String> refusedUsers = ConcurrentHashMap.newKeySet();
     private volatile boolean failingUsers;
 
     private ServicesStub(HttpServer server) {
@@ -50,6 +52,10 @@ public final class ServicesStub {
         } else if (path.startsWith("/internal/v1/users/")) {
             if (failingUsers) {
                 respond(exchange, 500, "{}");
+                return;
+            }
+            if (refusedUsers.stream().anyMatch(id -> path.startsWith("/internal/v1/users/" + id + "/"))) {
+                respond(exchange, 403, "{\"status\": 403}");
                 return;
             }
             roleRequests.add(path + " " + body);
@@ -93,6 +99,11 @@ public final class ServicesStub {
 
     public List<String> notifications() {
         return notifications;
+    }
+
+    /** sh-user-service refuses the user any role, as it does a patient under 18. */
+    public void refuseRoles(UUID userId) {
+        refusedUsers.add(userId.toString());
     }
 
     public void setFailingUsers(boolean failingUsers) {

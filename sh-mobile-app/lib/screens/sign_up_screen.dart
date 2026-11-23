@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../auth/auth.dart';
+import '../widgets/birth_date_field.dart';
 import '../widgets/common.dart';
+import '../widgets/phone_field.dart';
 import '../i18n/language.dart';
 
-/// Creates the account and signs in. Doctors sign up the same way and then register their license and
+/// Creates the account, with the phone number and the date of birth, which tells whether the patient is under 18,
+/// and signs in. Doctors sign up the same way and then register their license and
 /// practice, which is where the router sends them after /sign-up/doctor.
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key, this.asDoctor = false});
@@ -22,6 +25,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _lastName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  String _phoneNumber = '';
+  DateTime? _dateOfBirth;
   Object? _error;
   bool _submitting = false;
 
@@ -39,6 +44,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
         lastName: _lastName.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
+        phoneNumber: _phoneNumber,
+        dateOfBirth: _dateOfBirth!,
       );
     } catch (error) {
       if (mounted) {
@@ -95,6 +102,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   autofillHints: const [AutofillHints.familyName],
                   textCapitalization: TextCapitalization.words,
                   validator: (value) => _required(value, t('Enter your last name')),
+                ),
+                BirthDateField(onChanged: (value) => _dateOfBirth = value),
+                PhoneField(
+                  label: t('Phone number'),
+                  initialValue: '',
+                  required: true,
+                  onChanged: (value) => _phoneNumber = value,
                 ),
                 TextFormField(
                   controller: _email,

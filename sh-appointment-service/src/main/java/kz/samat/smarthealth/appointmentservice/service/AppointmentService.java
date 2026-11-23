@@ -20,6 +20,7 @@ import kz.samat.smarthealth.appointmentservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.appointmentservice.model.dto.DoctorDto;
 import kz.samat.smarthealth.appointmentservice.model.dto.Schedule;
 import kz.samat.smarthealth.appointmentservice.model.dto.UpdateAppointmentRequest;
+import kz.samat.smarthealth.appointmentservice.model.dto.UserDto;
 import kz.samat.smarthealth.appointmentservice.model.entity.Appointment;
 import kz.samat.smarthealth.appointmentservice.repository.AppointmentRepository;
 import kz.samat.smarthealth.appointmentservice.util.CursorUtils;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.after;
+import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasClient;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasParticipant;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.specializationContains;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.startsAtOrAfter;
@@ -48,6 +50,9 @@ public class AppointmentService {
             "createdAt", Appointment::getCreatedAt,
             "startTime", Appointment::getStartTime);
 
+    private static final String MINOR_CANNOT_BOOK =
+            "Patients under 18 cannot book or reschedule appointments; ask your guardian to do it";
+
     private final AppointmentRepository appointmentRepository;
     private final DoctorClient doctorClient;
     private final ClinicClient clinicClient;
@@ -56,8 +61,8 @@ public class AppointmentService {
     private final ModelMapper modelMapper;
 
     /**
-     * Books one of the doctor's free slots for the client. Patients and doctors book; administrators are not
-     * patients, so they cannot.
+     * Books one of the doctor's free slots for the caller, or for a dependent of theirs. Patients and doctors
+     * book; administrators are not patients, so they cannot, and patients under 18 leave it to a guardian.
      */
     @Transactional
     public AppointmentResponse createAppointment(CurrentUser currentUser, CreateAppointmentRequest request) {
@@ -66,11 +71,17 @@ public class AppointmentService {
                     ? "Administrators cannot book appointments"
                     : "Only patients and doctors can book appointments");
         }
-        UUID clientId = currentUser.id();
+        UUID clientId = request.getPatientId() == null ? currentUser.id() : request.getPatientId();
         if (request.getDoctorId().equals(clientId)) {
             throw new BadRequestException("You cannot book an appointment with yourself");
         }
         DoctorDto doctor = doctorClient.getDoctor(request.getDoctorId());
+        UserDto client = userClient.getUser(clientId);
+        if (!clientId.equals(currentUser.id())) {
+            checkGuardian(currentUser.id(), clientId);
+        } else if (client.minor()) {
+            throw new ForbiddenException(MINOR_CANNOT_BOOK);
+        }
         DoctorDto.Specialization specialization = doctor.specialization(request.getSpecializationId())
                 .orElseThrow(() -> new BadRequestException(
                         "The doctor does not offer specialization " + request.getSpecializationId()));
@@ -82,7 +93,7 @@ public class AppointmentService {
         appointment.setEndTime(endTime);
         appointment.setDoctorName(doctor.fullName());
         appointment.setClientId(clientId);
-        appointment.setClientName(userClient.getUser(clientId).fullName());
+        appointment.setClientName(client.fullName());
         appointment.setSpecializationName(specialization.name());
         appointment.setClinicId(schedule.clinicId());
         appointment.setClinicName(schedule.clinicName());
@@ -91,8 +102,9 @@ public class AppointmentService {
     }
 
     /**
-     * One page of the user's appointments, as patient and as doctor. Pages are cut with a cursor rather than
-     * an offset, so appointments booked meanwhile do not shift the pages or repeat items.
+     * One page of the user's appointments, as patient and as doctor, or only those of one patient: the user or
+     * a dependent of theirs. Pages are cut with a cursor rather than an offset, so appointments booked meanwhile
+     * do not shift the pages or repeat items.
      */
     @Transactional(readOnly = true)
     public AppointmentPageResponse getAppointments(UUID userId, AppointmentFilter filter) {
@@ -101,7 +113,15 @@ public class AppointmentService {
         Sort.Direction direction = Sort.Direction.fromString(sortParts[1]);
 
         List<Specification<Appointment>> conditions = new ArrayList<>();
-        conditions.add(hasParticipant(userId));
+        UUID patientId = filter.getPatientId();
+        if (patientId == null) {
+            conditions.add(hasParticipant(userId));
+        } else {
+            if (!patientId.equals(userId)) {
+                checkGuardian(userId, patientId);
+            }
+            conditions.add(hasClient(patientId));
+        }
         if (StringUtils.hasText(filter.getSpecialization())) {
             conditions.add(specializationContains(filter.getSpecialization().trim()));
         }
@@ -142,13 +162,16 @@ public class AppointmentService {
     }
 
     /**
-     * Moves the appointment to another free slot of the same doctor. Its patient, its doctor or an administrator
-     * may do this.
+     * Moves the appointment to another free slot of the same doctor. Its patient, its patient's guardians, its
+     * doctor or an administrator may do this; a patient under 18 can only cancel.
      */
     @Transactional
     public AppointmentResponse updateAppointment(UUID id, CurrentUser currentUser, UpdateAppointmentRequest request) {
         Appointment appointment = findManagedAppointment(id, currentUser);
         checkNotStarted(appointment);
+        if (appointment.getClientId().equals(currentUser.id()) && userClient.getUser(currentUser.id()).minor()) {
+            throw new ForbiddenException(MINOR_CANNOT_BOOK);
+        }
         DoctorDto doctor = doctorClient.getDoctor(appointment.getDoctorId());
         Instant endTime = checkSlot(schedule(doctor, appointment.getClinicId()), request.getStartTime());
         checkTimeIsFree(appointment.getDoctorId(), appointment.getClientId(), request.getStartTime(), endTime,
@@ -161,7 +184,10 @@ public class AppointmentService {
         return toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
-    /** Cancels the appointment, which frees its slot. Its patient, its doctor or an administrator may do this. */
+    /**
+     * Cancels the appointment, which frees its slot. Its patient, its patient's guardians, its doctor or an
+     * administrator may do this.
+     */
     @Transactional
     public void deleteAppointment(UUID id, CurrentUser currentUser) {
         Appointment appointment = findManagedAppointment(id, currentUser);
@@ -209,14 +235,25 @@ public class AppointmentService {
         }
     }
 
-    /** An appointment's patient and doctor see and change it, and so do administrators, who manage every one. */
+    /**
+     * An appointment's patient and doctor see and change it, and so do the patient's guardians and
+     * administrators, who manage every one.
+     */
     private Appointment findManagedAppointment(UUID id, CurrentUser currentUser) {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new AppointmentNotFoundException(id));
-        if (!appointment.hasParticipant(currentUser.id()) && !currentUser.isAdmin()) {
+        if (!appointment.hasParticipant(currentUser.id()) && !currentUser.isAdmin()
+                && !userClient.isGuardian(currentUser.id(), appointment.getClientId())) {
             throw new ForbiddenException("You can only access your own appointments");
         }
         return appointment;
+    }
+
+    /** Guardians act for their dependents: they book for them and see their appointments. */
+    private void checkGuardian(UUID userId, UUID dependentId) {
+        if (!userClient.isGuardian(userId, dependentId)) {
+            throw new ForbiddenException("You can only act for your own dependents");
+        }
     }
 
     private AppointmentResponse toResponse(Appointment appointment) {

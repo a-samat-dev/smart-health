@@ -3,6 +3,7 @@ import 'package:sh_mobile_app/api/api_client.dart';
 import 'package:sh_mobile_app/models/appointment.dart';
 import 'package:sh_mobile_app/models/doctor.dart';
 import 'package:sh_mobile_app/models/feedback.dart';
+import 'package:sh_mobile_app/models/guardianship.dart';
 
 void main() {
   test('reads a doctor as the doctors API sends it', () {
@@ -45,6 +46,27 @@ void main() {
 
     expect(appointment.otherParty('c1'), 'Dr. Aigerim Nurlanova');
     expect(appointment.otherParty('d1'), 'Dana Omarova');
+    // A guardian sees their dependent's appointment from the patient's side.
+    expect(appointment.otherParty('g1'), 'Dr. Aigerim Nurlanova');
+    expect(appointment.isForDependent('g1'), isTrue);
+    expect(appointment.isForDependent('c1'), isFalse);
+  });
+
+  test('reads a guardianship and the dependent\'s age', () {
+    final guardianship = Guardianship.fromJson({
+      'id': 'g',
+      'guardian': {'id': 'a1', 'firstName': 'Asel', 'lastName': 'Omarova', 'dateOfBirth': null, 'hasProfilePicture': false},
+      'dependent': {'id': 'c1', 'firstName': 'Dana', 'lastName': 'Omarova', 'dateOfBirth': '2014-11-24', 'hasProfilePicture': false},
+      'status': 'PENDING',
+      'createdAt': '2026-11-20T10:00:00Z',
+      'updatedAt': '2026-11-20T10:00:00Z',
+    });
+
+    expect(guardianship.isAccepted, isFalse);
+    expect(guardianship.dependent.fullName, 'Dana Omarova');
+    expect(guardianship.dependent.age(DateTime(2026, 11, 23)), 11);
+    expect(guardianship.dependent.age(DateTime(2026, 11, 24)), 12);
+    expect(guardianship.guardian.age(), isNull);
   });
 
   test('counts feedback as edited only when it changed after it was written', () {

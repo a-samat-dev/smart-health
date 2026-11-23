@@ -73,12 +73,12 @@ export default function ProfilePage() {
     setSaving(true);
     setSaveError(null);
     try {
-      // The API replaces every editable field, and an empty optional field is sent as null to clear it.
+      // The API replaces every editable field; the phone number and the date of birth are required.
       const updated = await userApi.updateProfile({
         firstName: form.firstName,
         lastName: form.lastName,
-        phoneNumber: form.phoneNumber.trim() || null,
-        dateOfBirth: form.dateOfBirth || null,
+        phoneNumber: form.phoneNumber.trim(),
+        dateOfBirth: form.dateOfBirth,
       });
       setProfile(updated);
       setForm(null);
@@ -109,9 +109,9 @@ export default function ProfilePage() {
             <FormField label={t('Last name')} name="lastName" required maxLength={100}
                        value={form.lastName} onChange={update} />
           </div>
-          <PhoneInput label={t('Phone number (optional)')} value={form.phoneNumber}
+          <PhoneInput label={t('Phone number')} required value={form.phoneNumber}
                       onChange={(phoneNumber) => setForm((current) => ({ ...current, phoneNumber }))} />
-          <FormField label={t('Date of birth')} name="dateOfBirth" type="date" max={today}
+          <FormField label={t('Date of birth')} name="dateOfBirth" type="date" required max={today}
                      value={form.dateOfBirth} onChange={update} />
           <ErrorMessage error={saveError} />
           <div className="actions">
@@ -135,6 +135,13 @@ export default function ProfilePage() {
             {t('Edit profile')}
           </button>
         </div>
+        {/* Accounts made before both were required add them on their next save. */}
+        {(!profile.phoneNumber || !profile.dateOfBirth) && (
+          <div className="notice" role="status">
+            <p>{t('Add your phone number and date of birth: they are required now.')}</p>
+            <button type="button" className="button" onClick={() => setForm(toForm(profile))}>{t('Edit profile')}</button>
+          </div>
+        )}
         <ProfilePictureEditor profile={profile} onChange={(changed) => { setProfile(changed); reloadProfile(); }} />
         <dl className="details">
           <dt>{t('Email')}</dt>
@@ -169,7 +176,7 @@ export default function ProfilePage() {
             <Link to="/admin" className="button">{t('Activation requests')}</Link>
           </div>
         )}
-        {!profile.roles?.includes('ADMIN') && (profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
+        {!profile.roles?.includes('ADMIN') && !profile.minor && (profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
           <div className="card-header">
             <div>
               <h2>{t('Are you a doctor?')}</h2>

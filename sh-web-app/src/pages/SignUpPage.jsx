@@ -3,15 +3,20 @@ import { Link, NavLink } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import ErrorMessage from '../components/ErrorMessage';
 import FormField from '../components/FormField';
+import PhoneInput from '../components/PhoneInput';
 import { t } from '../i18n';
 
+// Today's local date as YYYY-MM-DD, the format date inputs use.
+const today = new Date().toLocaleDateString('en-CA');
+
 /**
- * Creates the account. Doctors sign up the same way and then register their license and practice, which is
- * where GuestOnly sends them after /sign-up/doctor.
+ * Creates the account, with the phone number and the date of birth, which tells whether the patient is under 18.
+ * Doctors sign up the same way and then register their license and practice, which is where GuestOnly sends them
+ * after /sign-up/doctor.
  */
 export default function SignUpPage({ asDoctor = false }) {
   const { signUp } = useAuth();
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', phoneNumber: '', dateOfBirth: '' });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,6 +54,10 @@ export default function SignUpPage({ asDoctor = false }) {
           <FormField label={t('Last name')} name="lastName" autoComplete="family-name" required maxLength={100}
                      value={form.lastName} onChange={update} />
         </div>
+        <FormField label={t('Date of birth')} name="dateOfBirth" type="date" autoComplete="bday" required max={today}
+                   value={form.dateOfBirth} onChange={update} />
+        <PhoneInput label={t('Phone number')} required value={form.phoneNumber}
+                    onChange={(phoneNumber) => setForm((current) => ({ ...current, phoneNumber }))} />
         <FormField label={t('Email')} name="email" type="email" autoComplete="email" required
                    value={form.email} onChange={update} />
         <FormField label={t('Password (at least 8 characters)')} name="password" type="password"

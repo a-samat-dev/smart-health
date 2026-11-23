@@ -5,10 +5,13 @@ import '../api/api_error.dart';
 import '../api/appointment_api.dart';
 import '../api/clinic_api.dart';
 import '../api/doctor_api.dart';
+import '../api/guardianship_api.dart';
 import '../api/token_storage.dart';
+import '../auth/current_user.dart';
 import '../models/appointment.dart';
 import '../models/clinic.dart';
 import '../models/doctor.dart';
+import '../models/guardianship.dart';
 import '../theme.dart';
 import '../utils/dates.dart';
 import '../utils/time_zones.dart';
@@ -18,7 +21,8 @@ import 'appointments_screen.dart';
 import '../i18n/language.dart';
 
 /// A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at (clinicId picks
-/// it). With rescheduleId it moves that appointment to another slot at the same place instead.
+/// it). With rescheduleId it moves that appointment to another slot at the same place instead. Guardians book for
+/// themselves or a dependent; patients under 18 cannot book.
 class BookingScreen extends StatefulWidget {
   const BookingScreen({super.key, required this.doctorId, this.rescheduleId, this.clinicId});
 
@@ -42,6 +46,9 @@ class _BookingScreenState extends State<BookingScreen> {
   int _request = 0;
 
   bool get _isOwnSchedule => widget.doctorId == TokenStorage.instance.userId;
+
+  /// Patients under 18 only look: a guardian books for them.
+  bool get _mustAskGuardian => CurrentUser.instance.isMinor && widget.rescheduleId == null;
 
   @override
   void initState() {
@@ -118,7 +125,7 @@ class _BookingScreenState extends State<BookingScreen> {
         for (final slot in _slots ?? const <Slot>[])
           () {
             final isCurrent = _appointment?.startTime == slot.startTime;
-            final bookable = slot.available && !_isOwnSchedule;
+            final bookable = slot.available && !_isOwnSchedule && !_mustAskGuardian;
             return GridItem(
               key: slot.startTime.toIso8601String(),
               start: slot.startTime,
@@ -203,7 +210,11 @@ class _BookingScreenState extends State<BookingScreen> {
             Hint(t('Times are in your time zone, {zone}. The doctor works {hours} in {placeZone} there.', {'zone': deviceTimeZone, 'hours': hours, 'placeZone': timeZone}),
                 padding: EdgeInsets.zero),
           Hint(
-            _isOwnSchedule ? t('This is your own schedule. Patients book these slots.') : t('Tap a free slot to book it.'),
+            _isOwnSchedule
+                ? t('This is your own schedule. Patients book these slots.')
+                : _mustAskGuardian
+                    ? t('Patients under 18 cannot book appointments themselves. A guardian books for you.')
+                    : t('Tap a free slot to book it.'),
             padding: EdgeInsets.zero,
           ),
           ErrorMessage(_slotsError),
@@ -247,6 +258,20 @@ class _BookingSheetState extends State<_BookingSheet> {
   bool _saving = false;
   Object? _error;
 
+  /// The dependents a guardian can book for; the appointment is for the user while _patientId is null.
+  List<Person> _dependents = const [];
+  String? _patientId;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.appointment == null) {
+      GuardianshipApi.getDependents(TokenStorage.instance.userId!)
+          .then((dependents) => mounted ? setState(() => _dependents = dependents) : null)
+          .catchError((Object _) => null);
+    }
+  }
+
   @override
   void dispose() {
     _notes.dispose();
@@ -267,6 +292,7 @@ class _BookingSheetState extends State<_BookingSheet> {
               specializationId: _specializationId!,
               startTime: widget.slot.startTime,
               notes: notes,
+              patientId: _patientId,
             )
           : await AppointmentApi.updateAppointment(widget.appointment!.id, startTime: widget.slot.startTime, notes: notes);
       if (mounted) Navigator.of(context).pop(saved);
@@ -295,6 +321,18 @@ class _BookingSheetState extends State<_BookingSheet> {
             Text(formatTimeRange(widget.slot.startTime, widget.slot.endTime),
                 style: const TextStyle(fontSize: 18, color: AppColors.primary, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
+            if (_dependents.isNotEmpty) ...[
+              DropdownButtonFormField<String?>(
+                initialValue: _patientId,
+                decoration: InputDecoration(labelText: t('Patient')),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(t('Myself'))),
+                  for (final dependent in _dependents) DropdownMenuItem(value: dependent.id, child: Text(dependent.fullName)),
+                ],
+                onChanged: (value) => setState(() => _patientId = value),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (widget.appointment != null)
               Hint(t(widget.appointment!.specializationName))
             else if (doctor.specializations.length > 1)

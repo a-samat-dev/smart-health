@@ -4,12 +4,15 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import kz.samat.smarthealth.notificationservice.TestcontainersConfig;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordAnalyzedMessage;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordSavedMessage;
+import kz.samat.smarthealth.notificationservice.model.dto.UserDto;
 import kz.samat.smarthealth.notificationservice.model.entity.DeviceToken;
+import kz.samat.smarthealth.notificationservice.model.entity.Notification;
 import kz.samat.smarthealth.notificationservice.repository.DeviceTokenRepository;
 import kz.samat.smarthealth.notificationservice.repository.NotificationRepository;
 import kz.samat.smarthealth.notificationservice.service.NotificationScheduler;
@@ -79,6 +82,28 @@ class MedicalRecordReminderTest {
                 data.get("body").equals("You got recommendations from a doctor, do you want us to analyze it?")
                         && data.get("actions").contains("/medical-record-service/api/v1/appointments/" + appointmentId
                         + "/medical-record/analysis") && data.get("actions").contains("\"label\":\"No\"")));
+    }
+
+    @Test
+    void givesTheDependentsGuardiansACopyInTheirLanguage() {
+        UUID guardianId = UUID.randomUUID();
+        when(userClient.getGuardians(userId)).thenReturn(List.of(new UserDto(guardianId, "Asel", "Omarova", "RU")));
+        when(userClient.getUser(userId)).thenReturn(Optional.of(new UserDto(userId, "Dana", "Omarova", "EN")));
+
+        service.notifyMedicalRecordSaved(saved(updatedAt));
+        service.notifyMedicalRecordAnalyzed(analyzed(updatedAt));
+
+        var copies = notifications.findAll().stream().filter(n -> guardianId.equals(n.getUserId())).toList();
+        assertThat(copies).extracting(Notification::getType).containsExactlyInAnyOrder(
+                "DEPENDENT_MEDICAL_RECORD_SAVED", "DEPENDENT_MEDICAL_RECORD_ANALYZED", "DEPENDENT_MEDICAL_RECORD_REMINDER");
+        assertThat(copies).allSatisfy(n -> assertThat(n.getLink()).isEqualTo("/visits/" + appointmentId));
+        Notification savedCopy = copies.stream().filter(n -> n.getType().equals("DEPENDENT_MEDICAL_RECORD_SAVED")).findFirst().orElseThrow();
+        assertThat(savedCopy.getTitle()).isEqualTo("Dana Omarova: Врач обновил вашу медицинскую запись");
+        assertThat(savedCopy.getMessage()).isEqualTo("Dana Omarova получил(а) рекомендации врача.");
+        // The saved notification is cancelled with the record's other unsent ones once the analysis arrives.
+        Notification reminderCopy = copies.stream().filter(n -> n.getType().equals("DEPENDENT_MEDICAL_RECORD_REMINDER")).findFirst().orElseThrow();
+        assertThat(reminderCopy.getMessage()).isEqualTo("Time for your evening walk.");
+        assertThat(reminderCopy.getTimeZone()).isEqualTo("Asia/Almaty");
     }
 
     @Test

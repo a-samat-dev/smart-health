@@ -12,7 +12,9 @@ import ClinicsPage from './pages/ClinicsPage';
 import DoctorEditPage from './pages/DoctorEditPage';
 import DoctorPage from './pages/DoctorPage';
 import DoctorRegistrationPage from './pages/DoctorRegistrationPage';
+import DependentsPage from './pages/DependentsPage';
 import DoctorsPage from './pages/DoctorsPage';
+import GuardiansPage from './pages/GuardiansPage';
 import HomePage from './pages/HomePage';
 import MyClinicsPage from './pages/MyClinicsPage';
 import MyFeedbackPage from './pages/MyFeedbackPage';
@@ -51,6 +53,8 @@ export default function App() {
         <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />
         <Route path="/clinics/:clinicId/edit" element={<RequireAuth allowAdmin><ClinicFormPage /></RequireAuth>} />
         <Route path="/my-clinics" element={<RequireAuth><MyClinicsPage /></RequireAuth>} />
+        <Route path="/dependents" element={<RequireAuth><DependentsPage /></RequireAuth>} />
+        <Route path="/guardians" element={<RequireAuth><GuardiansPage /></RequireAuth>} />
         <Route path="/notifications" element={<RequireAuth allowAdmin><NotificationsPage /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth role="ADMIN"><AdminPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />

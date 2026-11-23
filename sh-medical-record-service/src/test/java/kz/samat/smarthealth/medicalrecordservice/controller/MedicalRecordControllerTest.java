@@ -279,6 +279,19 @@ class MedicalRecordControllerTest {
                     .andExpect(status().isForbidden());
         }
 
+        @Test
+        void isForThePatientsGuardiansToo() throws Exception {
+            UUID appointmentId = startedVisit();
+            recommend(doctorId, appointmentId, "Rest").andExpect(status().isCreated());
+            UUID guardianId = UUID.randomUUID();
+            appointments.addGuardian(appointmentId, guardianId);
+
+            mvc.perform(get(RECORD_PATH, appointmentId).header(USER_ID_HEADER, guardianId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.recommendation").value("Rest"));
+            recommend(guardianId, appointmentId, "Changed").andExpect(status().isForbidden());
+        }
+
         /** Reading does not need sh-appointment-service. */
         @Test
         void worksWhileTheAppointmentServiceIsDown() throws Exception {

@@ -1,6 +1,8 @@
 package kz.samat.smarthealth.appointmentservice.service;
 
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import kz.samat.smarthealth.appointmentservice.config.ServicesProperties;
 import kz.samat.smarthealth.appointmentservice.exception.ServiceUnavailableException;
@@ -36,11 +38,21 @@ public class UserClient {
     }
 
     public UserDto getUser(UUID id) {
+        return call(id, () -> restClient.get().uri("/internal/v1/users/{id}", id).retrieve().body(UserDto.class));
+    }
+
+    /** Whether the user is an accepted guardian of the dependent, and so acts for them. */
+    public boolean isGuardian(UUID userId, UUID dependentId) {
+        UserDto[] guardians = call(dependentId, () -> restClient.get()
+                .uri("/internal/v1/users/{id}/guardians", dependentId)
+                .retrieve()
+                .body(UserDto[].class));
+        return guardians != null && Arrays.stream(guardians).anyMatch(guardian -> guardian.id().equals(userId));
+    }
+
+    private <T> T call(UUID id, Supplier<T> request) {
         return circuitBreaker.run(
-                () -> retryTemplate.invoke(() -> restClient.get()
-                        .uri("/internal/v1/users/{id}", id)
-                        .retrieve()
-                        .body(UserDto.class)),
+                () -> retryTemplate.invoke(request),
                 failure -> {
                     if (failure instanceof HttpClientErrorException.NotFound) {
                         throw new UserNotFoundException(id);

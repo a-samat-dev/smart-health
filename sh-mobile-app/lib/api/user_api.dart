@@ -16,18 +16,18 @@ class UserApi {
 
   static Future<User> getProfile() async => User.fromJson(await _client.request('GET', _ownUserPath));
 
-  /// The API replaces every editable field; null clears an optional one.
+  /// The API replaces every editable field; the phone number and the date of birth are required.
   static Future<User> updateProfile({
     required String firstName,
     required String lastName,
-    required String? phoneNumber,
-    required DateTime? dateOfBirth,
+    required String phoneNumber,
+    required DateTime dateOfBirth,
   }) async =>
       User.fromJson(await _client.request('PUT', _ownUserPath, body: {
         'firstName': firstName,
         'lastName': lastName,
         'phoneNumber': phoneNumber,
-        'dateOfBirth': dateOfBirth == null ? null : DateFormat('yyyy-MM-dd').format(dateOfBirth),
+        'dateOfBirth': DateFormat('yyyy-MM-dd').format(dateOfBirth),
       }));
 
   /// language is EN or RU; returns your updated profile.

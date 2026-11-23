@@ -110,6 +110,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Accounts made before both were required add them on their next save.
+                          if (profile.phoneNumber == null || profile.dateOfBirth == null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Hint(t('Add your phone number and date of birth: they are required now.'), padding: EdgeInsets.zero),
+                                  FilledButton(onPressed: () => setState(() => _editing = true), child: Text(t('Edit profile'))),
+                                ],
+                              ),
+                            ),
                           _PictureEditor(key: ValueKey(_pictureVersion), profile: profile, onChanged: _pictureChanged),
                           const Divider(height: 24),
                           DetailsList([
@@ -149,7 +161,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       DoctorClinics(key: ValueKey('clinics$_doctorVersion')),
                     ]
-                    else
+                    // Patients under 18 cannot become doctors.
+                    else if (!profile.minor)
                       SectionCard(
                         title: t('Are you a doctor?'),
                         subtitle: t('Add your license and working hours so patients can book appointments with you.'),
@@ -187,20 +200,7 @@ class _ProfileFormState extends State<_ProfileForm> {
   Object? _error;
   bool _saving = false;
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _dateOfBirth ?? DateTime(now.year - 30),
-      firstDate: DateTime(1900),
-      lastDate: now,
-    );
-    if (picked != null) {
-      setState(() => _dateOfBirth = picked);
-    }
-  }
-
-  // The API replaces every editable field, and an empty optional field is sent as null to clear it.
+  // The API replaces every editable field; the phone number and the date of birth are required.
   Future<void> _save() async {
     if (!_form.currentState!.validate()) {
       return;
@@ -213,8 +213,8 @@ class _ProfileFormState extends State<_ProfileForm> {
       widget.onSaved(await UserApi.updateProfile(
         firstName: _firstName.text.trim(),
         lastName: _lastName.text.trim(),
-        phoneNumber: _phoneNumber.trim().isEmpty ? null : _phoneNumber,
-        dateOfBirth: _dateOfBirth,
+        phoneNumber: _phoneNumber.trim(),
+        dateOfBirth: _dateOfBirth!,
       ));
     } catch (error) {
       if (mounted) {
@@ -251,27 +251,12 @@ class _ProfileFormState extends State<_ProfileForm> {
               validator: (value) => value!.trim().isEmpty ? t('Enter your last name') : null,
             ),
             PhoneField(
-              label: t('Phone number (optional)'),
+              label: t('Phone number'),
               initialValue: _phoneNumber,
+              required: true,
               onChanged: (value) => _phoneNumber = value,
             ),
-            InkWell(
-              onTap: _pickDate,
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: t('Date of birth'),
-                  suffixIcon: _dateOfBirth == null
-                      ? const Icon(Icons.calendar_today)
-                      : IconButton(
-                          tooltip: t('Clear date of birth'),
-                          icon: const Icon(Icons.clear),
-                          onPressed: () => setState(() => _dateOfBirth = null),
-                        ),
-                ),
-                isEmpty: _dateOfBirth == null,
-                child: Text(_dateOfBirth == null ? '' : DateFormat.yMMMMd().format(_dateOfBirth!)),
-              ),
-            ),
+            BirthDateField(initialValue: _dateOfBirth, onChanged: (value) => _dateOfBirth = value),
             ErrorMessage(_error),
             FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? t('Saving…') : t('Save'))),
             OutlinedButton(onPressed: _saving ? null : widget.onCancel, child: Text(t('Cancel'))),

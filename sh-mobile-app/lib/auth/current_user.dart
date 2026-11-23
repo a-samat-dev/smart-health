@@ -22,6 +22,9 @@ class CurrentUser extends ChangeNotifier {
   /// Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
   bool get isPatient => hasRole('PATIENT') || hasRole('DOCTOR');
 
+  /// Under 18: books through a guardian instead.
+  bool get isMinor => profile?.minor ?? false;
+
   Future<void> reload() async {
     try {
       profile = await UserApi.getProfile();

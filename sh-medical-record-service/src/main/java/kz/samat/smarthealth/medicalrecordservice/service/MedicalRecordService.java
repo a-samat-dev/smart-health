@@ -28,8 +28,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Each visit's medical record. Only the visit's doctor writes it, once the visit has started; the doctor and
- * the patient can read it.
+ * Each visit's medical record. Only the visit's doctor writes it, once the visit has started; the doctor, the
+ * patient and the patient's guardians can read it.
  */
 @Service
 @RequiredArgsConstructor
@@ -106,12 +106,19 @@ public class MedicalRecordService {
         storageService.delete(document.getDocumentUrl());
     }
 
-    /** Reading needs no call to sh-appointment-service: the record knows the visit's doctor and patient. */
+    /**
+     * The record knows the visit's doctor and patient, so they read it without a call to sh-appointment-service.
+     * Anyone else asks it, which lets the patient's guardians see the visit and refuses everyone else.
+     */
     MedicalRecord findVisibleRecord(UUID appointmentId, UUID currentUserId) {
         MedicalRecord record = recordRepository.findByAppointmentId(appointmentId)
                 .orElseThrow(() -> new MedicalRecordNotFoundException(appointmentId));
         if (!record.hasParticipant(currentUserId)) {
-            throw new ForbiddenException("You can only access the medical records of your own visits");
+            try {
+                appointmentClient.getAppointment(appointmentId, currentUserId);
+            } catch (ForbiddenException e) {
+                throw new ForbiddenException("You can only access the medical records of your own visits");
+            }
         }
         return record;
     }

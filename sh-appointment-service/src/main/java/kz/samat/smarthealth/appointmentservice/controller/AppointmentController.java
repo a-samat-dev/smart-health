@@ -50,8 +50,9 @@ public class AppointmentController {
 
     @PostMapping
     @Operation(summary = "Book an appointment",
-            description = "Books one of the doctor's free slots, from GET /api/v1/slots. Needs the PATIENT or DOCTOR "
-                    + "role; anyone else, such as an administrator, gets 403.")
+            description = "Books one of the doctor's free slots, from GET /api/v1/slots, for you or, with patientId, "
+                    + "for a dependent of yours. Needs the PATIENT or DOCTOR role; anyone else, such as an "
+                    + "administrator, gets 403, and so do patients under 18, whose guardian books for them.")
     public ResponseEntity<AppointmentResponse> createAppointment(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
             @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
@@ -62,8 +63,9 @@ public class AppointmentController {
 
     @GetMapping
     @Operation(summary = "List your appointments",
-            description = "Appointments you booked and, if you are a doctor, those booked with you. One page at a "
-                    + "time: pass the response's nextCursor as cursor to get the next one.")
+            description = "Appointments you booked and, if you are a doctor, those booked with you; with patientId, "
+                    + "only those of that patient: you or a dependent of yours. One page at a time: pass the "
+                    + "response's nextCursor as cursor to get the next one.")
     public AppointmentPageResponse getAppointments(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
             @Valid @ParameterObject AppointmentFilter filter) {
@@ -71,7 +73,8 @@ public class AppointmentController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get an appointment", description = "Your own, or any for an administrator; any other id gets 403.")
+    @Operation(summary = "Get an appointment", description = "Your own or your dependent's, or any for an "
+            + "administrator; any other id gets 403.")
     public AppointmentResponse getAppointment(@PathVariable UUID id,
                                               @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                               @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
@@ -81,7 +84,8 @@ public class AppointmentController {
     @PutMapping("/{id}")
     @Operation(summary = "Reschedule an appointment",
             description = "Moves it to another free slot of the same doctor and replaces the notes. Your own, or any "
-                    + "for an administrator, and only before it starts.")
+                    + "for an administrator, and only before it starts. Guardians reschedule their dependents' "
+                    + "appointments; patients under 18 cannot.")
     public AppointmentResponse updateAppointment(@PathVariable UUID id,
                                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                                  @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,
@@ -92,7 +96,8 @@ public class AppointmentController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Cancel an appointment",
-            description = "Frees its slot. Your own, or any for an administrator, and only before it starts.")
+            description = "Frees its slot. Your own or your dependent's, or any for an administrator, and only "
+                    + "before it starts.")
     public void deleteAppointment(@PathVariable UUID id,
                                   @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                   @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {

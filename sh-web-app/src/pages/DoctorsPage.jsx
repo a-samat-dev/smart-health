@@ -43,9 +43,12 @@ export default function DoctorsPage() {
   const [doctors, setDoctors] = useState(null);
   const [error, setError] = useState(null);
 
+  // A guardian booking for a dependent keeps ?patient={id} while filtering.
+  const patient = searchParams.get('patient') ?? '';
+
   // Sets some filters and goes back to the first page, dropping empty values from the URL.
   const show = (changes) => setSearchParams(Object.fromEntries(
-    Object.entries({ ...filters, page, ...changes }).filter(([, value]) => value !== '' && value !== 0)), { replace: true });
+    Object.entries({ ...filters, page, patient, ...changes }).filter(([, value]) => value !== '' && value !== 0)), { replace: true });
 
   useEffect(() => {
     doctorApi.getSpecializations().then(setSpecializations).catch(setError);
@@ -81,7 +84,7 @@ export default function DoctorsPage() {
 
   function clearFilters() {
     setNameDraft('');
-    setSearchParams({}, { replace: true });
+    setSearchParams(patient ? { patient } : {}, { replace: true });
   }
 
   return (

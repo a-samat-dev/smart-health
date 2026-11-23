@@ -27,6 +27,7 @@ const ICONS = {
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V15M12 18h.01',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  family: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2 20a6 6 0 0 1 12 0M13 20a4.5 4.5 0 0 1 9 0',
 };
 
 /**
@@ -34,7 +35,7 @@ const ICONS = {
  * on a click outside, on Escape, and when a page opens.
  */
 export default function ProfileMenu() {
-  const { profile, hasRole, signOut } = useAuth();
+  const { profile, hasRole, isMinor, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState(() => storedTheme() ?? systemTheme());
   const menuRef = useRef(null);
@@ -98,6 +99,10 @@ export default function ProfileMenu() {
                 <Link role="menuitem" to="/appointments" className="menu-item"><Icon path={ICONS.calendar} />{t('Appointments')}</Link>
                 <Link role="menuitem" to="/visits" className="menu-item"><Icon path={ICONS.history} />{t('Medical history')}</Link>
                 <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />{t('My reviews')}</Link>
+                {/* Patients under 18 ask for guardians; adults manage the dependents they are guardians of. */}
+                {isMinor
+                  ? <Link role="menuitem" to="/guardians" className="menu-item"><Icon path={ICONS.family} />{t('My guardians')}</Link>
+                  : <Link role="menuitem" to="/dependents" className="menu-item"><Icon path={ICONS.family} />{t('Dependents')}</Link>}
                 {/* The clinics you manage; patients register one from the clinics page. */}
                 {hasRole('CLINIC_ADMIN') && (
                   <Link role="menuitem" to="/my-clinics" className="menu-item"><Icon path={ICONS.clinic} />{t('My clinics')}</Link>

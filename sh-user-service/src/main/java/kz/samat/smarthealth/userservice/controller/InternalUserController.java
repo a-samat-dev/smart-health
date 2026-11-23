@@ -1,5 +1,6 @@
 package kz.samat.smarthealth.userservice.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Hidden;
@@ -37,6 +38,12 @@ public class InternalUserController {
     @GetMapping("/{id}")
     public UserResponse getUser(@PathVariable UUID id) {
         return userService.getAnyUser(id);
+    }
+
+    /** The user's accepted guardians, who act for them; empty for anyone who is not a dependent. */
+    @GetMapping("/{id}/guardians")
+    public List<UserResponse> getGuardians(@PathVariable UUID id) {
+        return userService.getGuardians(id);
     }
 
     @PutMapping("/{id}/type")

@@ -130,6 +130,13 @@ locks its notification, sends the push and marks it sent. Firebase failures stay
 is completed and the notification is still available in the app. A crash after Firebase accepts a push but before
 the database commit can cause that push to be repeated; Firebase and PostgreSQL do not share a transaction.
 
+A patient under 18 may have guardians in sh-user-service (`GET /internal/v1/users/{id}/guardians`). Each of them
+gets a copy of the patient's medical record notifications and reminders, with the type prefixed `DEPENDENT_`
+(such as `DEPENDENT_MEDICAL_RECORD_REMINDER`), the title starting with the patient's name and in the guardian's
+language, and the same visit link and send time. The copies offer no analysis and are not editable reminders,
+and an edit of the recommendation cancels them with the patient's own. When sh-user-service cannot answer, the
+patient's notification still goes out, without copies.
+
 The listeners retry database failures with exponential backoff; invalid messages move to the corresponding `.dlq`.
 
 ## Running

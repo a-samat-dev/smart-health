@@ -24,6 +24,7 @@ import org.springframework.web.client.RestClient;
 public class UserClient {
 
     public static final String ADMIN_CANNOT_CREATE_CLINICS = "Administrators cannot create clinics";
+    public static final String MINOR_CANNOT_CREATE_CLINICS = "Patients under 18 and dependents cannot create clinics";
 
     private static final String SERVICE_NAME = "user-service";
 
@@ -51,6 +52,9 @@ public class UserClient {
                     // predates the role.
                     if (failure instanceof HttpClientErrorException.Conflict) {
                         throw new ForbiddenException(ADMIN_CANNOT_CREATE_CLINICS);
+                    }
+                    if (failure instanceof HttpClientErrorException.Forbidden) {
+                        throw new ForbiddenException(MINOR_CANNOT_CREATE_CLINICS);
                     }
                     log.warn("Call to {} failed: {}", SERVICE_NAME, failure.toString());
                     throw new ServiceUnavailableException("User service");

@@ -6,6 +6,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -13,14 +14,14 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * Stands in for sh-appointment-service: answers with the appointments a test adds, only to their doctor and
- * patient like the real service, and can be told to fail.
+ * Stands in for sh-appointment-service: answers with the appointments a test adds, only to their doctor, patient
+ * and the patient's guardians like the real service, and can be told to fail.
  */
 public final class AppointmentServiceStub {
 
     private static final String APPOINTMENTS_PATH = "/api/v1/appointments/";
 
-    private record Appointment(UUID doctorId, UUID clientId, String json) {
+    private record Appointment(UUID doctorId, UUID clientId, String json, Set<String> guardians) {
     }
 
     private final HttpServer server;
@@ -50,7 +51,8 @@ public final class AppointmentServiceStub {
             respond(exchange, 500, "{\"status\": 500}");
         } else if (appointment == null) {
             respond(exchange, 404, "{\"status\": 404}");
-        } else if (!appointment.doctorId().toString().equals(userId) && !appointment.clientId().toString().equals(userId)) {
+        } else if (!appointment.doctorId().toString().equals(userId) && !appointment.clientId().toString().equals(userId)
+                && !appointment.guardians().contains(userId)) {
             respond(exchange, 403, "{\"status\": 403}");
         } else {
             respond(exchange, 200, appointment.json());
@@ -74,8 +76,13 @@ public final class AppointmentServiceStub {
                   "clientName": "Dana Omarova", "specializationId": 1, "specializationName": "Cardiologist",
                   "startTime": "%s", "endTime": "%s", "notes": null
                 }
-                """.formatted(id, doctorId, clientId, startTime, startTime.plusSeconds(1800))));
+                """.formatted(id, doctorId, clientId, startTime, startTime.plusSeconds(1800)), ConcurrentHashMap.newKeySet()));
         return id;
+    }
+
+    /** Lets a guardian of the appointment's patient see it, as sh-appointment-service does. */
+    public void addGuardian(UUID appointmentId, UUID guardianId) {
+        appointments.get(APPOINTMENTS_PATH + appointmentId).guardians().add(guardianId.toString());
     }
 
     public void setFailing(boolean failing) {

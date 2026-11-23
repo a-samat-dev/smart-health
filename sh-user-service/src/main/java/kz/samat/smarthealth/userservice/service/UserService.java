@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.userservice.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +22,7 @@ import kz.samat.smarthealth.userservice.model.entity.Role;
 import kz.samat.smarthealth.userservice.model.entity.User;
 import kz.samat.smarthealth.userservice.model.entity.UserType;
 import kz.samat.smarthealth.userservice.repository.UserRepository;
+import kz.samat.smarthealth.userservice.util.AgeUtils;
 import kz.samat.smarthealth.userservice.util.EmailUtils;
 import kz.samat.smarthealth.userservice.util.ImageUtils;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +43,7 @@ public class UserService {
     private final ModelMapper modelMapper;
     private final ProfilePictureStorageService profilePictureStorageService;
     private final AdminProperties adminProperties;
+    private final GuardianshipService guardianshipService;
 
     /** Signs the user up as a patient, or as an administrator when their email is configured as one. */
     @Transactional
@@ -67,6 +70,11 @@ public class UserService {
     @Transactional
     public UserResponse updateUser(UUID id, CurrentUser currentUser, UpdateUserRequest request) {
         User user = findManagedUser(id, currentUser);
+        // Otherwise a dependent could make themselves an adult and book without their guardians.
+        if (!Objects.equals(user.getDateOfBirth(), request.getDateOfBirth()) && !currentUser.isAdmin()
+                && guardianshipService.isDependent(id)) {
+            throw new ForbiddenException("Dependents cannot change their date of birth");
+        }
         modelMapper.map(request, user);
         // Flushing sets updatedAt before the response is built.
         return toResponse(userRepository.saveAndFlush(user));
@@ -86,6 +94,13 @@ public class UserService {
         return toResponse(findUser(id));
     }
 
+    /** For other services: the dependent's accepted guardians, who act for them. */
+    @Transactional(readOnly = true)
+    public List<UserResponse> getGuardians(UUID dependentId) {
+        findUser(dependentId);
+        return userRepository.findGuardians(dependentId).stream().map(this::toResponse).toList();
+    }
+
     /** For sh-doctor-service, which makes a user a doctor once their doctor profile is saved. */
     @Transactional
     public UserResponse updateType(UUID id, UserType type) {
@@ -95,12 +110,17 @@ public class UserService {
     /**
      * For other services, such as sh-clinic-service, which makes a user a clinic admin. Adding a role twice is
      * fine, and so is adding PATIENT to a doctor, who is one already; an administrator holds no other role.
+     * Patients under 18 and dependents cannot become doctors or clinic admins.
      */
     @Transactional
     public UserResponse addRole(UUID id, Role role) {
         User user = findUser(id);
         if (!user.getRoles().contains(role) && !canAdd(user, role)) {
             throw new RoleConflictException();
+        }
+        if ((role == Role.DOCTOR || role == Role.CLINIC_ADMIN) && !user.getRoles().contains(role)
+                && (AgeUtils.isMinor(user.getDateOfBirth()) || guardianshipService.isDependent(id))) {
+            throw new ForbiddenException("Patients under 18 and dependents cannot become doctors or clinic admins");
         }
         user.getRoles().add(role);
         keepPatientRole(user);
@@ -180,6 +200,7 @@ public class UserService {
 
     private UserResponse toResponse(User user) {
         UserResponse response = modelMapper.map(user, UserResponse.class);
+        response.setMinor(AgeUtils.isMinor(user.getDateOfBirth()));
         response.setHasProfilePicture(user.getProfilePictureType() != null);
         response.setType(user.getRoles().contains(Role.DOCTOR) ? UserType.DOCTOR : UserType.CLIENT);
         response.setRoles(user.getRoles().stream().sorted().toList());

@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
 import { clinicApi } from '../api/clinicApi';
 import { doctorApi } from '../api/doctorApi';
+import { guardianshipApi } from '../api/guardianshipApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { useAuth } from '../auth/AuthContext';
 import ErrorMessage from '../components/ErrorMessage';
 import TimeGrid from '../components/TimeGrid';
 import {
@@ -11,11 +13,13 @@ import {
   startOfWeek, toDateKey,
 } from '../utils/dates';
 import { doctorPath } from '../utils/doctors';
+import { acceptedDependents, fullName } from '../utils/guardianships';
 import { t } from '../i18n';
 
 /**
  * A doctor's week of slots at one place, to book one: their own practice, or a clinic they work at
  * (?clinic={id} picks it). With ?appointment={id} it moves that appointment to another slot at the same place.
+ * Guardians book for themselves or a dependent (?patient={id} picks one); patients under 18 cannot book.
  */
 export default function BookingPage() {
   const { doctorId } = useParams();
@@ -25,6 +29,9 @@ export default function BookingPage() {
   const [clinics, setClinics] = useState([]);
   const navigate = useNavigate();
   const isOwnSchedule = doctorId === tokenStorage.getUserId();
+  const { isMinor } = useAuth();
+  const [dependents, setDependents] = useState([]);
+  const [patientId, setPatientId] = useState(searchParams.get('patient') ?? '');
 
   const [doctor, setDoctor] = useState(null);
   const [appointment, setAppointment] = useState(null);
@@ -70,6 +77,18 @@ export default function BookingPage() {
     };
   }, [doctorId]);
 
+  // A guardian can book for the dependents they act for.
+  useEffect(() => {
+    if (rescheduleId || isMinor) return undefined;
+    let current = true;
+    guardianshipApi.getGuardianships()
+      .then((loaded) => current && setDependents(acceptedDependents(loaded, tokenStorage.getUserId())))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [rescheduleId, isMinor]);
+
   // On narrow screens the panel is under the calendar, out of sight of the slot that was picked.
   useEffect(() => {
     if (selected) {
@@ -97,9 +116,13 @@ export default function BookingPage() {
       const changes = { startTime: selected.startTime, notes: notes.trim() || null };
       const saved = appointment
         ? await appointmentApi.updateAppointment(appointment.id, changes)
-        : await appointmentApi.createAppointment({ ...changes, doctorId, clinicId, specializationId: Number(specializationId) });
+        : await appointmentApi.createAppointment({
+          ...changes, doctorId, clinicId, specializationId: Number(specializationId), patientId: patientId || undefined,
+        });
       const start = new Date(saved.startTime);
-      navigate(`/appointments?view=week&date=${toDateKey(start)}`, {
+      // A dependent's appointment is in their calendar, not the guardian's own.
+      const forDependent = saved.clientId !== tokenStorage.getUserId();
+      navigate(`/appointments?view=week&date=${toDateKey(start)}${forDependent ? `&patient=${saved.clientId}` : ''}`, {
         state: {
           message: t(`${appointment ? 'Moved to' : 'Booked for'} {date}, {time}, with Dr. {name}${saved.clinicName ? ' at {clinic}' : ''}.`, {
             date: formatLongDate(start), time: formatTimeRange(start, new Date(saved.endTime)), name: saved.doctorName,
@@ -224,6 +247,12 @@ export default function BookingPage() {
         <aside className="booking-panel" ref={panelRef}>
           {isOwnSchedule ? (
             <p className="hint hint-flush">{t('This is your own schedule. Patients book these slots.')}</p>
+          ) : isMinor && !appointment ? (
+            <>
+              <h2>{t('Ask your guardian to book')}</h2>
+              <p className="hint hint-flush">{t('Patients under 18 cannot book appointments themselves. A guardian books for you.')}</p>
+              <Link to="/guardians" className="button button-secondary">{t('My guardians')}</Link>
+            </>
           ) : !selected ? (
             <>
               <h2>{t('Choose a time')}</h2>
@@ -238,6 +267,17 @@ export default function BookingPage() {
                 {clinic ? clinic.clinicName : t('Own practice')} · {place.address.street} {place.address.houseNumber},{' '}
                 {place.address.city}
               </p>
+              {dependents.length > 0 && (
+                <label className="field">
+                  <span className="field-label">{t('Patient')}</span>
+                  <select className="field-input" value={patientId} onChange={(event) => setPatientId(event.target.value)}>
+                    <option value="">{t('Myself')}</option>
+                    {dependents.map((dependent) => (
+                      <option key={dependent.id} value={dependent.id}>{fullName(dependent)}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {appointment ? (
                 <p className="hint hint-flush">{t(appointment.specializationName)}</p>
               ) : doctor.specializations.length > 1 ? (

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../api/appointment_api.dart';
+import '../auth/current_user.dart';
 import '../models/appointment.dart';
 import '../utils/appointments.dart';
 import '../utils/dates.dart';
@@ -96,6 +97,8 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
                     )
                   : Text(appointment.clientName)
             ),
+            // A guardian sees which dependent.
+            if (appointment.isForDependent(userId)) (t('Patient'), Text(appointment.clientName)),
             (t('Notes'), appointment.notes == null ? EmptyValue(t('None')) : Text(appointment.notes!)),
             (t('Booked'), Text(DateFormat.yMMMd().add_jm().format(appointment.createdAt))),
           ]),
@@ -110,11 +113,14 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
           if (isAhead && !asPatient) Hint(t('You can fill in the medical record once the visit has started.')),
           if (isAhead && !_confirming) ...[
             const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () => _leaveTo('/doctors/${appointment.doctorId}/book?appointment=${appointment.id}'),
-              child: Text(t('Reschedule')),
-            ),
-            const SizedBox(height: 8),
+            // Patients under 18 only cancel; their guardian reschedules.
+            if (!(CurrentUser.instance.isMinor && appointment.clientId == userId)) ...[
+              FilledButton(
+                onPressed: () => _leaveTo('/doctors/${appointment.doctorId}/book?appointment=${appointment.id}'),
+                child: Text(t('Reschedule')),
+              ),
+              const SizedBox(height: 8),
+            ],
             OutlinedButton(onPressed: () => setState(() => _confirming = true), child: Text(t('Cancel appointment'))),
           ],
           if (isAhead && _confirming)

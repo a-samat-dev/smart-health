@@ -26,7 +26,8 @@ public final class TestUsers {
 
     public static String newUserJson(String email, String password) {
         return """
-                {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova"}
+                {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova",
+                 "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1990-05-17"}
                 """.formatted(email, password);
     }
 

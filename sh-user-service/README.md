@@ -11,9 +11,9 @@ gateway) or http://localhost:8081/swagger-ui.html.
 
 | Method | Path                           | Access token | What it does                                         | Success |
 |--------|--------------------------------|--------------|------------------------------------------------------|---------|
-| POST   | `/api/v1/users`                | no           | Signs up: creates the account; `Location` points to it | 201   |
+| POST   | `/api/v1/users`                | no           | Signs up: creates the account, with the phone number and date of birth, both required; `Location` points to it | 201 |
 | GET    | `/api/v1/users/{id}`           | yes          | Your profile, or anyone's for an administrator       | 200     |
-| PUT    | `/api/v1/users/{id}`           | yes          | Replaces the editable profile fields; a field left out is cleared | 200 |
+| PUT    | `/api/v1/users/{id}`           | yes          | Replaces the editable profile fields; the phone number and date of birth are required | 200 |
 | DELETE | `/api/v1/users/{id}`           | yes          | Deletes the account, its sessions and its picture    | 204     |
 | PUT    | `/api/v1/users/{id}/profile-picture` | yes    | Sets the picture: multipart, a JPEG, PNG or WebP of at most 5 MB in the `file` part | 200 |
 | GET    | `/api/v1/users/{id}/profile-picture` | yes    | Any user's picture, for anyone signed in             | 200     |
@@ -21,6 +21,11 @@ gateway) or http://localhost:8081/swagger-ui.html.
 | POST   | `/api/v1/sessions`             | no           | Signs in with email and password; `Location` points to the new session | 201 |
 | POST   | `/api/v1/sessions/{id}/tokens` | no           | Refreshes the session's tokens with its refresh token | 200    |
 | DELETE | `/api/v1/sessions/{id}`        | yes          | Signs out of the session                             | 204     |
+| GET    | `/api/v1/guardian-candidates?query=` | yes    | For patients under 18: adults with this exact email, or whose name starts with the query (3 characters or more); at most 20 | 200 |
+| POST   | `/api/v1/guardianships`        | yes          | A patient under 18 asks an adult, `{"guardianId": ...}`, to be their guardian | 201 |
+| GET    | `/api/v1/guardianships`        | yes          | Your guardians and dependents, requests not answered yet included | 200 |
+| PATCH  | `/api/v1/guardianships/{id}`   | yes          | The guardian accepts, `{"status": "ACCEPTED"}`        | 200     |
+| DELETE | `/api/v1/guardianships/{id}`   | yes          | The guardian declines or ends it; the dependent withdraws a request not answered yet | 204 |
 
 Users reach their own account and end their own sessions. Administrators (the `ADMIN` role in `X-User-Roles`)
 manage everyone's account: they can read, change and delete it, and set or remove its picture. Signing in
@@ -47,6 +52,27 @@ account that is a doctor or a clinic admin is skipped at startup, with a warning
 has `type`, `DOCTOR` for doctors and `CLIENT` for everyone else, for clients that read it. Access tokens carry
 the roles in a `roles` claim.
 
+### Phone number and date of birth
+
+Signing up and saving the profile both require a phone number and a date of birth, which tells whether the
+patient is under 18. The columns stay nullable, so accounts made before they were required keep working; the
+apps ask those users to add both, and their next profile save must include them.
+
+### Patients under 18 and their guardians
+
+The profile has `minor`: true when the date of birth says the user is under 18 (false for an older account
+without one).
+Such a patient cannot book or reschedule appointments, nor become a doctor or a clinic admin. They find an adult
+and ask them to be their guardian; once the adult accepts, the adult is the guardian and the patient their
+dependent. A guardian books the dependent's appointments, sees their medical history and gets a copy of their
+medical record notifications; the dependent sees their own history and notifications and can cancel their own
+appointments. Only the guardian can end a guardianship. A dependent has at most 2 guardians, requests included,
+and a guardian at most 10 dependents; going past either is 409. A dependent cannot change their date of birth,
+and nor can anyone with a guardian become a doctor or clinic admin (403).
+
+The other person is told about a new request, an accepted one and an ended guardianship through
+sh-notification-service, best effort: a request still succeeds while that service is down.
+
 ### Internal endpoints
 
 Other services call these directly. The gateway refuses `/user-service/internal/**`, so clients cannot
@@ -58,6 +84,7 @@ reach them, and they are left out of Swagger.
 | PUT    | `/internal/v1/users/{id}/type` | sh-doctor-service             | Sets the type, as `{"type": "DOCTOR"}`, which gives the `DOCTOR` role | 200 |
 | POST   | `/internal/v1/users/{id}/roles` | sh-clinic-service            | Adds a role, as `{"role": "CLINIC_ADMIN"}`; adding one the user has changes nothing; 409 when it would make an administrator anything else | 200 |
 | DELETE | `/internal/v1/users/{id}/roles/{role}` | –                     | Removes a role; a user left without `DOCTOR` or `ADMIN` is a `PATIENT` again | 200 |
+| GET    | `/internal/v1/users/{id}/guardians` | sh-appointment-service, sh-notification-service | The user's accepted guardians; empty for anyone who is not a dependent | 200 |
 
 Errors have one shape: `{"timestamp", "status", "error", "message", "path", "details"}`, where `details`
 lists rejected fields. The statuses:
@@ -66,9 +93,9 @@ lists rejected fields. The statuses:
 |--------|-------------------------------------------------------------------------------|
 | 400    | Invalid input, or a profile picture that is not a JPEG, PNG or WebP image                                                                |
 | 401    | Wrong email or password, an invalid or expired refresh token, or no `X-User-Id` |
-| 403    | Another user's account, unless you are an administrator, or another user's session |
+| 403    | Another user's account, unless you are an administrator, or another user's session; a guardianship you are not part of; making a patient under 18 or a dependent a doctor or clinic admin |
 | 404    | A user, session or profile picture that does not exist                                         |
-| 409    | An email that is already taken, or a role an administrator cannot combine with |
+| 409    | An email that is already taken, a role an administrator cannot combine with, asking the same guardian twice, or going past 2 guardians or 10 dependents |
 
 ## Sessions and tokens
 
@@ -126,6 +153,7 @@ mvn spring-boot:run
 | `JWT_PRIVATE_KEY_LOCATION`                                 | empty: a temporary key is generated (see above) |
 | `ADMIN_EMAILS`                                             | empty; comma-separated emails of the platform administrators |
 | `GATEWAY_URL`                                              | `http://localhost:8080`, the server Swagger UI sends requests to |
+| `NOTIFICATION_SERVICE_URL`                                 | `http://localhost:8087`, told about guardian requests |
 
 ## Tracing
 

@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../models/session.dart';
 import 'api_client.dart';
 
@@ -9,10 +11,19 @@ class AuthApi {
     required String password,
     required String firstName,
     required String lastName,
+    required String phoneNumber,
+    required DateTime dateOfBirth,
     required String language,
   }) =>
-      _client.publicRequest('POST', '/user-service/api/v1/users',
-          body: {'email': email, 'password': password, 'firstName': firstName, 'lastName': lastName, 'language': language});
+      _client.publicRequest('POST', '/user-service/api/v1/users', body: {
+        'email': email,
+        'password': password,
+        'firstName': firstName,
+        'lastName': lastName,
+        'phoneNumber': phoneNumber,
+        'dateOfBirth': DateFormat('yyyy-MM-dd').format(dateOfBirth),
+        'language': language,
+      });
 
   static Future<Session> createSession(String email, String password) async => Session.fromJson(
       await _client.publicRequest('POST', '/user-service/api/v1/sessions', body: {'email': email, 'password': password}));

@@ -54,7 +54,8 @@ public class MedicalRecordController {
 
     @GetMapping
     @Operation(summary = "Get a visit's medical record",
-            description = "For the visit's patient and doctor; others get 403. 404 until the doctor writes something.")
+            description = "For the visit's patient, the patient's guardians and the doctor; others get 403. 404 "
+                    + "until the doctor writes something.")
     public MedicalRecordResponse getMedicalRecord(@PathVariable UUID appointmentId,
                                                   @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId) {
         return medicalRecordService.getMedicalRecord(appointmentId, currentUserId);

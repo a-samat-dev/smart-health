@@ -35,6 +35,10 @@ admin:
   # Comma-separated sign-up emails of the platform's administrators, such as admin@example.com.
   emails: ${ADMIN_EMAILS:}
 
+services:
+  # Told about guardian requests, so the other person sees them in their notifications.
+  notification-service: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+
 minio:
   url: ${MINIO_URL:http://localhost:9000}
   # MinIO's default credentials, for a local MinIO only.

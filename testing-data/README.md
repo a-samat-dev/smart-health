@@ -29,7 +29,7 @@ sh-doctor-service answers 503.
 
 | What            | How many  | Details                                                                    |
 |-----------------|-----------|----------------------------------------------------------------------------|
-| Test users      | 1,000,000 | `test-{n}@test.com`, first and last name `test-{n}`, for n from 1 to 1,000,000; doctors and patients only; random phone numbers and birthdays |
+| Test users      | 1,000,000 | `test-{n}@test.com`, first and last name `test-{n}`, for n from 1 to 1,000,000; doctors and patients only; random phone numbers and birthdays, all of them adults |
 | Doctors         | 9,900     | `test-1` to `test-9900`, with the `DOCTOR` role, active                    |
 | Patients        | 990,100   | `test-9901` to `test-1000000`, with the `PATIENT` role: 100 for every doctor |
 | Clinic admins   | 500       | `test-9901` to `test-10400`, among the patients: `test-{9900 + c}` also has `CLINIC_ADMIN` and runs Test Clinic c |

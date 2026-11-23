@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
+import { useAuth } from '../auth/AuthContext';
 import { formatDateTime, formatLongDate, formatTimeRange } from '../utils/dates';
 import { otherParty } from '../utils/appointments';
 import { doctorPath } from '../utils/doctors';
@@ -13,6 +14,7 @@ import { t } from '../i18n';
  * medical record once it has started.
  */
 export default function AppointmentDialog({ appointment, userId, onClose, onCancelled }) {
+  const { isMinor } = useAuth();
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState(null);
@@ -52,12 +54,19 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
                 ? <Link to={`/clinics/${appointment.clinicId}`}>{appointment.clinicName}</Link>
                 : t("The doctor's own practice")}
             </dd>
-            <dt>{appointment.clientId === userId ? t('Doctor') : t('Patient')}</dt>
-            <dd>
-              {appointment.clientId === userId
-                ? <Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link>
-                : appointment.clientName}
-            </dd>
+            {appointment.doctorId !== userId && (
+              <>
+                <dt>{t('Doctor')}</dt>
+                <dd><Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link></dd>
+              </>
+            )}
+            {/* The doctor sees who comes; a guardian sees which dependent. */}
+            {appointment.clientId !== userId && (
+              <>
+                <dt>{t('Patient')}</dt>
+                <dd>{appointment.clientName}</dd>
+              </>
+            )}
             <dt>{t('Notes')}</dt>
             <dd>{appointment.notes ?? <span className="empty">{t('None')}</span>}</dd>
             <dt>{t('Booked')}</dt>
@@ -79,9 +88,12 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
           )}
           {isAhead && !confirming && (
             <div className="actions">
-              <Link to={`/doctors/${appointment.doctorId}/book?appointment=${appointment.id}`} className="button">
-                {t('Reschedule')}
-              </Link>
+              {/* Patients under 18 only cancel; their guardian reschedules. */}
+              {!(isMinor && appointment.clientId === userId) && (
+                <Link to={`/doctors/${appointment.doctorId}/book?appointment=${appointment.id}`} className="button">
+                  {t('Reschedule')}
+                </Link>
+              )}
               <button type="button" className="button button-danger" onClick={() => setConfirming(true)}>
                 {t('Cancel appointment')}
               </button>

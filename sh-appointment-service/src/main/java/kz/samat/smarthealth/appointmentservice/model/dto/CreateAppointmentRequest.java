@@ -10,6 +10,9 @@ import lombok.Data;
 @Data
 public class CreateAppointmentRequest {
 
+    /** A dependent of yours to book for, who is the appointment's patient; leave out to book for yourself. */
+    private UUID patientId;
+
     /** The doctor's user id. */
     @NotNull
     private UUID doctorId;

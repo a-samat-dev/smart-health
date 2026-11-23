@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.appointmentservice.model.dto;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -19,6 +20,9 @@ public class AppointmentFilter {
     @Max(100)
     @Schema(description = "How many appointments a page has", defaultValue = "20")
     private int size = 20;
+
+    @Schema(description = "Only the appointments of this patient: yourself, or a dependent of yours")
+    private UUID patientId;
 
     @Schema(description = "Only appointments whose specialization contains this text, ignoring case", example = "cardio")
     private String specialization;

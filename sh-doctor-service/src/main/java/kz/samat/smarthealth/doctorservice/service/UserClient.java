@@ -27,6 +27,7 @@ import org.springframework.web.client.RestClient;
 public class UserClient {
 
     public static final String ADMIN_CANNOT_REGISTER = "Administrators cannot register as doctors";
+    public static final String MINOR_CANNOT_REGISTER = "Patients under 18 and dependents cannot register as doctors";
 
     private static final String SERVICE_NAME = "user-service";
     private static final String USERS_PATH = "/internal/v1/users/{id}";
@@ -63,6 +64,9 @@ public class UserClient {
             // sh-user-service refuses to make an administrator a doctor, such as one whose token predates the role.
             if (failure instanceof HttpClientErrorException.Conflict) {
                 throw new ForbiddenException(ADMIN_CANNOT_REGISTER);
+            }
+            if (failure instanceof HttpClientErrorException.Forbidden) {
+                throw new ForbiddenException(MINOR_CANNOT_REGISTER);
             }
             log.warn("Call to {} failed: {}", SERVICE_NAME, failure.toString());
             throw new ServiceUnavailableException("User service");

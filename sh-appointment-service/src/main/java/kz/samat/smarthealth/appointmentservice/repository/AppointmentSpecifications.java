@@ -20,6 +20,11 @@ public final class AppointmentSpecifications {
         return (root, query, cb) -> cb.or(cb.equal(root.get("clientId"), userId), cb.equal(root.get("doctorId"), userId));
     }
 
+    /** Appointments the user has as the patient. */
+    public static Specification<Appointment> hasClient(UUID clientId) {
+        return (root, query, cb) -> cb.equal(root.get("clientId"), clientId);
+    }
+
     public static Specification<Appointment> specializationContains(String text) {
         String escaped = text.toLowerCase(Locale.ROOT)
                 .replace("\\", "\\\\")

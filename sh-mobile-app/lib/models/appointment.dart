@@ -1,6 +1,6 @@
 import '../i18n/language.dart';
 
-/// An appointment, which the signed-in user has as its patient or as its doctor.
+/// An appointment, which the signed-in user has as its patient, its patient's guardian or its doctor.
 class Appointment {
   const Appointment({
     required this.id,
@@ -47,9 +47,13 @@ class Appointment {
   final String? notes;
   final DateTime createdAt;
 
-  bool isPatient(String? userId) => clientId == userId;
+  /// Whether the user sees it from the patient's side: as its patient or their guardian, not as its doctor.
+  bool isPatient(String? userId) => doctorId != userId;
 
-  /// The other person: the doctor for its patient, the patient for its doctor.
+  /// Whether a guardian looks at their dependent's appointment.
+  bool isForDependent(String? userId) => clientId != userId && doctorId != userId;
+
+  /// The other person: the doctor for its patient and their guardians, the patient for its doctor.
   String otherParty(String? userId) => isPatient(userId) ? t('Dr. {name}', {'name': doctorName}) : clientName;
 
   bool get hasStarted => !startTime.isAfter(DateTime.now());

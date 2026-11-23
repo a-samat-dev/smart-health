@@ -77,11 +77,14 @@ FROM seed_counts,
      generate_series(1, users) AS n;
 
 -- The one administrator, with an id of its own after 0002 and the ADMIN role alone.
-INSERT INTO user_service.users (id, email, password_hash, first_name, last_name, created_at, updated_at)
+-- Every account has a phone number and a date of birth, which sign-up requires.
+INSERT INTO user_service.users (id, email, password_hash, first_name, last_name, phone_number, date_of_birth,
+                                created_at, updated_at)
 VALUES ('00000000-0000-0000-0002-000000000001', 'admin@test.com',
         -- Test1111!, hashed with BCrypt.
         '$2a$10$NGtlBBAaYJB.cbv4JYvT5uvOCd6lYK4lAg4KQ/brChNw/zipKhO/e',
-        'admin', 'admin', now() - INTERVAL '700 days', now() - INTERVAL '700 days');
+        'admin', 'admin', pg_temp.random_phone(), DATE '1985-01-01', now() - INTERVAL '700 days',
+        now() - INTERVAL '700 days');
 
 INSERT INTO user_service.user_roles (user_id, role)
 VALUES ('00000000-0000-0000-0002-000000000001', 'ADMIN');
@@ -99,8 +102,7 @@ SELECT id,
        '$2a$10$NGtlBBAaYJB.cbv4JYvT5uvOCd6lYK4lAg4KQ/brChNw/zipKhO/e',
        name,
        name,
-       -- Most users gave a phone number.
-       CASE WHEN random() < 0.8 THEN pg_temp.random_phone() END,
+       pg_temp.random_phone(),
        DATE '1950-01-01' + (random() * (DATE '2006-12-31' - DATE '1950-01-01'))::INT,
        joined,
        joined

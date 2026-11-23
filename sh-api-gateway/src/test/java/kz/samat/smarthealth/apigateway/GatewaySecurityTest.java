@@ -190,6 +190,19 @@ class GatewaySecurityTest {
         assertThat(userService.requests()).isEmpty();
     }
 
+    /** Accepting a guardian request is a PATCH. */
+    @Test
+    void allowsPatchFromTheWebApp() throws Exception {
+        HttpResponse<String> response = send(request("/user-service/api/v1/guardianships/" + UUID.randomUUID())
+                .method("OPTIONS", BodyPublishers.noBody())
+                .header("Origin", WEB_APP_ORIGIN)
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "authorization,content-type"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Methods").orElse("")).contains("PATCH");
+    }
+
     @Test
     void refusesCorsRequestsFromOtherOrigins() throws Exception {
         HttpResponse<String> response = send(post("/api/v1/sessions").header("Origin", "https://evil.example"));

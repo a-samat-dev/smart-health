@@ -53,6 +53,8 @@ export function AuthProvider({ children }) {
     hasRole: (role) => Boolean(profile?.roles?.includes(role)),
     // Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
     isPatient: Boolean(profile?.roles?.some((role) => role === 'PATIENT' || role === 'DOCTOR')),
+    // Under 18: books, and becomes a doctor or a clinic admin, through nobody; a guardian books for them.
+    isMinor: Boolean(profile?.minor),
 
     // Creates the account, then signs in with it.
     signUp: async (account) => {

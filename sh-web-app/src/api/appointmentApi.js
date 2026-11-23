@@ -15,8 +15,8 @@ export const appointmentApi = {
 
   /**
    * One page of the user's appointments. Filters: cursor (nextCursor of the previous page), size,
-   * specialization (text), from and to (Dates the appointments start between), and sort, such as
-   * "startTime,asc".
+   * specialization (text), from and to (Dates the appointments start between), patientId (only that patient's:
+   * yours or a dependent's), and sort, such as "startTime,asc".
    */
   getAppointments: ({ from, to, ...filters } = {}) =>
     authRequest(withQuery('/appointment-service/api/v1/appointments', {
@@ -25,12 +25,15 @@ export const appointmentApi = {
       to: to?.toISOString(),
     })),
 
-  /** Every appointment that starts between two Dates, earliest first, for the calendar views. */
-  async getAllAppointments(from, to) {
+  /**
+   * Every appointment that starts between two Dates, earliest first, for the calendar views; only those of one
+   * patient, such as a dependent, with patientId.
+   */
+  async getAllAppointments(from, to, patientId) {
     const appointments = [];
     let cursor;
     do {
-      const page = await appointmentApi.getAppointments({ from, to, cursor, size: MAX_PAGE_SIZE, sort: 'startTime,asc' });
+      const page = await appointmentApi.getAppointments({ from, to, patientId, cursor, size: MAX_PAGE_SIZE, sort: 'startTime,asc' });
       appointments.push(...page.items);
       cursor = page.nextCursor;
     } while (cursor);

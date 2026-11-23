@@ -39,7 +39,10 @@ public class AppointmentClient {
         this.retryTemplate = retryTemplate;
     }
 
-    /** Asks on the user's behalf, so sh-appointment-service applies its own rule: only the visit's two people. */
+    /**
+     * Asks on the user's behalf, so sh-appointment-service applies its own rule: only the visit's two people and
+     * the patient's guardians.
+     */
     public AppointmentDto getAppointment(UUID id, UUID userId) {
         return circuitBreaker.run(
                 () -> retryTemplate.invoke(() -> restClient.get()

@@ -1,6 +1,9 @@
 package kz.samat.smarthealth.notificationservice.service;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import kz.samat.smarthealth.notificationservice.config.ServicesProperties;
@@ -14,7 +17,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Calls sh-user-service's internal endpoints directly, not through the gateway, with the same retries and
- * circuit breaker as {@link AppointmentClient}.
+ * circuit breaker as {@link AppointmentClient}. A notification is never lost over what it cannot say: when
+ * sh-user-service cannot answer, these fall back to defaults.
  */
 @Slf4j
 @Component
@@ -34,22 +38,40 @@ public class UserClient {
         this.retryTemplate = retryTemplate;
     }
 
-    /**
-     * The language the user reads their notifications in. Russian, the default, when sh-user-service cannot say, so a
-     * notification is never lost over its language.
-     */
+    /** The language the user reads their notifications in; Russian, the default, when sh-user-service cannot say. */
     public Locale getLocale(UUID userId) {
+        return getUser(userId).map(UserDto::locale).orElse(DEFAULT_LOCALE);
+    }
+
+    /** The user, or empty when sh-user-service cannot say. */
+    public Optional<UserDto> getUser(UUID userId) {
+        return circuitBreaker.run(
+                () -> Optional.ofNullable(retryTemplate.invoke(() -> restClient.get()
+                        .uri("/internal/v1/users/{id}", userId)
+                        .retrieve()
+                        .body(UserDto.class))),
+                failure -> {
+                    log.warn("Call to {} failed: {}", SERVICE_NAME, failure.toString());
+                    return Optional.empty();
+                });
+    }
+
+    /**
+     * The dependent's guardians, who get a copy of their medical record notifications. None when sh-user-service
+     * cannot say: the dependent's own notification still goes out.
+     */
+    public List<UserDto> getGuardians(UUID dependentId) {
         return circuitBreaker.run(
                 () -> {
-                    UserDto user = retryTemplate.invoke(() -> restClient.get()
-                            .uri("/internal/v1/users/{id}", userId)
+                    UserDto[] guardians = retryTemplate.invoke(() -> restClient.get()
+                            .uri("/internal/v1/users/{id}/guardians", dependentId)
                             .retrieve()
-                            .body(UserDto.class));
-                    return user == null || user.language() == null ? DEFAULT_LOCALE : Locale.forLanguageTag(user.language());
+                            .body(UserDto[].class));
+                    return guardians == null ? List.<UserDto>of() : Arrays.asList(guardians);
                 },
                 failure -> {
-                    log.warn("Call to {} failed, writing in Russian: {}", SERVICE_NAME, failure.toString());
-                    return DEFAULT_LOCALE;
+                    log.warn("Call to {} failed, no guardian gets a copy: {}", SERVICE_NAME, failure.toString());
+                    return List.of();
                 });
     }
 }

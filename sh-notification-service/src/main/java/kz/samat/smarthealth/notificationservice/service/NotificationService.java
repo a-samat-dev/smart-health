@@ -1,8 +1,10 @@
 package kz.samat.smarthealth.notificationservice.service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.notificationservice.exception.ForbiddenException;
@@ -12,6 +14,7 @@ import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordAnalyzedM
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordSavedMessage;
 import kz.samat.smarthealth.notificationservice.model.dto.NotificationPageResponse;
 import kz.samat.smarthealth.notificationservice.model.dto.NotificationResponse;
+import kz.samat.smarthealth.notificationservice.model.dto.UserDto;
 import kz.samat.smarthealth.notificationservice.model.entity.Notification;
 import kz.samat.smarthealth.notificationservice.repository.NotificationRepository;
 import kz.samat.smarthealth.notificationservice.repository.MedicalRecordNotificationStateRepository;
@@ -36,7 +39,13 @@ public class NotificationService {
 
     static final String MEDICAL_RECORD_ANALYZED = "MEDICAL_RECORD_ANALYZED";
 
-    /** The length of the notifications.message column. */
+    /** A guardian's copy of a dependent's notification has the dependent's type with this in front. */
+    static final String DEPENDENT_PREFIX = "DEPENDENT_";
+
+    private static final String REMINDER = "MEDICAL_RECORD_REMINDER";
+
+    /** The lengths of the notifications.title and notifications.message columns. */
+    private static final int MAX_TITLE_LENGTH = 200;
     private static final int MAX_MESSAGE_LENGTH = 1000;
 
     private final NotificationRepository notificationRepository;
@@ -65,10 +74,16 @@ public class NotificationService {
         // Clearing a recommendation cancels its reminders but offers nothing to analyze.
         if (record.recommendation() == null || record.recommendation().isBlank()) return;
         Locale locale = userClient.getLocale(record.clientId());
+        Instant now = Instant.now();
         schedule(record.clientId(), record.id(), MEDICAL_RECORD_SAVED,
                 text("notification.medical-record-saved.title", locale),
                 text("notification.medical-record-saved.message", locale),
-                record.appointmentId(), Instant.now());
+                record.appointmentId(), now);
+        Guardians guardians = guardians(record.clientId());
+        scheduleForGuardians(guardians, record.id(), MEDICAL_RECORD_SAVED, "notification.medical-record-saved.title",
+                guardianLocale -> text("notification.dependent.medical-record-saved.message", guardianLocale,
+                        guardians.dependentName()),
+                record.appointmentId(), now, "UTC");
     }
 
     /** Stores the analysis notification and its future reminders, once per request. */
@@ -87,28 +102,64 @@ public class NotificationService {
         state.setAnalysisRequestedAt(analysis.requestedAt());
         Instant now = Instant.now();
         notificationRepository.cancelPending(analysis.medicalRecordId(), now);
-        String text = analysis.recommendation().strip();
+        String text = truncate(analysis.recommendation().strip(), MAX_MESSAGE_LENGTH);
         Locale locale = userClient.getLocale(analysis.clientId());
         schedule(analysis.clientId(), analysis.medicalRecordId(), MEDICAL_RECORD_ANALYZED,
-                text("notification.medical-record-analyzed.title", locale),
-                text.length() <= MAX_MESSAGE_LENGTH ? text : text.substring(0, MAX_MESSAGE_LENGTH - 1) + "…",
-                analysis.appointmentId(), now);
+                text("notification.medical-record-analyzed.title", locale), text, analysis.appointmentId(), now);
+        Guardians guardians = guardians(analysis.clientId());
+        scheduleForGuardians(guardians, analysis.medicalRecordId(), MEDICAL_RECORD_ANALYZED,
+                "notification.medical-record-analyzed.title", guardianLocale -> text, analysis.appointmentId(), now, "UTC");
+        String timeZone = analysis.timeZone() == null ? "UTC" : analysis.timeZone();
         var groups = analysis.notifications().stream().distinct().filter(reminder -> reminder.datetime().isAfter(now))
                 .collect(Collectors.groupingBy(MedicalRecordAnalyzedMessage.Reminder::text));
         for (var reminders : groups.values()) {
             UUID seriesId = reminders.size() > 1 ? UUID.randomUUID() : null;
             for (var reminder : reminders) {
-                Notification notification = schedule(analysis.clientId(), analysis.medicalRecordId(), "MEDICAL_RECORD_REMINDER",
+                Notification notification = schedule(analysis.clientId(), analysis.medicalRecordId(), REMINDER,
                         text("notification.medical-record-reminder.title", locale), reminder.text(), analysis.appointmentId(), reminder.datetime());
                 notification.setSeriesId(seriesId);
-                notification.setTimeZone(analysis.timeZone() == null ? "UTC" : analysis.timeZone());
+                notification.setTimeZone(timeZone);
+                scheduleForGuardians(guardians, analysis.medicalRecordId(), REMINDER, "notification.medical-record-reminder.title",
+                        guardianLocale -> reminder.text(), analysis.appointmentId(), reminder.datetime(), timeZone);
             }
         }
     }
 
+    /** The dependent's guardians, if they have any, and the dependent's name, which their copies show. */
+    private record Guardians(List<UserDto> users, String dependentName) {
+    }
+
+    private Guardians guardians(UUID dependentId) {
+        List<UserDto> users = userClient.getGuardians(dependentId);
+        if (users.isEmpty()) {
+            return new Guardians(List.of(), null);
+        }
+        return new Guardians(users, userClient.getUser(dependentId).map(UserDto::fullName).orElse(""));
+    }
+
+    /**
+     * Gives each guardian a copy of the dependent's notification, in the guardian's language and titled with the
+     * dependent's name. The copies have their own type, so the apps do not offer what only the dependent can do,
+     * such as asking for an analysis, and they go with the record's other notifications when it changes.
+     */
+    private void scheduleForGuardians(Guardians guardians, UUID recordId, String type, String titleCode,
+                                      Function<Locale, String> message, UUID appointmentId, Instant when, String timeZone) {
+        for (UserDto guardian : guardians.users()) {
+            Locale locale = guardian.locale();
+            String title = text("notification.dependent.title", locale, guardians.dependentName(), text(titleCode, locale));
+            Notification notification = schedule(guardian.id(), recordId, DEPENDENT_PREFIX + type,
+                    truncate(title, MAX_TITLE_LENGTH), truncate(message.apply(locale), MAX_MESSAGE_LENGTH), appointmentId, when);
+            notification.setTimeZone(timeZone);
+        }
+    }
+
+    private static String truncate(String text, int maxLength) {
+        return text.length() <= maxLength ? text : text.substring(0, maxLength - 1) + "…";
+    }
+
     /** A notification text in the user's language, from messages.properties or messages_ru.properties. */
-    private String text(String code, Locale locale) {
-        return messageSource.getMessage(code, null, locale);
+    private String text(String code, Locale locale, Object... args) {
+        return messageSource.getMessage(code, args, locale);
     }
 
     private MedicalRecordNotificationState lockState(UUID recordId) {
