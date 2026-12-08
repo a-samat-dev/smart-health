@@ -67,16 +67,21 @@ public final class AppointmentServiceStub {
         exchange.close();
     }
 
-    /** Adds a Cardiologist appointment with Dr. Aigerim Nurlanova and returns its id. */
+    /** Adds a booked Cardiologist appointment with Dr. Aigerim Nurlanova and returns its id. */
     public UUID addAppointment(UUID doctorId, UUID clientId, Instant startTime) {
+        return addAppointment(doctorId, clientId, startTime, "BOOKED");
+    }
+
+    /** Adds a Cardiologist appointment with Dr. Aigerim Nurlanova in the status and returns its id. */
+    public UUID addAppointment(UUID doctorId, UUID clientId, Instant startTime, String status) {
         UUID id = UUID.randomUUID();
         appointments.put(APPOINTMENTS_PATH + id, new Appointment(doctorId, clientId, """
                 {
                   "id": "%s", "doctorId": "%s", "doctorName": "Aigerim Nurlanova", "clientId": "%s",
                   "clientName": "Dana Omarova", "specializationId": 1, "specializationName": "Cardiologist",
-                  "startTime": "%s", "endTime": "%s", "notes": null
+                  "startTime": "%s", "endTime": "%s", "notes": null, "status": "%s"
                 }
-                """.formatted(id, doctorId, clientId, startTime, startTime.plusSeconds(1800)), ConcurrentHashMap.newKeySet()));
+                """.formatted(id, doctorId, clientId, startTime, startTime.plusSeconds(1800), status), ConcurrentHashMap.newKeySet()));
         return id;
     }
 

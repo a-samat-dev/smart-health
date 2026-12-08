@@ -3,6 +3,7 @@ package kz.samat.smarthealth.appointmentservice.model.dto;
 import java.time.Instant;
 import java.util.UUID;
 
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentStatus;
 import lombok.Data;
 
 @Data
@@ -32,6 +33,13 @@ public class AppointmentResponse {
     private Instant endTime;
 
     private String notes;
+
+    private AppointmentStatus status;
+
+    /** Advice for the patient from sh-dummy-appointment-recommender; null until it writes one. */
+    private String recommendation;
+
+    private Instant recommendedAt;
 
     private Instant createdAt;
 

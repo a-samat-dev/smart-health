@@ -16,8 +16,9 @@ http://localhost:8080/swagger-ui.html (through the gateway) or http://localhost:
 | POST   | `/api/v1/appointments`                    | Books a free slot; `Location` points to the appointment      | 201     |
 | GET    | `/api/v1/appointments`                    | One page of your appointments (see below)                    | 200     |
 | GET    | `/api/v1/appointments/{id}`               | One of your appointments, or any for an administrator        | 200     |
-| PUT    | `/api/v1/appointments/{id}`               | Moves it to another free slot of the same doctor, and replaces the notes; only before it starts | 200 |
-| DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot; only before it starts      | 204     |
+| GET    | `/api/v1/appointments/{id}/history`       | Every change to it, oldest first (see below)                 | 200     |
+| PUT    | `/api/v1/appointments/{id}`               | Moves it to another free slot of the same doctor, and replaces the notes; only a booked one before it starts | 200 |
+| DELETE | `/api/v1/appointments/{id}`               | Cancels it, which frees the slot; only a booked one before it starts | 204     |
 
 An appointment belongs to its patient, who booked it, and its doctor: both can see, reschedule and cancel
 it. Administrators (the `ADMIN` role in `X-User-Roles`) manage every appointment, so they can too, and so can the
@@ -27,6 +28,36 @@ Patients under 18 (`minor` in sh-user-service) cannot book or reschedule; they c
 for them with `patientId`, the dependent's id, in the booking, which makes the dependent the appointment's
 patient, and lists their appointments with `?patientId=`. Anyone who is not one of the patient's accepted
 guardians gets 403.
+
+### Status and history
+
+Every appointment has a `status`:
+
+| Status                 | Meaning                                                                    |
+|------------------------|----------------------------------------------------------------------------|
+| `RESERVED`             | Holds a slot before it is confirmed. Booking confirms at once, so nothing sets it yet |
+| `BOOKED`               | Booked and still to come, or taking place; what booking sets              |
+| `CANCELLED_BY_PATIENT` | Cancelled by the patient, a guardian or an administrator                  |
+| `CANCELLED_BY_DOCTOR`  | Cancelled by the appointment's doctor                                     |
+| `COMPLETED`            | The visit took place. Every appointment booked before statuses existed has it |
+
+`DELETE` cancels rather than deletes: the appointment stays, with its status, and frees its slot. Only `RESERVED`
+and `BOOKED` appointments can be moved or cancelled. Nothing moves a `BOOKED` appointment to `COMPLETED` yet.
+
+Each change is kept in the `appointment_history` table: booking (`CREATED`), `RESCHEDULED`, `CANCELLED`,
+`RECOMMENDATION_ADDED` and, for appointments that existed before, `MIGRATED`. Each row holds who made the
+change (`changedBy`, null for the system) and the appointment's status, times, notes and recommendation after it. The
+row before it holds the state before. `GET /api/v1/appointments/{id}/history` returns them to whoever may see the
+appointment.
+
+### Recommendations
+
+sh-dummy-appointment-recommender writes advice for the patient onto booked appointments that started in the last hour.
+It is shown as `recommendation` and `recommendedAt`. As a temporary shortcut, that job writes the `recommendation`
+and `recommended_at` columns and a `RECOMMENDATION_ADDED` history row straight to this service's schema. This
+service only reads those columns (they are `insertable = false, updatable = false` in the entity), so rescheduling
+never overwrites a recommendation. Change the schema with that job in mind: its tests run its SQL against these
+migrations.
 
 ### Slots
 
@@ -75,6 +106,7 @@ you. The query parameters:
 | `specialization` | Searches: only appointments whose specialization contains the text, ignoring case, such as `cardio` |
 | `from`, `to`     | Filters by date: only appointments that start at or after `from` and before `to` (instants) |
 | `patientId`      | Only that patient's appointments: yours, or a dependent's if you are their guardian |
+| `status`         | Only appointments with that status, such as `BOOKED`; cancelled ones are listed unless you filter them out |
 
 ```json
 {"items": [{"id": "…", "doctorName": "…", "clientName": "…", "clinicId": null, "clinicName": null,
@@ -95,7 +127,7 @@ lists rejected fields.
 
 | Status | When                                                                                      |
 |--------|-------------------------------------------------------------------------------------------|
-| 400    | Invalid input, a time that is not a future slot of the doctor, a clinic the doctor does not work at or that is not taking appointments, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
+| 400    | Changing or cancelling an appointment that is cancelled or completed, invalid input, a time that is not a future slot of the doctor, a clinic the doctor does not work at or that is not taking appointments, a specialization the doctor does not offer, an appointment with yourself, an invalid cursor, or changing or cancelling a visit that has started (it is part of the patient's medical history) |
 | 401    | No `X-User-Id` header                                                                     |
 | 403    | Another user's appointment, unless you are an administrator or the patient's guardian; booking without the `PATIENT` or `DOCTOR` role; a patient under 18 booking or rescheduling; booking for or listing someone who is not your dependent |
 | 404    | An appointment, doctor or user that does not exist                                       |

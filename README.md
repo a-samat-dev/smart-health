@@ -14,6 +14,7 @@ Each folder here is a separate system with its own build, configuration and READ
 | [sh-notification-service](sh-notification-service) | 8087 | Notifications the services send users, such as an invitation or an approval |
 | [sh-medical-record-analyzer](sh-medical-record-analyzer) | –  | Python worker that analyzes the medical records patients ask about |
 | [sh-document-analyzer](sh-document-analyzer)     | 8088 | FastAPI service that reads the documents patients upload with AI, for sh-medical-record-service |
+| [sh-dummy-appointment-recommender](sh-dummy-appointment-recommender) | – | Python job that writes AI recommendations to the booked appointments of the last hour |
 | [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, reviews, notifications, administration |
 | [sh-mobile-app](sh-mobile-app)                   | –    | Flutter app for iOS and Android with the same features as sh-web-app      |
 
@@ -45,6 +46,7 @@ Through RabbitMQ (exchange medical-records):
 sh-medical-record-service ── medical-record.saved ──────────────► sh-notification-service
 sh-medical-record-service ── medical-record.analysis-requested ──► sh-medical-record-analyzer
 sh-medical-record-analyzer ── medical-record.analyzed ───────────► sh-notification-service, sh-medical-record-service
+sh-dummy-appointment-recommender ── appointment.recommendation-saved ──► (no consumer yet)
 ```
 
 Each service owns its schema; no service reads another's tables. The services call each other directly over

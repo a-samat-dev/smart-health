@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -58,6 +59,9 @@ class AppointmentControllerTest {
 
     @Autowired
     private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
@@ -104,6 +108,8 @@ class AppointmentControllerTest {
                     .andExpect(jsonPath("$.startTime").value(at(monday, "10:30").toString()))
                     .andExpect(jsonPath("$.endTime").value(at(monday, "11:00").toString()))
                     .andExpect(jsonPath("$.notes").value("Headache for a week"))
+                    .andExpect(jsonPath("$.status").value("BOOKED"))
+                    .andExpect(jsonPath("$.recommendation").value(nullValue()))
                     .andExpect(jsonPath("$.createdAt").isNotEmpty());
         }
 
@@ -516,8 +522,100 @@ class AppointmentControllerTest {
                     .andExpect(status().isNoContent());
 
             mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CANCELLED_BY_DOCTOR"));
             booked(mvc, newClient(), doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+        }
+
+        @Test
+        void aPatientsCancellationIsCancelledByPatient() throws Exception {
+            UUID clientId = newClient();
+            String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
+
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(jsonPath("$.status").value("CANCELLED_BY_PATIENT"));
+        }
+
+        @Test
+        void aCancelledAppointmentCannotBeChangedOrCancelledAgain() throws Exception {
+            UUID clientId = newClient();
+            String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:30"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("This appointment is CANCELLED_BY_PATIENT and can no longer be changed"));
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void listsByStatus() throws Exception {
+            UUID clientId = newClient();
+            UUID doctorId = newDoctor();
+            String cancelled = booked(mvc, clientId, doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+            String kept = booked(mvc, clientId, doctorId, CARDIOLOGIST, at(nextMonday(), "10:00"));
+            mvc.perform(delete("/api/v1/appointments/{id}", cancelled).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/v1/appointments").param("status", "BOOKED").header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].id", contains(kept)))
+                    .andExpect(jsonPath("$.items[0].status").value("BOOKED"));
+        }
+
+        /** sh-dummy-appointment-recommender writes recommendations straight to the database. */
+        @Test
+        void showsARecommendationAndKeepsItWhenRescheduling() throws Exception {
+            UUID clientId = newClient();
+            String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
+            jdbcTemplate.update("UPDATE appointment_service.appointments SET recommendation = ?, recommended_at = now() "
+                    + "WHERE id = ?", "Drink enough water.", UUID.fromString(id));
+
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s"}
+                                    """.formatted(at(nextMonday(), "11:30"))))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(jsonPath("$.recommendation").value("Drink enough water."))
+                    .andExpect(jsonPath("$.recommendedAt").isNotEmpty());
+            mvc.perform(get("/api/v1/appointments/{id}/history", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(jsonPath("$[1].recommendation").value("Drink enough water."));
+        }
+
+        @Test
+        void keepsTheHistoryOfEveryChange() throws Exception {
+            UUID clientId = newClient();
+            UUID doctorId = newDoctor();
+            String id = booked(mvc, clientId, doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
+                            .content("""
+                                    {"startTime": "%s", "notes": "Moved"}
+                                    """.formatted(at(nextMonday(), "11:30"))))
+                    .andExpect(status().isOk());
+            mvc.perform(delete("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, doctorId))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/v1/appointments/{id}/history", id).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].action", contains("CREATED", "RESCHEDULED", "CANCELLED")))
+                    .andExpect(jsonPath("$[*].changedBy",
+                            contains(clientId.toString(), clientId.toString(), doctorId.toString())))
+                    .andExpect(jsonPath("$[*].status", contains("BOOKED", "BOOKED", "CANCELLED_BY_DOCTOR")))
+                    .andExpect(jsonPath("$[*].startTime", contains(at(nextMonday(), "09:00").toString(),
+                            at(nextMonday(), "11:30").toString(), at(nextMonday(), "11:30").toString())))
+                    .andExpect(jsonPath("$[1].notes").value("Moved"));
+            mvc.perform(get("/api/v1/appointments/{id}/history", id).header(USER_ID_HEADER, newClient()))
+                    .andExpect(status().isForbidden());
         }
 
         /** A visit that has started is in the patient's medical history. */

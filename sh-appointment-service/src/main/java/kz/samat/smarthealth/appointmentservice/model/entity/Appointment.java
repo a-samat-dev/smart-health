@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -65,6 +67,20 @@ public class Appointment {
     private Instant endTime;
 
     private String notes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AppointmentStatus status;
+
+    /**
+     * Advice for the patient; null until sh-dummy-appointment-recommender writes one. That job writes these columns
+     * straight to the database, so this service only reads them: saving an appointment never overwrites them.
+     */
+    @Column(insertable = false, updatable = false)
+    private String recommendation;
+
+    @Column(insertable = false, updatable = false)
+    private Instant recommendedAt;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

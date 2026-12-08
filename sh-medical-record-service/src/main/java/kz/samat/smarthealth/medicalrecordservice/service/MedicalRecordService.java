@@ -138,6 +138,9 @@ public class MedicalRecordService {
         if (!appointment.doctorId().equals(currentUserId)) {
             throw new ForbiddenException("Only the doctor of this visit can change its medical record");
         }
+        if (appointment.isCancelled()) {
+            throw new BadRequestException("This visit was cancelled, so it has no medical record");
+        }
         if (Instant.now().isBefore(appointment.startTime())) {
             throw new BadRequestException("You can fill in the medical record once the visit has started");
         }

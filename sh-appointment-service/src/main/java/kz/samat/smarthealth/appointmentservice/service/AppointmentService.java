@@ -13,6 +13,7 @@ import kz.samat.smarthealth.appointmentservice.exception.BadRequestException;
 import kz.samat.smarthealth.appointmentservice.exception.ForbiddenException;
 import kz.samat.smarthealth.appointmentservice.exception.TimeConflictException;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentFilter;
+import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentHistoryResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentPageResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.CreateAppointmentRequest;
@@ -22,6 +23,10 @@ import kz.samat.smarthealth.appointmentservice.model.dto.Schedule;
 import kz.samat.smarthealth.appointmentservice.model.dto.UpdateAppointmentRequest;
 import kz.samat.smarthealth.appointmentservice.model.dto.UserDto;
 import kz.samat.smarthealth.appointmentservice.model.entity.Appointment;
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentAction;
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentHistory;
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentStatus;
+import kz.samat.smarthealth.appointmentservice.repository.AppointmentHistoryRepository;
 import kz.samat.smarthealth.appointmentservice.repository.AppointmentRepository;
 import kz.samat.smarthealth.appointmentservice.util.CursorUtils;
 import kz.samat.smarthealth.appointmentservice.util.CursorUtils.Cursor;
@@ -37,6 +42,7 @@ import org.springframework.util.StringUtils;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.after;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasClient;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasParticipant;
+import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasStatus;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.specializationContains;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.startsAtOrAfter;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.startsBefore;
@@ -54,6 +60,7 @@ public class AppointmentService {
             "Patients under 18 cannot book or reschedule appointments; ask your guardian to do it";
 
     private final AppointmentRepository appointmentRepository;
+    private final AppointmentHistoryRepository historyRepository;
     private final DoctorClient doctorClient;
     private final ClinicClient clinicClient;
     private final UserClient userClient;
@@ -97,8 +104,11 @@ public class AppointmentService {
         appointment.setSpecializationName(specialization.name());
         appointment.setClinicId(schedule.clinicId());
         appointment.setClinicName(schedule.clinicName());
+        appointment.setStatus(AppointmentStatus.BOOKED);
         // Flushing sets createdAt and updatedAt before the response is built.
-        return toResponse(appointmentRepository.saveAndFlush(appointment));
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        recordChange(saved, AppointmentAction.CREATED, currentUser.id());
+        return toResponse(saved);
     }
 
     /**
@@ -124,6 +134,9 @@ public class AppointmentService {
         }
         if (StringUtils.hasText(filter.getSpecialization())) {
             conditions.add(specializationContains(filter.getSpecialization().trim()));
+        }
+        if (filter.getStatus() != null) {
+            conditions.add(hasStatus(filter.getStatus()));
         }
         if (filter.getFrom() != null) {
             conditions.add(startsAtOrAfter(filter.getFrom()));
@@ -161,6 +174,15 @@ public class AppointmentService {
         return toResponse(findManagedAppointment(id, currentUser));
     }
 
+    /** Every change to the appointment, oldest first, for whoever may see the appointment. */
+    @Transactional(readOnly = true)
+    public List<AppointmentHistoryResponse> getHistory(UUID id, CurrentUser currentUser) {
+        findManagedAppointment(id, currentUser);
+        return historyRepository.findByAppointmentIdOrderByIdAsc(id).stream()
+                .map(change -> modelMapper.map(change, AppointmentHistoryResponse.class))
+                .toList();
+    }
+
     /**
      * Moves the appointment to another free slot of the same doctor. Its patient, its patient's guardians, its
      * doctor or an administrator may do this; a patient under 18 can only cancel.
@@ -168,6 +190,7 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse updateAppointment(UUID id, CurrentUser currentUser, UpdateAppointmentRequest request) {
         Appointment appointment = findManagedAppointment(id, currentUser);
+        checkActive(appointment);
         checkNotStarted(appointment);
         if (appointment.getClientId().equals(currentUser.id()) && userClient.getUser(currentUser.id()).minor()) {
             throw new ForbiddenException(MINOR_CANNOT_BOOK);
@@ -181,18 +204,38 @@ public class AppointmentService {
         appointment.setEndTime(endTime);
         appointment.setNotes(request.getNotes());
         // Flushing sets updatedAt before the response is built.
-        return toResponse(appointmentRepository.saveAndFlush(appointment));
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        recordChange(saved, AppointmentAction.RESCHEDULED, currentUser.id());
+        return toResponse(saved);
     }
 
     /**
-     * Cancels the appointment, which frees its slot. Its patient, its patient's guardians, its doctor or an
-     * administrator may do this.
+     * Cancels the appointment, which frees its slot; the appointment stays, with its history. Its patient, its
+     * patient's guardians, its doctor or an administrator may do this. When the doctor cancels, it is
+     * CANCELLED_BY_DOCTOR; anyone else cancels for the patient, so it is CANCELLED_BY_PATIENT. The history keeps
+     * who it was.
      */
     @Transactional
-    public void deleteAppointment(UUID id, CurrentUser currentUser) {
+    public void cancelAppointment(UUID id, CurrentUser currentUser) {
         Appointment appointment = findManagedAppointment(id, currentUser);
+        checkActive(appointment);
         checkNotStarted(appointment);
-        appointmentRepository.delete(appointment);
+        appointment.setStatus(appointment.getDoctorId().equals(currentUser.id())
+                ? AppointmentStatus.CANCELLED_BY_DOCTOR
+                : AppointmentStatus.CANCELLED_BY_PATIENT);
+        recordChange(appointmentRepository.saveAndFlush(appointment), AppointmentAction.CANCELLED, currentUser.id());
+    }
+
+    /** Cancelled and completed appointments can no longer be moved or cancelled. */
+    private void checkActive(Appointment appointment) {
+        if (!appointment.getStatus().isActive()) {
+            throw new BadRequestException("This appointment is " + appointment.getStatus()
+                    + " and can no longer be changed");
+        }
+    }
+
+    private void recordChange(Appointment appointment, AppointmentAction action, UUID changedBy) {
+        historyRepository.save(AppointmentHistory.of(appointment, action, changedBy));
     }
 
     /**

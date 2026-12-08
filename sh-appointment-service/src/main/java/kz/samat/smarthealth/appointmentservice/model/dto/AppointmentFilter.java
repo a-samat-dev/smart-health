@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentStatus;
 import lombok.Data;
 
 /** The query parameters of GET /api/v1/appointments. */
@@ -32,6 +33,9 @@ public class AppointmentFilter {
 
     @Schema(description = "Only appointments that start before this moment", example = "2026-11-09T00:00:00Z")
     private Instant to;
+
+    @Schema(description = "Only appointments with this status")
+    private AppointmentStatus status;
 
     @Pattern(regexp = "(createdAt|startTime),(asc|desc)",
             message = "must be createdAt or startTime, then asc or desc, such as startTime,asc")

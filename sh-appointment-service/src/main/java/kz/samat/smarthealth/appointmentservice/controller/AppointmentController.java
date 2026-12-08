@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.appointmentservice.controller;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kz.samat.smarthealth.appointmentservice.config.OpenApiConfig;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentFilter;
+import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentHistoryResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentPageResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.AppointmentResponse;
 import kz.samat.smarthealth.appointmentservice.model.dto.CreateAppointmentRequest;
@@ -81,10 +83,21 @@ public class AppointmentController {
         return appointmentService.getAppointment(id, new CurrentUser(currentUserId, roles));
     }
 
+    @GetMapping("/{id}/history")
+    @Operation(summary = "Get an appointment's history",
+            description = "Every change to it, oldest first: who made it (null for the system), what it did, and "
+                    + "the appointment's status, time, notes and recommendation after it. For whoever may see the "
+                    + "appointment.")
+    public List<AppointmentHistoryResponse> getHistory(@PathVariable UUID id,
+                                                       @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
+                                                       @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
+        return appointmentService.getHistory(id, new CurrentUser(currentUserId, roles));
+    }
+
     @PutMapping("/{id}")
     @Operation(summary = "Reschedule an appointment",
             description = "Moves it to another free slot of the same doctor and replaces the notes. Your own, or any "
-                    + "for an administrator, and only before it starts. Guardians reschedule their dependents' "
+                    + "for an administrator, and only a booked one before it starts. Guardians reschedule their dependents' "
                     + "appointments; patients under 18 cannot.")
     public AppointmentResponse updateAppointment(@PathVariable UUID id,
                                                  @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
@@ -96,11 +109,12 @@ public class AppointmentController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Cancel an appointment",
-            description = "Frees its slot. Your own or your dependent's, or any for an administrator, and only "
-                    + "before it starts.")
+            description = "Frees its slot. The appointment stays, as CANCELLED_BY_DOCTOR when its doctor cancels "
+                    + "and CANCELLED_BY_PATIENT otherwise. Your own or your dependent's, or any for an "
+                    + "administrator, and only a booked one before it starts.")
     public void deleteAppointment(@PathVariable UUID id,
                                   @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
                                   @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles) {
-        appointmentService.deleteAppointment(id, new CurrentUser(currentUserId, roles));
+        appointmentService.cancelAppointment(id, new CurrentUser(currentUserId, roles));
     }
 }

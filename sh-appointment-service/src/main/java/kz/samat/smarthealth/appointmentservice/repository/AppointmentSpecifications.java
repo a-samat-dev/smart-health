@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import jakarta.persistence.criteria.Path;
 import kz.samat.smarthealth.appointmentservice.model.entity.Appointment;
+import kz.samat.smarthealth.appointmentservice.model.entity.AppointmentStatus;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -31,6 +32,10 @@ public final class AppointmentSpecifications {
                 .replace("%", "\\%")
                 .replace("_", "\\_");
         return (root, query, cb) -> cb.like(cb.lower(root.get("specializationName")), "%" + escaped + "%", '\\');
+    }
+
+    public static Specification<Appointment> hasStatus(AppointmentStatus status) {
+        return (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 
     public static Specification<Appointment> startsAtOrAfter(Instant from) {

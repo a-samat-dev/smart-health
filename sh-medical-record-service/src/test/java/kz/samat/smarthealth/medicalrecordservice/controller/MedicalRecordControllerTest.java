@@ -143,6 +143,16 @@ class MedicalRecordControllerTest {
         }
 
         @Test
+        void isRefusedForACancelledVisit() throws Exception {
+            UUID cancelled = appointments.addAppointment(doctorId, clientId, Instant.now().minus(Duration.ofMinutes(5)),
+                    "CANCELLED_BY_PATIENT");
+
+            recommend(doctorId, cancelled, "Rest")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("This visit was cancelled, so it has no medical record"));
+        }
+
+        @Test
         void isRefusedBeforeTheVisitStarts() throws Exception {
             recommend(doctorId, upcomingVisit(), "Rest")
                     .andExpect(status().isBadRequest())

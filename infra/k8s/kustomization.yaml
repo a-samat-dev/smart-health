@@ -18,6 +18,7 @@ resources:
 - rustfs.yaml
 - services/medical-record-analyzer.yaml
 - services/sh-document-analyzer.yaml
+- services/sh-dummy-appointment-recommender.yaml
 - services/sh-web-app.yaml
 patches:
 - patch: |-

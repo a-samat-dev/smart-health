@@ -1,0 +1,67 @@
+# Writes LLM recommendations to the booked appointments of the last hour and announces them on RabbitMQ. For now
+# it reads and writes sh-appointment-service's tables directly (DB_* from the ConfigMap and Secret), and it
+# consumes nothing, so it needs no Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-dummy-appointment-recommender
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-dummy-appointment-recommender
+  template:
+    metadata:
+      labels:
+        app: sh-dummy-appointment-recommender
+    spec:
+      containers:
+        - name: recommender
+          image: ghcr.io/a-samat-dev/sh-dummy-appointment-recommender:1.0.0
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "100m"
+              memory: "256Mi"
+          envFrom:
+            - configMapRef:
+                name: smart-health-config
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: DB_PASSWORD
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: OPENAI_API_KEY
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: RABBITMQ_USERNAME
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: RABBITMQ_PASSWORD
+          # Encode credentials so passwords containing URI characters work too.
+          command: [python, -c]
+          args:
+            - |
+              import os
+              from urllib.parse import quote
+              user = quote(os.environ['RABBITMQ_USERNAME'], safe='')
+              password = quote(os.environ['RABBITMQ_PASSWORD'], safe='')
+              os.environ['RABBITMQ_URL'] = f'amqp://{user}:{password}@rabbitmq:5672/'
+              from sh_dummy_appointment_recommender import main
+              main()

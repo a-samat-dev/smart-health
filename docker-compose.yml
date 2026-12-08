@@ -220,6 +220,32 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # Writes recommendations to the booked appointments of the last hour; needs OPENAI_API_KEY.
+  sh-dummy-appointment-recommender:
+    build: ./sh-dummy-appointment-recommender
+    image: sh-dummy-appointment-recommender:local
+    pull_policy: build
+    restart: unless-stopped
+    # The recommender's own .env (OPENAI_API_KEY and friends), if present. Values below win over it.
+    env_file:
+      - path: ./sh-dummy-appointment-recommender/.env
+        required: false
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USERNAME:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672/
+      # It reads and writes sh-appointment-service's tables directly, which that service's migrations create.
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-smart_health}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      sh-appointment-service:
+        condition: service_started
+
   # Analyzes the documents patients upload, for sh-medical-record-service; needs OPENAI_API_KEY.
   sh-document-analyzer:
     build: ./sh-document-analyzer
