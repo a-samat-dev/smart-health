@@ -43,6 +43,7 @@ x-common-env: &common-env
   CLINIC_SERVICE_URL: http://sh-clinic-service:8086
   NOTIFICATION_SERVICE_URL: http://sh-notification-service:8087
   DOCUMENT_ANALYZER_URL: http://sh-document-analyzer:8088
+  DUMMY_APPOINTMENT_RECOMMENDER_URL: http://sh-dummy-appointment-recommender:8089
   GATEWAY_URL: http://localhost:8080
   SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "5"
   # Heap within mem_limit, a lean GC and quicker startup when many JVMs share a few CPUs.
@@ -204,6 +205,7 @@ services:
       - sh-medical-record-service
       - sh-clinic-service
       - sh-notification-service
+      - sh-dummy-appointment-recommender
 
   sh-medical-record-analyzer:
     build: ./sh-medical-record-analyzer
@@ -220,7 +222,8 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  # Writes recommendations to the booked appointments of the last hour; needs OPENAI_API_KEY.
+  # Writes recommendations to the booked appointments of the last hour, on a schedule or when asked; needs
+  # OPENAI_API_KEY.
   sh-dummy-appointment-recommender:
     build: ./sh-dummy-appointment-recommender
     image: sh-dummy-appointment-recommender:local
@@ -245,6 +248,10 @@ services:
         condition: service_healthy
       sh-appointment-service:
         condition: service_started
+    # POST http://localhost:8089/api/v1/runs runs the job now; through the gateway it is
+    # /dummy-appointment-recommender/api/v1/runs.
+    ports:
+      - "8089:8089"
 
   # Analyzes the documents patients upload, for sh-medical-record-service; needs OPENAI_API_KEY.
   sh-document-analyzer:

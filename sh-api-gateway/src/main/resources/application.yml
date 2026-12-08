@@ -154,6 +154,17 @@ spring:
                       maxBackoff: 1s
                       factor: 2
                       basedOnPreviousValue: false
+            # A stand-in for now: its one endpoint, POST /api/v1/runs, starts the recommendation job by hand and is
+            # public. A run writes a recommendation with OpenAI for each appointment it finds, so it may take far
+            # longer than the usual response timeout; it gets no circuit breaker or retry, as a run is not repeated.
+            - id: dummy-appointment-recommender
+              uri: ${DUMMY_APPOINTMENT_RECOMMENDER_URL:http://localhost:8089}
+              predicates:
+                - Path=/dummy-appointment-recommender/**
+              filters:
+                - StripPrefix=1
+              metadata:
+                response-timeout: 300000
 
 jwt:
   # Public keys of sh-user-service, fetched on the first token and again when a token names an unknown key.

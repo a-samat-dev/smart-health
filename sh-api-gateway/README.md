@@ -8,7 +8,8 @@ Cloud Gateway (WebFlux). Runs on port 8080.
 - **Authorization**: every request needs a valid access token (`Authorization: Bearer …`) except sign-up
   (`POST /user-service/api/v1/users`), sign-in (`POST /user-service/api/v1/sessions`), token refresh
   (`POST /user-service/api/v1/sessions/{id}/tokens`), the reviews and ratings of doctors and clinics
-  (`GET /feedback-service/api/v1/{doctors|clinics}/{id}/{feedbacks|rating}`), health checks and the API docs. The gateway checks the token's
+  (`GET /feedback-service/api/v1/{doctors|clinics}/{id}/{feedbacks|rating}`), starting the dummy recommender's job
+  (`POST /dummy-appointment-recommender/api/v1/runs`, which may take up to 5 minutes), health checks and the API docs. The gateway checks the token's
   RS256 signature, expiry and issuer (`sh-user-service`). When any check fails, it answers `401` with a
   `WWW-Authenticate` header and an error body. The public requests are passed on without looking at the
   token, so an expired one cannot block a refresh.
@@ -62,6 +63,7 @@ mvn spring-boot:run
 | `MEDICAL_RECORD_SERVICE_URL` | `http://localhost:8085`                                     |
 | `CLINIC_SERVICE_URL`   | `http://localhost:8086`                                           |
 | `NOTIFICATION_SERVICE_URL` | `http://localhost:8087`                                       |
+| `DUMMY_APPOINTMENT_RECOMMENDER_URL` | `http://localhost:8089`                              |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`, comma-separated                          |
 
 ## Tracing

@@ -1,14 +1,17 @@
-"""Writes recommendations to the booked appointments of the last hour, every few minutes.
+"""Writes recommendations to the booked appointments of the last hour, at the start of every hour.
 
 Each run reads, straight from sh-appointment-service's database, the appointments that started in the last hour
 (RECOMMENDATION_LOOKBACK_MINUTES), are still BOOKED and have no recommendation yet. For each, OpenAI writes a
 recommendation from the doctor's specialization and the patient's notes; it is saved on the appointment, with a
 row in the appointment's history, and an event goes to RabbitMQ. Every step is retried with backoff; an
 appointment that still fails is left for the next run, which finds it again as long as it has no recommendation.
+A run can also be started by hand, through the API (api.py); runs never overlap.
 """
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import aio_pika
@@ -34,10 +37,15 @@ class RecommendationJob:
         self._appointments = appointments
         self._generator = generator
         self._publisher = publisher
+        # The scheduled runs and those started by hand take turns, so no appointment is sent to OpenAI twice.
+        self._running = asyncio.Lock()
 
     async def run_once(self, now: datetime | None = None) -> int:
-        """One pass; returns how many appointments got a recommendation."""
-        now = now or datetime.now(UTC)
+        """One pass; returns how many appointments got a recommendation. Waits for a run already going on."""
+        async with self._running:
+            return await self._run(now or datetime.now(UTC))
+
+    async def _run(self, now: datetime) -> int:
         start_from = now - timedelta(minutes=self._settings.lookback_minutes)
         found = await with_retry(self._settings, "read appointments",
                                  lambda: self._appointments.find_booked_without_recommendation(start_from, now))
@@ -73,28 +81,26 @@ class RecommendationJob:
         log.info("Wrote a recommendation for appointment %s", appointment.id)
         return True
 
+    async def run_scheduled(self) -> None:
+        """A run the schedule starts; a failure is logged, and the next run comes at the next scheduled time."""
+        try:
+            await self.run_once()
+        except Exception as ex:
+            log.error("The scheduled run failed: %s", ex)
+
     @staticmethod
-    async def run_forever(settings: Settings, stop: asyncio.Event) -> None:
-        """Runs at once, then every interval_minutes, until stop is set."""
+    @asynccontextmanager
+    async def connected(settings: Settings, stop: asyncio.Event) -> AsyncIterator["RecommendationJob | None"]:
+        """The job, once RabbitMQ answers; None if stop is set first."""
         connection = await _connect(settings, stop)
         if connection is None:
+            yield None
             return
         async with connection:
             channel = await connection.channel(publisher_confirms=True)
             exchange = await channel.declare_exchange(config.APPOINTMENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
-            job = RecommendationJob(settings, AppointmentRepository(settings.db_conninfo), RecommendationGenerator(settings),
-                                    AppointmentEventPublisher(exchange))
-            log.info("Writing recommendations every %d minutes", settings.interval_minutes)
-            while not stop.is_set():
-                try:
-                    await job.run_once()
-                except Exception as ex:
-                    log.error("The run failed, trying again at the next one: %s", ex)
-                try:
-                    await asyncio.wait_for(stop.wait(), settings.interval_minutes * 60)
-                except TimeoutError:
-                    pass
-            log.info("Stopped")
+            yield RecommendationJob(settings, AppointmentRepository(settings.db_conninfo),
+                                    RecommendationGenerator(settings), AppointmentEventPublisher(exchange))
 
 
 async def _connect(settings: Settings, stop: asyncio.Event) -> AbstractRobustConnection | None:

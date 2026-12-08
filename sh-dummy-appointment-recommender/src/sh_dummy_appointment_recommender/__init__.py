@@ -1,17 +1,9 @@
-import asyncio
 import logging
-import signal
 
+import uvicorn
+
+from sh_dummy_appointment_recommender.api import create_app
 from sh_dummy_appointment_recommender.config import Settings
-from sh_dummy_appointment_recommender.recommendation_job import RecommendationJob
-
-
-async def _run(settings: Settings) -> None:
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for stop_signal in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(stop_signal, stop.set)
-    await RecommendationJob.run_forever(settings, stop)
 
 
 def main() -> None:
@@ -20,4 +12,5 @@ def main() -> None:
     # These log every request and reconnect attempt themselves; the job says what matters.
     for noisy in ("aio_pika", "aiormq", "httpx", "httpcore", "openai", "psycopg"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    asyncio.run(_run(settings))
+    # uvicorn stops the app on SIGINT and SIGTERM, which stops the schedule.
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level=settings.log_level.lower())

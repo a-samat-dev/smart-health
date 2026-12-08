@@ -2,3 +2,5 @@ aio-pika>=10.2.3
 psycopg[binary]>=3.2.10
 openai>=2.0.0
 pydantic>=2.0.0
+fastapi[standard]
+apscheduler>=3.11,<4

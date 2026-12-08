@@ -34,6 +34,7 @@ class GatewayRoutingTest {
     private static final UpstreamStub medicalRecordService = UpstreamStub.start();
     private static final UpstreamStub clinicService = UpstreamStub.start();
     private static final UpstreamStub notificationService = UpstreamStub.start();
+    private static final UpstreamStub recommender = UpstreamStub.start();
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final String userId = UUID.randomUUID().toString();
@@ -53,6 +54,7 @@ class GatewayRoutingTest {
         registry.add("MEDICAL_RECORD_SERVICE_URL", medicalRecordService::uri);
         registry.add("CLINIC_SERVICE_URL", clinicService::uri);
         registry.add("NOTIFICATION_SERVICE_URL", notificationService::uri);
+        registry.add("DUMMY_APPOINTMENT_RECOMMENDER_URL", recommender::uri);
     }
 
     @AfterAll
@@ -64,6 +66,7 @@ class GatewayRoutingTest {
         medicalRecordService.stop();
         clinicService.stop();
         notificationService.stop();
+        recommender.stop();
     }
 
     @BeforeEach
@@ -75,6 +78,7 @@ class GatewayRoutingTest {
         medicalRecordService.clear();
         clinicService.clear();
         notificationService.clear();
+        recommender.clear();
     }
 
     @Test
@@ -158,6 +162,16 @@ class GatewayRoutingTest {
 
         assertThat(clinicService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/clinics", userId));
         assertThat(notificationService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/notifications", userId));
+    }
+
+    /** Anyone can start the dummy recommender's job; its other endpoints need a token like any service's. */
+    @Test
+    void letsAnyoneStartTheRecommendationJob() throws Exception {
+        assertThat(send(request("/dummy-appointment-recommender/api/v1/runs").POST(BodyPublishers.noBody())).statusCode())
+                .isEqualTo(200);
+        assertThat(send(request("/dummy-appointment-recommender/docs").GET()).statusCode()).isEqualTo(401);
+
+        assertThat(recommender.requests()).containsExactly(new ReceivedRequest("POST", "/api/v1/runs", null));
     }
 
     /** Services trust X-User-Roles to check, for example, that the caller is an admin. */

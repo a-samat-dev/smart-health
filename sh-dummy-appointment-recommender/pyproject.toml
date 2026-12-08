@@ -9,6 +9,8 @@ dependencies = [
     "psycopg[binary]>=3.2.10",
     "openai>=2.0.0",
     "pydantic>=2.0.0",
+    "fastapi[standard]>=0.162.4",
+    "apscheduler>=3.11,<4",
 ]
 
 [project.scripts]

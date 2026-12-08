@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
@@ -115,3 +116,22 @@ async def test_needs_an_openai_key():
                             RecommendationGenerator(Settings(openai_api_key="")), AsyncMock())
 
     assert await job.run_once(NOW) == 0
+
+
+async def test_runs_take_turns_so_no_appointment_is_sent_to_openai_twice():
+    repository = FakeRepository([appointment_row(), appointment_row()])
+    openai = FakeOpenAI()
+    job = job_with(repository, FakeExchange(), openai)
+
+    results = await asyncio.gather(job.run_once(NOW), job.run_once(NOW))
+
+    assert sorted(results) == [0, 2]
+    assert len(openai.calls) == 2
+
+
+async def test_a_failed_scheduled_run_is_logged_and_does_not_stop_the_schedule():
+    repository = FakeRepository([appointment_row()], failures=10)
+
+    await job_with(repository, FakeExchange()).run_scheduled()
+
+    assert repository.failures == 10 - SETTINGS.max_attempts

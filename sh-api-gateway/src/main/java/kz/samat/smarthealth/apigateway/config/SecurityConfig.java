@@ -52,6 +52,8 @@ public class SecurityConfig {
             ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/feedback-service/api/v1/doctors/*/feedbacks",
                     "/feedback-service/api/v1/doctors/*/rating", "/feedback-service/api/v1/clinics/*/feedbacks",
                     "/feedback-service/api/v1/clinics/*/rating"),
+            // Starts sh-dummy-appointment-recommender's job by hand, for anyone while that service is a stand-in.
+            ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, "/dummy-appointment-recommender/api/v1/runs"),
             ServerWebExchangeMatchers.pathMatchers(
                     // The gateway's own metrics, for Prometheus inside the cluster; no public route leads here.
                     "/actuator/health/**", "/actuator/info", "/actuator/prometheus",

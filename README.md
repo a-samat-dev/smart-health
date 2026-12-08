@@ -14,7 +14,7 @@ Each folder here is a separate system with its own build, configuration and READ
 | [sh-notification-service](sh-notification-service) | 8087 | Notifications the services send users, such as an invitation or an approval |
 | [sh-medical-record-analyzer](sh-medical-record-analyzer) | –  | Python worker that analyzes the medical records patients ask about |
 | [sh-document-analyzer](sh-document-analyzer)     | 8088 | FastAPI service that reads the documents patients upload with AI, for sh-medical-record-service |
-| [sh-dummy-appointment-recommender](sh-dummy-appointment-recommender) | – | Python job that writes AI recommendations to the booked appointments of the last hour |
+| [sh-dummy-appointment-recommender](sh-dummy-appointment-recommender) | 8089 | Python job that writes AI recommendations to the booked appointments of the last hour; `POST /dummy-appointment-recommender/api/v1/runs` runs it now |
 | [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, reviews, notifications, administration |
 | [sh-mobile-app](sh-mobile-app)                   | –    | Flutter app for iOS and Android with the same features as sh-web-app      |
 

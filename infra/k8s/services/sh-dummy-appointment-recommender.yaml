@@ -1,6 +1,6 @@
 # Writes LLM recommendations to the booked appointments of the last hour and announces them on RabbitMQ. For now
-# it reads and writes sh-appointment-service's tables directly (DB_* from the ConfigMap and Secret), and it
-# consumes nothing, so it needs no Service.
+# it reads and writes sh-appointment-service's tables directly (DB_* from the ConfigMap and Secret). Its API, which
+# runs the job by hand, is reached through the gateway at POST /dummy-appointment-recommender/api/v1/runs.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,6 +25,9 @@ spec:
             limits:
               cpu: "100m"
               memory: "256Mi"
+          ports:
+            - name: http
+              containerPort: 8089
           envFrom:
             - configMapRef:
                 name: smart-health-config
@@ -65,3 +68,27 @@ spec:
               os.environ['RABBITMQ_URL'] = f'amqp://{user}:{password}@rabbitmq:5672/'
               from sh_dummy_appointment_recommender import main
               main()
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+---
+# For the gateway, which routes /dummy-appointment-recommender/** here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sh-dummy-appointment-recommender
+spec:
+  type: ClusterIP
+  selector:
+    app: sh-dummy-appointment-recommender
+  ports:
+    - name: http
+      port: 8089
+      targetPort: http
