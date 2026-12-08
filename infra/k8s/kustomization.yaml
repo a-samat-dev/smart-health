@@ -32,24 +32,24 @@ images:
 - name: ghcr.io/a-samat-dev/sh-api-gateway
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-appointment-service
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
 - name: ghcr.io/a-samat-dev/sh-clinic-service
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-doctor-service
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
 - name: ghcr.io/a-samat-dev/sh-document-analyzer
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-dummy-appointment-recommender
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-feedback-service
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
 - name: ghcr.io/a-samat-dev/sh-medical-record-analyzer
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-medical-record-service
   newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
 - name: ghcr.io/a-samat-dev/sh-notification-service
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
 - name: ghcr.io/a-samat-dev/sh-user-service
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
 - name: ghcr.io/a-samat-dev/sh-web-app
-  newTag: 8f9b76bf728bda1150192f09459be5d18e88e910
+  newTag: 8a53344e66fd1d5809852092c2f0d95cf5ee8dc8
