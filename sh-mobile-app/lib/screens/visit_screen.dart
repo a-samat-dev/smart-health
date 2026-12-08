@@ -4,22 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/appointment_api.dart';
+import '../api/document_api.dart';
 import '../api/medical_record_api.dart';
 import '../models/appointment.dart';
+import '../models/document.dart';
 import '../models/medical_record.dart';
 import '../theme.dart';
 import '../utils/appointments.dart';
 import '../utils/dates.dart';
 import '../utils/files.dart';
 import '../widgets/common.dart';
+import '../widgets/document_row.dart';
+import '../widgets/document_upload_form.dart';
 import '../widgets/file_viewer.dart';
 import '../widgets/medical_record_analysis.dart';
 import '../i18n/language.dart';
 
 const _maxRecommendationLength = 4000;
 
-/// One visit: its details and its medical record. The visit's doctor writes the recommendation and attaches
-/// documents; the patient reads them.
+/// One visit: its details, its medical record and the documents attached to it. The visit's doctor writes the
+/// recommendation and attaches documents to the record; the patient reads them.
 class VisitScreen extends StatefulWidget {
   const VisitScreen({super.key, required this.appointmentId});
 
@@ -127,6 +131,7 @@ class _VisitScreenState extends State<VisitScreen> {
               ),
             ),
           ],
+          SectionCard(title: t('Attached documents'), child: _AttachedDocuments(appointmentId: appointment.id)),
         ],
       ),
     );
@@ -310,6 +315,63 @@ class _DocumentsState extends State<_Documents> {
             label: Text(_uploading ? t('Attaching…') : t('Attach a document (PDF, JPEG or PNG, at most 10 MB)')),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Documents the patient, a guardian or the doctor attached to the visit, such as earlier test results. Anyone who
+/// sees the visit sees them and can attach more; each person deletes their own on the document's screen.
+class _AttachedDocuments extends StatefulWidget {
+  const _AttachedDocuments({required this.appointmentId});
+
+  final String appointmentId;
+
+  @override
+  State<_AttachedDocuments> createState() => _AttachedDocumentsState();
+}
+
+class _AttachedDocumentsState extends State<_AttachedDocuments> {
+  List<Document>? _documents;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final documents = await DocumentApi.getAppointmentDocuments(widget.appointmentId);
+      if (mounted) {
+        setState(() {
+          _documents = documents;
+          _error = null;
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final documents = _documents;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ErrorMessage(_error),
+        if (documents == null && _error == null) Hint(t('Loading…'), padding: EdgeInsets.zero),
+        if (documents != null && documents.isEmpty)
+          Hint(t('No documents attached to this visit yet.'), padding: EdgeInsets.zero),
+        for (final document in documents ?? const <Document>[])
+          DocumentRow(document: document, showVisit: false, onOpened: _load),
+        const Divider(height: 24),
+        DocumentUploadForm(
+          appointmentId: widget.appointmentId,
+          onUploaded: (document) => setState(() => _documents = [document, ...?_documents]),
+        ),
       ],
     );
   }

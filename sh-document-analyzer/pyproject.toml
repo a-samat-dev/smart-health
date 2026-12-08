@@ -1,0 +1,30 @@
+[project]
+name = "sh-document-analyzer"
+version = "0.1.0"
+description = "Reads the documents patients upload, page by page, with AI and returns a structured analysis"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]>=0.162.4",
+    "openai>=2.0.0",
+    "pydantic>=2.0.0",
+]
+
+[project.scripts]
+sh-document-analyzer = "sh_document_analyzer:main"
+
+[build-system]
+requires = ["uv_build>=0.12.1,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["tests"]

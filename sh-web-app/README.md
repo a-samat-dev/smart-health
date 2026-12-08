@@ -39,7 +39,9 @@ and clinics anyway.
 | `/visits`                    | Medical history: every visit that has started, latest first, ten at a time; a dependent's with `?patient={id}` |
 | `/dependents`                | For guardians: the patients under 18 you act for, with booking, their appointments (`/appointments?patient={id}`) and medical history, ending the guardianship, and requests to accept or decline |
 | `/guardians`                 | For patients under 18: your guardians and requests, and finding an adult by name or email to ask |
-| `/visits/{appointmentId}`    | One visit: its details and medical record, with the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes documents there |
+| `/visits/{appointmentId}`    | One visit: its details and medical record, with the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes documents there. Anyone who sees the visit also attaches documents of their own to it |
+| `/documents`                 | My documents: the documents you uploaded, newest first, each with its creation date and a link to its visit, and a form to upload one of 1 to 20 pages |
+| `/documents/{documentId}`    | One document: its pages, Analyze using AI (the owner), the analysis once ready, and deleting it (the owner) |
 
 Times are shown in the browser's time zone. The calendar views load every appointment in the period they
 show; the list loads ten at a time with the API's cursor.

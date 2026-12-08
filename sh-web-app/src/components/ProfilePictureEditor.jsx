@@ -8,8 +8,11 @@ import { t } from '../i18n';
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Your picture, with buttons to upload a new one or remove it. Calls onChange with your updated profile. */
-export default function ProfilePictureEditor({ profile, onChange }) {
+/**
+ * Your picture, with links to upload a new one or remove it, next to the children (your name and such).
+ * Calls onChange with your updated profile.
+ */
+export default function ProfilePictureEditor({ profile, onChange, children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   // Changes after every upload or removal, so the avatar loads the picture again.
@@ -53,13 +56,14 @@ export default function ProfilePictureEditor({ profile, onChange }) {
     <div className="picture-editor">
       <Avatar key={version} userId={profile.id} firstName={profile.firstName} lastName={profile.lastName} large />
       <div className="picture-editor-controls">
-        <div className="actions">
-          <label className={`button button-secondary${busy ? ' button-busy' : ''}`}>
+        {children}
+        <div className="picture-editor-actions">
+          <label className={`link-button${busy ? ' button-busy' : ''}`}>
             {busy ? t('Saving…') : profile.hasProfilePicture ? t('Change picture') : t('Upload picture')}
             <input type="file" accept={TYPES.join(',')} className="visually-hidden" disabled={busy} onChange={upload} />
           </label>
           {profile.hasProfilePicture && (
-            <button type="button" className="button button-secondary" disabled={busy}
+            <button type="button" className="link-button link-button-danger" disabled={busy}
                     onClick={() => change(async () => {
                       await userApi.deleteProfilePicture();
                       return { ...profile, hasProfilePicture: false };
@@ -67,8 +71,8 @@ export default function ProfilePictureEditor({ profile, onChange }) {
               {t('Remove')}
             </button>
           )}
+          <span className="picture-editor-hint">{t('JPEG, PNG or WebP, up to 5 MB')}</span>
         </div>
-        <p className="hint-flush">{t('JPEG, PNG or WebP, up to 5 MB. Everyone signed in can see it.')}</p>
         <ErrorMessage error={error} />
       </div>
     </div>

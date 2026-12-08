@@ -13,6 +13,7 @@ Each folder here is a separate system with its own build, configuration and READ
 | [sh-clinic-service](sh-clinic-service)           | 8086 | Clinic profiles and admins, their doctors with hours there, invitations and requests to join |
 | [sh-notification-service](sh-notification-service) | 8087 | Notifications the services send users, such as an invitation or an approval |
 | [sh-medical-record-analyzer](sh-medical-record-analyzer) | –  | Python worker that analyzes the medical records patients ask about |
+| [sh-document-analyzer](sh-document-analyzer)     | 8088 | FastAPI service that reads the documents patients upload with AI, for sh-medical-record-service |
 | [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, reviews, notifications, administration |
 | [sh-mobile-app](sh-mobile-app)                   | –    | Flutter app for iOS and Android with the same features as sh-web-app      |
 
@@ -35,7 +36,8 @@ browser, mobile app ──► sh-api-gateway ──┬──► sh-user-service 
                                          │        ├─► sh-clinic-service
                                          │        └─► sh-user-service
                                          ├──► sh-medical-record-service ─► PostgreSQL (schema medical_record_service), RustFS
-                                         │        └─► sh-appointment-service
+                                         │        ├─► sh-appointment-service
+                                         │        └─► sh-document-analyzer ──► OpenAI
                                          └──► sh-notification-service ─► PostgreSQL (schema notification_service)
 
 Through RabbitMQ (exchange medical-records):
@@ -74,6 +76,18 @@ Clients reach each service through the gateway under the service's name: `/user-
 `/clinic-service/**` and `/notification-service/**`. The gateway removes the name, so the services' own paths,
 which their READMEs list, start with `/api/v1`. It passes the signed-in user's id and roles on in the
 `X-User-Id` and `X-User-Roles` headers.
+
+## Patient documents
+
+Besides the documents a doctor adds to a visit's medical record, users upload documents of their own, such as
+test results from another lab, on the My documents page. A document has 1 to 20 pages, each a PDF, JPEG or PNG of
+at most 10 MB, and may be attached to a visit, whose patient, doctor and the patient's guardians then see it on the
+visit's page. The list shows each document's creation date and links to its visit. On a document's page its owner
+deletes it, or presses Analyze using AI: sh-medical-record-service answers at once and sends the pages in the
+background to sh-document-analyzer, which reads them with OpenAI and returns the kind of document, its date, a
+plain-language summary and the values it lists. The result is saved as the document's metadata (`JSONB`), and the
+page shows it when it is ready. See [sh-medical-record-service](sh-medical-record-service/README.md#documents)
+and [sh-document-analyzer](sh-document-analyzer/README.md).
 
 ## Roles
 
@@ -122,7 +136,7 @@ containers, name them, such as `docker compose -f infra/docker-compose.yml up -d
 
 The RustFS console is at http://localhost:9001/rustfs/console/ (`minioadmin` / `minioadmin`). Then start
 sh-notification-service and sh-user-service, then sh-doctor-service, sh-clinic-service, sh-appointment-service,
-sh-feedback-service and sh-medical-record-service, then sh-medical-record-analyzer, then sh-api-gateway, then
+sh-feedback-service and sh-medical-record-service, then sh-medical-record-analyzer and sh-document-analyzer, then sh-api-gateway, then
 sh-web-app, each as its README describes. Start sh-notification-service and sh-medical-record-analyzer once before
 saving medical records: they declare the queues, and until then RabbitMQ has nowhere to put the messages. Then open http://localhost:5173. Set `ADMIN_EMAILS` for sh-user-service to the email of the account
 that should approve doctors and clinics. For the mobile app, see

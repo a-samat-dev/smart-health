@@ -13,6 +13,8 @@ import DoctorEditPage from './pages/DoctorEditPage';
 import DoctorPage from './pages/DoctorPage';
 import DoctorRegistrationPage from './pages/DoctorRegistrationPage';
 import DependentsPage from './pages/DependentsPage';
+import DocumentPage from './pages/DocumentPage';
+import DocumentsPage from './pages/DocumentsPage';
 import DoctorsPage from './pages/DoctorsPage';
 import GuardiansPage from './pages/GuardiansPage';
 import HomePage from './pages/HomePage';
@@ -48,6 +50,8 @@ export default function App() {
         <Route path="/feedback" element={<RequireAuth><MyFeedbackPage /></RequireAuth>} />
         <Route path="/visits" element={<RequireAuth><VisitsPage /></RequireAuth>} />
         <Route path="/visits/:appointmentId" element={<RequireAuth><VisitPage /></RequireAuth>} />
+        <Route path="/documents" element={<RequireAuth><DocumentsPage /></RequireAuth>} />
+        <Route path="/documents/:documentId" element={<RequireAuth><DocumentPage /></RequireAuth>} />
         <Route path="/clinics" element={<RequireAuth allowAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="/clinics/new" element={<RequireAuth><ClinicFormPage /></RequireAuth>} />
         <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />

@@ -20,6 +20,7 @@ const ICONS = {
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   history: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
+  documents: 'M8 7V3h9l4 4v12h-4M3 7h9l4 4v10H3zM11 7v5h5',
   feedback: 'M4 5h16v11H9l-5 4z',
   clinic: 'M4 21V7l8-4 8 4v14M10 21v-5h4v5M12 8v4M10 10h4',
   admin: 'M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z',
@@ -98,6 +99,7 @@ export default function ProfileMenu() {
               <>
                 <Link role="menuitem" to="/appointments" className="menu-item"><Icon path={ICONS.calendar} />{t('Appointments')}</Link>
                 <Link role="menuitem" to="/visits" className="menu-item"><Icon path={ICONS.history} />{t('Medical history')}</Link>
+                <Link role="menuitem" to="/documents" className="menu-item"><Icon path={ICONS.documents} />{t('My documents')}</Link>
                 <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />{t('My reviews')}</Link>
                 {/* Patients under 18 ask for guardians; adults manage the dependents they are guardians of. */}
                 {isMinor

@@ -16,6 +16,8 @@ import 'screens/doctor_edit_screen.dart';
 import 'screens/doctor_registration_screen.dart';
 import 'screens/doctor_screen.dart';
 import 'screens/doctors_screen.dart';
+import 'screens/document_screen.dart';
+import 'screens/documents_screen.dart';
 import 'screens/guardians_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
@@ -160,6 +162,16 @@ final _router = GoRouter(
               GoRoute(
                 path: ':appointmentId',
                 builder: (context, state) => VisitScreen(appointmentId: state.pathParameters['appointmentId']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/documents',
+            builder: (context, state) => const DocumentsScreen(),
+            routes: [
+              GoRoute(
+                path: ':documentId',
+                builder: (context, state) => DocumentScreen(documentId: state.pathParameters['documentId']!),
               ),
             ],
           ),

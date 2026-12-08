@@ -78,7 +78,7 @@ public class MedicalRecordService {
 
         MedicalRecordDocument document = new MedicalRecordDocument();
         document.setMedicalRecordId(record.getId());
-        document.setDocumentUrl(storageService.store(record.getId(), file, contentType));
+        document.setDocumentUrl(storageService.store(record.getId().toString(), file, contentType));
         document.setFileName(FileUtils.fileName(file));
         document.setContentType(contentType);
         document.setFileSize(file.getSize());

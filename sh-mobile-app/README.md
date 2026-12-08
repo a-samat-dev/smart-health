@@ -14,7 +14,7 @@ own back stack:
 | Clinics      | Clinics searched by name and filtered by country and city. A clinic's screen has its profile, rating, doctors with their hours there and Book here, and ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change hours and remove doctors. Anyone can register a clinic |
 | Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF, rating, clinics, and patients' ratings and reviews, where you can add yours. Booking shows the doctor's week of slots at the place you pick, their practice or a clinic; tapping a free one books it, or moves the appointment you are rescheduling |
 | Alerts       | Inbox with an unread count, plus Configured reminders for patients: group by appointment, create one-time/daily/weekly notifications, edit or delete one occurrence or its remaining series, and open the medical record        |
-| Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; my reviews; my clinics for clinic admins; Dependents for guardians (book for them, their appointments and history, requests) or My guardians for patients under 18; dark mode; About us and Help & Support; signing out |
+| Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; my documents; my reviews; my clinics for clinic admins; Dependents for guardians (book for them, their appointments and history, requests) or My guardians for patients under 18; dark mode; About us and Help & Support; signing out |
 
 Medical history shows every visit that has started, latest first. A visit shows its details, the doctor's
 recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or
@@ -26,6 +26,16 @@ No only dismisses the push. The visit screen also offers Yes/No consent, shows t
 while analysis is pending. Only the recommendation text is sent to OpenAI. Scheduled reminder pushes follow the
 doctor's explicit instructions. The services need restarting for their new Flyway migrations; reload the mobile
 app after updating its Dart code.
+
+My documents lists the test results and other medical documents you uploaded, newest first, with when each
+was added, its page count and a link to its visit. You upload one document of 1–20 pages (PDF, JPEG or PNG, at
+most 10 MB each and 50 MB in all), put the pages in order and give it an optional title; the app checks these
+limits before uploading (`lib/utils/documents.dart`) and sends the pages as `files` parts in that order to
+`POST /medical-record-service/api/v1/documents`. A document's screen shows its pages; its owner taps "Analyze
+using AI", and the screen checks every 3 seconds until the analysis is done or has failed, then shows the
+document's kind, title, date, summary and its results with Low, Normal, High or Abnormal flags. Only the owner
+deletes it. A visit's screen lists the documents attached to it (`?appointmentId=`) for its patient, guardians
+and doctor, who can each attach more there.
 
 Licenses and documents open in the app, a PDF page by page or an image to zoom, and the share button saves or
 sends them. Times are shown in the phone's time zone.

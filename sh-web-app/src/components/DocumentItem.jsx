@@ -4,7 +4,8 @@ import { formatDate } from '../utils/dates';
 import ErrorMessage from './ErrorMessage';
 import { t } from '../i18n';
 
-const formatSize = (bytes) => (bytes < 1024 * 1024
+/** Such as "350 KB" or "2.4 MB". */
+export const formatSize = (bytes) => (bytes < 1024 * 1024
   ? t('{size} KB', { size: Math.ceil(bytes / 1024) })
   : t('{size} MB', { size: (bytes / 1024 / 1024).toFixed(1) }));
 

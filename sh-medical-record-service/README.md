@@ -1,6 +1,7 @@
 # sh-medical-record-service
 
-Owns the medical record of each visit: what the doctor recommended, and documents such as blood tests. Spring
+Owns the medical record of each visit: what the doctor recommended, and documents such as blood tests; and the
+documents users upload themselves, with their AI analysis by sh-document-analyzer. Spring
 Boot, PostgreSQL (schema `medical_record_service`, migrated by Flyway), RustFS for the files. Runs on port 8085;
 clients reach it through sh-api-gateway under `/medical-record-service`, and every request needs an access token.
 
@@ -12,6 +13,8 @@ A patient's medical history is their visits, from sh-appointment-service, each w
 |----------------------------|-------------------------------------------------------------------------------------|
 | `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `ai_recommendation` (`VARCHAR(4000)`), `created_at`, `updated_at` |
 | `medical_record_documents` | `id`, `medical_record_id`, `document_url` (where the file is in RustFS), `file_name`, `content_type`, `file_size`, `created_at` |
+| `documents`                | `id`, `owner_id`, `appointment_id` (null when not attached to a visit), `title`, `analysis_status`, `metadata` (`JSONB`, the latest analysis), `analysis_requested_at`, `analyzed_at`, `created_at` |
+| `document_pages`           | `id`, `document_id` (deleted with it), `page_number` (from 1), `storage_key` (where the file is in RustFS), `file_name`, `content_type`, `file_size` |
 
 ## API
 
@@ -50,6 +53,45 @@ A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at
 | 413    | A file over 10 MB                                                             |
 | 503    | sh-appointment-service or RustFS cannot be reached                            |
 
+## Documents
+
+Documents users upload themselves, such as test results from another lab, under `/api/v1/documents`. Each has one
+or more pages and may be attached to a visit.
+
+| Method | Path                                 | What it does                                                       | Success |
+|--------|--------------------------------------|--------------------------------------------------------------------|---------|
+| GET    | `/api/v1/documents`                  | Your own documents, newest first; with `?appointmentId=`, those attached to that visit | 200 |
+| POST   | `/api/v1/documents`                  | Uploads a document: multipart `files` parts, its pages in order, and optional `appointmentId` and `title` (at most 255 characters; the first file's name by default) | 201 |
+| GET    | `/api/v1/documents/{id}`             | The document with its pages and analysis                           | 200     |
+| GET    | `/api/v1/documents/{id}/pages/{pageNumber}` | Downloads a page; pages are numbered from 1                 | 200     |
+| DELETE | `/api/v1/documents/{id}`             | Owner: deletes it with all its pages                               | 204     |
+| POST   | `/api/v1/documents/{id}/analysis`    | Owner: has sh-document-analyzer analyze it; asking again afterwards analyzes it anew | 202, `analysisStatus` `ANALYZING` |
+
+A document has `id`, `ownerId`, `appointmentId`, `title`, `pages` (each `pageNumber`, `fileName`, `contentType`,
+`fileSize`), `analysisStatus` (`NOT_ANALYZED`, `ANALYZING`, `COMPLETED` or `FAILED`), `analysis`,
+`analysisRequestedAt`, `analyzedAt` and `createdAt`. `analysis` is the latest completed one, or null: `documentType`,
+`title`, `documentDate` (`YYYY-MM-DD` or null), `language`, `summary` and `findings`, each with `name`, `value`,
+`unit`, `referenceRange` and `flag` (`LOW`, `NORMAL`, `HIGH`, `ABNORMAL` or null).
+
+- **Pages**: 1 to 20 files, each a PDF, JPEG or PNG of at most 10 MB, and 50 MB in all; the kind is read from the
+  file's first bytes.
+- **Who**: the owner does everything. A document attached to a visit is also read by everyone sh-appointment-service
+  lets see that visit: its patient, doctor and the patient's guardians. Attaching needs that same right.
+- **Analysis**: the request answers 202 at once, and once it is committed a background thread sends the pages to
+  sh-document-analyzer and saves its answer as the document's `metadata`, `COMPLETED`; clients poll
+  `GET /api/v1/documents/{id}`. If the analyzer fails or refuses the document, it becomes `FAILED` and the last
+  completed analysis stays. A second request while one runs is 409, unless the running one started over 10 minutes
+  ago and was lost, such as in a restart.
+
+| Status | When                                                                              |
+|--------|-----------------------------------------------------------------------------------|
+| 400    | No files, more than 20, or a file that is not a PDF, JPEG or PNG                  |
+| 403    | Another user's document, or analyzing or deleting one you did not upload          |
+| 404    | An unknown document, page or appointment                                          |
+| 409    | An analysis is already running                                                    |
+| 413    | A file over 10 MB, or over 50 MB in all                                            |
+| 503    | sh-appointment-service or RustFS cannot be reached                                |
+
 ## Calls to other services
 
 Creating a record reads the appointment from sh-appointment-service, `GET /api/v1/appointments/{id}`, directly
@@ -58,7 +100,12 @@ rather than through the gateway, to check the doctor and the start time. It pass
 answers are retried three times with backoff (100 ms, 200 ms, 400 ms), behind a circuit breaker. Reading a
 record, and changing one that exists, call no other service: the record keeps the visit's doctor and patient.
 sh-appointment-service does not let a visit be moved or cancelled once it has started, so a record's visit
-stays as it was.
+stays as it was. Documents attached to a visit ask the same endpoint whether the caller may see the visit.
+
+Analyzing a document calls sh-document-analyzer, `POST /api/v1/analyses` with the pages as multipart `files` parts,
+in the background. Each call waits up to `DOCUMENT_ANALYZER_TIMEOUT` (120 seconds) for the AI. Connection errors and
+5xx answers are retried twice with backoff (1 s, 2 s), fewer than elsewhere because each attempt costs an AI call,
+behind a circuit breaker; a 4xx answer, a document the analyzer cannot read, is not retried.
 
 ## Messages
 
@@ -108,7 +155,7 @@ The legacy `summary` response mirrors `recommendation`; old mock risk and recomm
 ## Running
 
 You need Java 21, Maven, PostgreSQL with a `smart_health` database, RustFS and RabbitMQ (`infra/docker-compose.yml`
-starts them) and sh-appointment-service running.
+starts them) and sh-appointment-service running, and sh-document-analyzer to analyze documents.
 
 ```bash
 mvn spring-boot:run
@@ -118,6 +165,8 @@ mvn spring-boot:run
 |---------------------------|-------------------------|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `5439`, `smart_health`, `postgres`, `postgres` |
 | `APPOINTMENT_SERVICE_URL` | `http://localhost:8083` |
+| `DOCUMENT_ANALYZER_URL`   | `http://localhost:8088` |
+| `DOCUMENT_ANALYZER_TIMEOUT` | `120s`                |
 | `MINIO_URL`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | `http://localhost:9000`, `minioadmin`, `minioadmin` |
 | `MINIO_BUCKET`            | `medical-documents`     |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | `localhost`, `5672`, `guest`, `guest` |
@@ -129,5 +178,5 @@ mvn spring-boot:run
 mvn test
 ```
 
-The tests start PostgreSQL, RabbitMQ and RustFS in Docker with Testcontainers and stand in for sh-appointment-service with a
-stub.
+The tests start PostgreSQL, RabbitMQ and RustFS in Docker with Testcontainers and stand in for sh-appointment-service and
+sh-document-analyzer with stubs.

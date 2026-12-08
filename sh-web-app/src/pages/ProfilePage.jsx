@@ -17,6 +17,14 @@ const today = new Date().toLocaleDateString('en-CA');
 // Dates of birth have no time zone; parsing "1995-04-12" as local midnight keeps the day unchanged.
 const formatBirthDate = (isoDate) => formatDatePart(new Date(`${isoDate}T00:00:00`), { day: 'numeric', month: 'long', year: 'numeric' });
 
+function accountType(profile) {
+  if (profile.roles?.includes('ADMIN')) {
+    return t('Administrator');
+  }
+  return [profile.type === 'DOCTOR' ? t('Doctor') : t('Patient'),
+    profile.roles?.includes('CLINIC_ADMIN') && t('Clinic admin')].filter(Boolean).join(', ');
+}
+
 function toForm(profile) {
   return {
     firstName: profile.firstName,
@@ -129,8 +137,14 @@ export default function ProfilePage() {
   return (
     <div className="stack">
       <section className="card">
-        <div className="card-header">
-          <h1>{profile.firstName} {profile.lastName}</h1>
+        <div className="profile-header">
+          <ProfilePictureEditor profile={profile} onChange={(changed) => { setProfile(changed); reloadProfile(); }}>
+            <h1 className="profile-name">{profile.firstName} {profile.lastName}</h1>
+            <p className="profile-meta">
+              <span className="badge">{accountType(profile)}</span>
+              <span>{t('Member since')} {formatDate(profile.createdAt)}</span>
+            </p>
+          </ProfilePictureEditor>
           <button type="button" className="button button-secondary" onClick={() => setForm(toForm(profile))}>
             {t('Edit profile')}
           </button>
@@ -142,25 +156,14 @@ export default function ProfilePage() {
             <button type="button" className="button" onClick={() => setForm(toForm(profile))}>{t('Edit profile')}</button>
           </div>
         )}
-        <ProfilePictureEditor profile={profile} onChange={(changed) => { setProfile(changed); reloadProfile(); }} />
+        <h2 className="profile-section-title">{t('Personal details')}</h2>
         <dl className="details">
           <dt>{t('Email')}</dt>
           <dd>{profile.email}</dd>
-          <dt>{t('First name')}</dt>
-          <dd>{profile.firstName}</dd>
-          <dt>{t('Last name')}</dt>
-          <dd>{profile.lastName}</dd>
           <dt>{t('Phone number')}</dt>
           <dd>{profile.phoneNumber ?? <span className="empty">{t('Not set')}</span>}</dd>
           <dt>{t('Date of birth')}</dt>
           <dd>{profile.dateOfBirth ? formatBirthDate(profile.dateOfBirth) : <span className="empty">{t('Not set')}</span>}</dd>
-          <dt>{t('Account type')}</dt>
-          <dd>
-            {profile.roles?.includes('ADMIN') ? t('Administrator') : [profile.type === 'DOCTOR' ? t('Doctor') : t('Patient'),
-              profile.roles?.includes('CLINIC_ADMIN') && t('Clinic admin')].filter(Boolean).join(', ')}
-          </dd>
-          <dt>{t('Member since')}</dt>
-          <dd>{formatDate(profile.createdAt)}</dd>
         </dl>
       </section>
       <section className="card">

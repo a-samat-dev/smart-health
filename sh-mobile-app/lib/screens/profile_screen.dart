@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../api/api_client.dart';
 import '../api/doctor_api.dart';
@@ -14,6 +13,7 @@ import '../utils/dates.dart';
 import '../utils/files.dart';
 import '../utils/profile_pictures.dart';
 import '../widgets/avatar.dart';
+import '../widgets/birth_date_field.dart';
 import '../widgets/common.dart';
 import '../widgets/doctor_clinics.dart';
 import '../widgets/file_viewer.dart';

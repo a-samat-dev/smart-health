@@ -9,7 +9,7 @@ docker compose -f infra/docker-compose.yml up -d
 ## Kubernetes
 
 `k8s/` deploys the API gateway, all seven Java backend services, the Python
-medical record analyzer, the web app, PostgreSQL, RabbitMQ, and RustFS in the
+medical record analyzer and document analyzer, the web app, PostgreSQL, RabbitMQ, and RustFS in the
 `smart-health` namespace. The mobile app is distributed separately.
 
 Only these Services are public:
@@ -21,8 +21,9 @@ Only these Services are public:
 | postgres | 5432 |
 | rabbitmq | 5672 (AMQP), 15672 (management UI) |
 
-All backend HTTP Services and RustFS use ClusterIP. The analyzer consumes RabbitMQ
-messages and needs no Service. PostgreSQL, RabbitMQ, and RustFS each have one
+All backend HTTP Services and RustFS use ClusterIP. The medical record analyzer
+consumes RabbitMQ messages and needs no Service; the document analyzer is called
+over HTTP by sh-medical-record-service at `DOCUMENT_ANALYZER_URL`. PostgreSQL, RabbitMQ, and RustFS each have one
 replica, a persistent volume, and recreate updates. The cluster needs a
 LoadBalancer implementation and a default StorageClass.
 
@@ -147,7 +148,7 @@ the `ghcr-pull` image pull secret.
 
 2. Copy the Secret template and replace all password and API key placeholders.
    `secrets.yaml` is ignored by Git. Use distinct strong passwords and a valid
-   `OPENAI_API_KEY` for record analysis.
+   `OPENAI_API_KEY` for record and document analysis.
 
    ```bash
    cp infra/k8s/secrets.yaml.example infra/k8s/secrets.yaml

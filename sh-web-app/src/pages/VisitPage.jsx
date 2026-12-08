@@ -3,7 +3,10 @@ import { Link, useParams } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
 import { medicalRecordApi } from '../api/medicalRecordApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { documentApi } from '../api/documentApi';
 import DocumentItem from '../components/DocumentItem';
+import DocumentRow from '../components/DocumentRow';
+import DocumentUploadForm from '../components/DocumentUploadForm';
 import ErrorMessage from '../components/ErrorMessage';
 import { otherParty } from '../utils/appointments';
 import { formatLongDate, formatTimeRange } from '../utils/dates';
@@ -119,7 +122,40 @@ function Documents({ appointment, record, isDoctor, onChange }) {
   );
 }
 
-/** One visit: its details and its medical record. */
+/**
+ * Documents the patient, a guardian or the doctor attached to the visit, such as earlier test results. Anyone who
+ * sees the visit sees them and can attach more; each person deletes their own on the document's page.
+ */
+function AttachedDocuments({ appointmentId }) {
+  const [documents, setDocuments] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let current = true;
+    documentApi.getAppointmentDocuments(appointmentId)
+      .then((loaded) => current && setDocuments(loaded))
+      .catch((loadError) => current && setError(loadError));
+    return () => {
+      current = false;
+    };
+  }, [appointmentId]);
+
+  return (
+    <>
+      <ErrorMessage error={error} />
+      {documents?.length === 0 && <p className="hint-flush">{t('No documents attached to this visit yet.')}</p>}
+      {documents?.length > 0 && (
+        <ul className="document-list document-rows">
+          {documents.map((document) => <DocumentRow key={document.id} document={document} showVisit={false} />)}
+        </ul>
+      )}
+      <DocumentUploadForm appointmentId={appointmentId}
+                          onUploaded={(document) => setDocuments((existing) => [document, ...(existing ?? [])])} />
+    </>
+  );
+}
+
+/** One visit: its details, its medical record, and the documents attached to it. */
 export default function VisitPage() {
   const { appointmentId } = useParams();
   const userId = tokenStorage.getUserId();
@@ -201,6 +237,10 @@ export default function VisitPage() {
           </section>
         </>
       )}
+      <section className="record-section" aria-labelledby="attached-heading">
+        <h2 id="attached-heading" className="record-section-title">{t('Attached documents')}</h2>
+        <AttachedDocuments appointmentId={appointment.id} />
+      </section>
     </section>
   );
 }

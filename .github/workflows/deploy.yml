@@ -15,6 +15,7 @@ on:
       - sh-clinic-service/**
       - sh-notification-service/**
       - sh-medical-record-analyzer/**
+      - sh-document-analyzer/**
       - sh-web-app/**
       - .github/workflows/deploy.yml
   workflow_dispatch:
@@ -47,7 +48,7 @@ jobs:
         run: |
           all="sh-api-gateway sh-user-service sh-doctor-service sh-appointment-service
             sh-feedback-service sh-medical-record-service sh-clinic-service
-            sh-notification-service sh-medical-record-analyzer sh-web-app"
+            sh-notification-service sh-medical-record-analyzer sh-document-analyzer sh-web-app"
 
           # Build everything on manual runs, unknown history, or workflow edits.
           if [ "$EVENT_NAME" != "push" ] \

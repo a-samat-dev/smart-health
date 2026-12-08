@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        return build(HttpStatus.CONTENT_TOO_LARGE, "The file must be at most 10 MB", List.of(), request);
+        return build(HttpStatus.CONTENT_TOO_LARGE, "Each file must be at most 10 MB, and all files of a request at most 50 MB", List.of(), request);
     }
 
     /** Sent when a request to an upload endpoint is not multipart/form-data. */
@@ -95,6 +95,11 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> build(HttpStatusCode status, String message, List<String> details,
                                            HttpServletRequest request) {
+        // Unexpected errors are logged with their stack trace where they are handled.
+        if (status.value() != HttpStatus.INTERNAL_SERVER_ERROR.value()) {
+            log.warn("{} {} answered {}: {}{}", request.getMethod(), request.getRequestURI(), status.value(), message,
+                    details.isEmpty() ? "" : " " + details);
+        }
         ApiError body = ApiError.builder()
                 .status(status.value())
                 .error(HttpStatus.valueOf(status.value()).getReasonPhrase())

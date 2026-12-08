@@ -21,8 +21,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      # Room for the JSON part next to a 10 MB file.
-      max-request-size: 11MB
+      # A document's pages, at most 20 files of 10 MB each, are limited to 50 MB in all.
+      max-request-size: 50MB
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -64,9 +64,19 @@ spring:
         # each call instead of a time limiter.
         disable-thread-pool: true
         disable-time-limiter: true
+  task:
+    execution:
+      # Document analyses run in the background; each waits up to a couple of minutes for the AI.
+      pool:
+        core-size: 4
+        max-size: 4
+        queue-capacity: 100
+      thread-name-prefix: document-analysis-
 
 services:
   appointment-service: ${APPOINTMENT_SERVICE_URL:http://localhost:8083}
+  document-analyzer: ${DOCUMENT_ANALYZER_URL:http://localhost:8088}
+  document-analyzer-timeout: ${DOCUMENT_ANALYZER_TIMEOUT:120s}
 
 minio:
   url: ${MINIO_URL:http://localhost:9000}

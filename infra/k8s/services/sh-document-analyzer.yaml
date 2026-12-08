@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-document-analyzer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-document-analyzer
+  template:
+    metadata:
+      labels:
+        app: sh-document-analyzer
+    spec:
+      containers:
+      - name: sh-document-analyzer
+        image: ghcr.io/a-samat-dev/sh-document-analyzer:1.0.0
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            # A request holds up to 20 pages of 10 MB, and their base64 copies for OpenAI.
+            memory: "768Mi"
+        ports:
+        - name: http
+          containerPort: 8088
+        env:
+        - name: OPENAI_MODEL
+          valueFrom:
+            configMapKeyRef:
+              name: smart-health-config
+              key: OPENAI_MODEL
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: smart-health-secrets
+              key: OPENAI_API_KEY
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 30
+---
+# Inside the cluster only, for sh-medical-record-service; the gateway does not route to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sh-document-analyzer
+spec:
+  type: ClusterIP
+  selector:
+    app: sh-document-analyzer
+  ports:
+  - name: http
+    port: 8088
+    targetPort: http

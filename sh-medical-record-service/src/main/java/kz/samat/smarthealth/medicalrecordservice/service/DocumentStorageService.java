@@ -33,9 +33,9 @@ public class DocumentStorageService {
 
     private volatile boolean bucketExists;
 
-    /** Stores a file of the medical record and returns its object name. */
-    public String store(UUID medicalRecordId, MultipartFile file, String contentType) {
-        String objectName = medicalRecordId + "/" + UUID.randomUUID();
+    /** Stores a file under the folder, such as a medical record's id, and returns its object name. */
+    public String store(String folder, MultipartFile file, String contentType) {
+        String objectName = folder + "/" + UUID.randomUUID();
         try (InputStream content = file.getInputStream()) {
             createBucketIfMissing();
             minioClient.putObject(PutObjectArgs.builder()
@@ -45,8 +45,9 @@ public class DocumentStorageService {
                     .contentType(contentType)
                     .build());
         } catch (MinioException | IOException | GeneralSecurityException e) {
-            throw unavailable(e);
+            throw unavailable("store", objectName, e);
         }
+        log.debug("Stored {} ({} bytes, {})", objectName, file.getSize(), contentType);
         return objectName;
     }
 
@@ -55,9 +56,11 @@ public class DocumentStorageService {
                 .bucket(properties.bucket())
                 .object(objectName)
                 .build())) {
-            return content.readAllBytes();
+            byte[] bytes = content.readAllBytes();
+            log.debug("Read {} ({} bytes)", objectName, bytes.length);
+            return bytes;
         } catch (MinioException | IOException | GeneralSecurityException e) {
-            throw unavailable(e);
+            throw unavailable("read", objectName, e);
         }
     }
 
@@ -68,8 +71,9 @@ public class DocumentStorageService {
                     .object(objectName)
                     .build());
         } catch (MinioException | IOException | GeneralSecurityException e) {
-            throw unavailable(e);
+            throw unavailable("delete", objectName, e);
         }
+        log.debug("Deleted {}", objectName);
     }
 
     private void createBucketIfMissing() throws MinioException, IOException, GeneralSecurityException {
@@ -78,12 +82,13 @@ public class DocumentStorageService {
         }
         if (!minioClient.bucketExists(BucketExistsArgs.builder().bucket(properties.bucket()).build())) {
             minioClient.makeBucket(MakeBucketArgs.builder().bucket(properties.bucket()).build());
+            log.info("Created storage bucket {}", properties.bucket());
         }
         bucketExists = true;
     }
 
-    private ServiceUnavailableException unavailable(Exception e) {
-        log.warn("MinIO request failed: {}", e.toString());
+    private ServiceUnavailableException unavailable(String action, String objectName, Exception e) {
+        log.warn("MinIO could not {} {} in bucket {}: {}", action, objectName, properties.bucket(), e.toString());
         return new ServiceUnavailableException("File storage");
     }
 }

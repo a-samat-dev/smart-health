@@ -43,8 +43,10 @@ class ApiClient {
       _parse(await _send(method, path, body: body));
 
   /// Sends a request with the access token and returns the JSON body, or null for 204.
-  Future<dynamic> request(String method, String path, {Object? body, List<FilePart>? files, Map<String, Object?>? jsonParts}) async =>
-      _parse(await _authorized(() => _send(method, path, body: body, files: files, jsonParts: jsonParts, token: _tokens.accessToken)));
+  Future<dynamic> request(String method, String path,
+          {Object? body, List<FilePart>? files, Map<String, Object?>? jsonParts, Map<String, String>? fields}) async =>
+      _parse(await _authorized(() => _send(method, path,
+          body: body, files: files, jsonParts: jsonParts, fields: fields, token: _tokens.accessToken)));
 
   /// Fetches a file with the access token, such as a license PDF or a profile picture.
   Future<Uint8List> download(String path) async {
@@ -87,14 +89,16 @@ class ApiClient {
     }
   }
 
-  // A request with files is sent as multipart/form-data, with jsonParts as application/json parts beside them.
+  // A request with files is sent as multipart/form-data, with jsonParts as application/json parts and fields as
+  // plain text fields beside them.
   Future<http.Response> _send(String method, String path,
-      {Object? body, List<FilePart>? files, Map<String, Object?>? jsonParts, String? token}) async {
+      {Object? body, List<FilePart>? files, Map<String, Object?>? jsonParts, Map<String, String>? fields, String? token}) async {
     final uri = Uri.parse('$apiUrl$path');
     final headers = <String, String>{if (token != null) 'Authorization': 'Bearer $token'};
     try {
       if (files != null) {
         final request = http.MultipartRequest(method, uri)..headers.addAll(headers);
+        if (fields != null) request.fields.addAll(fields);
         jsonParts?.forEach((name, value) => request.files.add(http.MultipartFile.fromBytes(
             name, utf8.encode(jsonEncode(value)), contentType: MediaType('application', 'json'))));
         for (final file in files) {
