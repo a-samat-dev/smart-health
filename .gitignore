@@ -32,3 +32,6 @@ npm-debug.log*
 # Task requirements and coding conventions, kept out of the repository
 /requirements/
 /code-convention.txt
+
+# scripts/run-local.sh: logs, process ids and the local JWT signing key
+.local-run/

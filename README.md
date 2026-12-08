@@ -125,6 +125,22 @@ fetches from there.
 
 ## Running everything locally
 
+The quickest way is one script, which starts PostgreSQL, RabbitMQ and RustFS in Docker and every service from
+source on this machine, in dependency order, waiting for each:
+
+```bash
+scripts/run-local.sh start
+```
+
+`scripts/run-local.sh status` shows what is up, `scripts/run-local.sh logs sh-user-service` follows one service's
+log, and `scripts/run-local.sh stop` stops the services (the Docker infrastructure keeps running, with its data).
+Logs go to `.local-run/logs`. It needs Java 21, Maven, uv, Node.js and Docker; settings such as `ADMIN_EMAILS`
+come from the shell or a `.env` in the repository root, and the Python services read their own `.env` for
+`OPENAI_API_KEY`. The root `docker-compose.yml` runs the same stack in containers instead; use one or the other,
+as they bind the same ports.
+
+To start the pieces by hand instead:
+
 You need PostgreSQL with a `smart_health` database on port 5439, RustFS, an S3-compatible store, on port
 9000, and RabbitMQ on port 5672, which `infra/docker-compose.yml` starts:
 
