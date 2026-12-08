@@ -135,7 +135,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     final doctors = _doctors;
     final userId = TokenStorage.instance.userId;
     return Scaffold(
-      appBar: AppBar(title: Text(t('Find a doctor'))),
+      appBar: AppBar(title: Text(t('Find a specialist'))),
       body: PageBody(
         onRefresh: _load,
         children: [
@@ -168,11 +168,11 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           if (_isFiltered) TextButton(onPressed: _clearFilters, child: Text(t('Clear filters'))),
           if (doctors != null)
             Hint(_isFiltered
-                ? plural(doctors.totalItems, '{count} doctor matches', '{count} doctors match')
-                : plural(doctors.totalItems, '{count} doctor', '{count} doctors')),
+                ? plural(doctors.totalItems, '{count} specialist matches', '{count} specialists match')
+                : plural(doctors.totalItems, '{count} specialist', '{count} specialists')),
           ErrorMessage(_error),
-          if (doctors == null && _error == null) Hint(t('Loading doctors…')),
-          if (doctors != null && doctors.items.isEmpty) EmptyState(t('No doctors match these filters.')),
+          if (doctors == null && _error == null) Hint(t('Loading specialists…')),
+          if (doctors != null && doctors.items.isEmpty) EmptyState(t('No specialists match these filters.')),
           for (final doctor in doctors?.items ?? const <Doctor>[]) DoctorCard(doctor: doctor, isYou: doctor.userId == userId, canBook: CurrentUser.instance.isPatient),
           if (doctors != null && doctors.totalPages > 1)
             Row(

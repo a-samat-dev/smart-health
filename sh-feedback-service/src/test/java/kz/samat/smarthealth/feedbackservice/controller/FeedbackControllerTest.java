@@ -132,7 +132,7 @@ class FeedbackControllerTest {
         }
 
         @Test
-        void doctorsRateLikePatientsButOtherRolesCannot() throws Exception {
+        void onlyPatientsRate() throws Exception {
             UUID doctorId = newDoctor();
             String json = """
                     {"doctorId": "%s", "rating": 5}
@@ -140,11 +140,15 @@ class FeedbackControllerTest {
 
             mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newDoctor()).header(USER_ROLES_HEADER, "DOCTOR")
                             .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Only patients can leave feedback"));
+            mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).header(USER_ROLES_HEADER, "PATIENT")
+                            .contentType(APPLICATION_JSON).content(json))
                     .andExpect(status().isCreated());
             mvc.perform(post("/api/v1/feedbacks").header(USER_ID_HEADER, newPatient()).header(USER_ROLES_HEADER, "CLINIC_ADMIN")
                             .contentType(APPLICATION_JSON).content(json))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.message").value("Only patients and doctors can leave feedback"));
+                    .andExpect(jsonPath("$.message").value("Only patients can leave feedback"));
         }
 
         @Test

@@ -87,7 +87,7 @@ class _VisitScreenState extends State<VisitScreen> {
             child: DetailsList([
               (t('When'), Text('${formatLongDate(appointment.startTime)}\n${formatTimeRange(appointment.startTime, appointment.endTime)}')),
               (
-                t('Doctor'),
+                t('Specialist'),
                 isPatient
                     ? InkWell(
                         onTap: () => context.go('/doctors/${appointment.doctorId}'),
@@ -276,7 +276,7 @@ class _DocumentsState extends State<_Documents> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (documents.isEmpty)
-          Hint(widget.isDoctor ? t('No documents attached yet.') : t('The doctor has not attached any documents.'),
+          Hint(widget.isDoctor ? t('No documents attached yet.') : t('The specialist has not attached any documents.'),
               padding: EdgeInsets.zero),
         for (final document in documents) ...[
           ListTile(

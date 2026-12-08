@@ -10,9 +10,9 @@ public record CurrentUser(UUID id, String roles) {
         return hasRole("ADMIN");
     }
 
-    /** Patients book appointments, and so do doctors, who can do everything a patient can. */
+    /** Patients book appointments and rate doctors; doctors and administrators do not. */
     public boolean isPatient() {
-        return hasRole("PATIENT") || hasRole("DOCTOR");
+        return hasRole("PATIENT");
     }
 
     private boolean hasRole(String role) {

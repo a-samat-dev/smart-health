@@ -48,8 +48,8 @@ export function t(text, values) {
 }
 
 /**
- * The text for count things, such as plural(3, '{count} doctor', '{count} doctors'). In ru.js the English plural
- * maps to the Russian forms, { one, few, many }: 1 врач, 2 врача, 5 врачей.
+ * The text for count things, such as plural(3, '{count} specialist', '{count} specialists'). In ru.js the English plural
+ * maps to the Russian forms, { one, few, many }: 1 специалист, 2 специалиста, 5 специалистов.
  */
 export function plural(count, one, other) {
   const forms = DICTIONARIES[current]?.[other];

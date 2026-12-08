@@ -36,15 +36,15 @@ public class FeedbackService {
     private final ModelMapper modelMapper;
 
     /**
-     * Saves the author's rating of an active doctor or clinic. Patients and doctors rate; nobody can rate
-     * themselves or a clinic they manage. Administrators are not patients, so they cannot rate at all.
+     * Saves the author's rating of an active doctor or clinic. Only patients rate, and never a clinic they
+     * manage; doctors and administrators are not patients, so they cannot rate at all.
      */
     @Transactional
     public FeedbackResponse createFeedback(CurrentUser author, FeedbackRequest request) {
         if (!author.isPatient()) {
             throw new ForbiddenException(author.isAdmin()
                     ? "Administrators cannot leave feedback"
-                    : "Only patients and doctors can leave feedback");
+                    : "Only patients can leave feedback");
         }
         UUID authorId = author.id();
         Feedback feedback = new Feedback();

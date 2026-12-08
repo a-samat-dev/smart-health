@@ -53,9 +53,10 @@ public class DoctorService {
     private final ModelMapper modelMapper;
 
     /**
-     * Registers the user as a doctor, waiting for an administrator's approval. The user's type in sh-user-service
-     * changes to DOCTOR last, once the profile is saved: if that call fails, the profile is rolled back and the
-     * user stays a client. Administrators only administer, so they cannot register.
+     * Registers the doctor's profile, waiting for an administrator's approval. Only accounts that signed up as
+     * doctors in sh-user-service can: a patient cannot become a doctor, and administrators only administer. The
+     * doctor account is confirmed in sh-user-service last, once the profile is saved; if that call fails, the
+     * profile is rolled back.
      */
     @Transactional
     public DoctorResponse createDoctor(CurrentUser currentUser, DoctorRequest request, MultipartFile licenseFile) {
@@ -74,6 +75,9 @@ public class DoctorService {
         UserDto user = userClient.getUser(userId);
         if (user.minor()) {
             throw new ForbiddenException(UserClient.MINOR_CANNOT_REGISTER);
+        }
+        if (!user.isDoctor()) {
+            throw new ForbiddenException(UserClient.PATIENT_CANNOT_REGISTER);
         }
         doctor.setFirstName(user.firstName());
         doctor.setLastName(user.lastName());

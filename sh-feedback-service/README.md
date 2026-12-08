@@ -27,8 +27,8 @@ has rated.
 The author's and subject's names are copied in when the feedback is written, so listing feedback needs no calls
 to other services. Lists take `page` (from 0) and `size` (1 to 100, default 20).
 
-Writing a feedback needs the `PATIENT` or `DOCTOR` role from the `X-User-Roles` header the gateway sets: a doctor
-can do everything a patient can. Anyone else gets 403, administrators among them, who are not patients.
+Writing a feedback needs the `PATIENT` role from the `X-User-Roles` header the gateway sets. Anyone else gets
+403: doctors, who are not patients (an account is one or the other), and administrators.
 Administrators manage all feedback instead: they change or delete anyone's, such as a rude review, and list
 what any user wrote.
 
@@ -36,7 +36,7 @@ what any user wrote.
 |--------|-----------------------------------------------------------------------|
 | 400    | Invalid input, both or neither of `doctorId` and `clinicId`, feedback about yourself or a clinic you manage, or a clinic that is not active |
 | 401    | No `X-User-Id` header on a request that needs one                     |
-| 403    | Changing or deleting another user's feedback, or listing theirs, unless you are an administrator; writing one without the `PATIENT` or `DOCTOR` role |
+| 403    | Changing or deleting another user's feedback, or listing theirs, unless you are an administrator; writing one without the `PATIENT` role |
 | 404    | A feedback, doctor or clinic that does not exist                      |
 | 503    | sh-doctor-service, sh-clinic-service or sh-user-service cannot be reached |
 

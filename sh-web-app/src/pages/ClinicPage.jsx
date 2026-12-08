@@ -128,7 +128,7 @@ function ManageRequests({ clinic, members, onJoined }) {
     <section className="panel" aria-labelledby="manage-heading">
       <h2 id="manage-heading" className="panel-title">{t('Requests')}</h2>
       {clinic.status !== 'ACTIVE' && (
-        <p className="hint">{t('Doctors can join once an administrator approves the clinic.')}</p>
+        <p className="hint">{t('Specialists can join once an administrator approves the clinic.')}</p>
       )}
       {requests?.length === 0 && <p className="hint-flush">{t('No requests waiting for an answer.')}</p>}
       {requests?.length > 0 && (
@@ -145,16 +145,16 @@ function ManageRequests({ clinic, members, onJoined }) {
 
       {clinic.status === 'ACTIVE' && (
         <>
-          <h3 className="panel-title">{t('Invite a doctor')}</h3>
+          <h3 className="panel-title">{t('Invite a specialist')}</h3>
           <form className="form-row form-row-wide-first" onSubmit={find}>
             <label className="field">
-              <span className="field-label">{t("Doctor's name")}</span>
+              <span className="field-label">{t("Specialist's name")}</span>
               <input className="field-input" type="search" required value={search} maxLength={100}
                      placeholder={t('Such as Nurlanova')} onChange={(event) => setSearch(event.target.value)} />
             </label>
             <button type="submit" className="button button-secondary field-inline">{t('Search')}</button>
           </form>
-          {found?.length === 0 && <p className="hint-flush">{t('No doctors found.')}</p>}
+          {found?.length === 0 && <p className="hint-flush">{t('No specialists found.')}</p>}
           {found?.length > 0 && (
             <ul className="item-list">
               {found.map((doctor) => {
@@ -359,10 +359,10 @@ export default function ClinicPage() {
 
         <section className="panel" aria-labelledby="doctors-heading">
           <h2 id="doctors-heading" className="panel-title">
-            {t('Doctors')} {doctors && <span className="count">{doctors.length}</span>}
+            {t('Specialists')} {doctors && <span className="count">{doctors.length}</span>}
           </h2>
-          {!doctors && <p className="hint">{t('Loading doctors…')}</p>}
-          {doctors?.length === 0 && <p className="hint-flush">{t('No doctors work here yet.')}</p>}
+          {!doctors && <p className="hint">{t('Loading specialists…')}</p>}
+          {doctors?.length === 0 && <p className="hint-flush">{t('No specialists work here yet.')}</p>}
           {doctors?.length > 0 && (
             <ul className="item-list">
               {doctors.map((membership) => (

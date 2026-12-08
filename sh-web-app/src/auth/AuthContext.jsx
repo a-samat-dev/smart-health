@@ -51,14 +51,14 @@ export function AuthProvider({ children }) {
     reloadProfile,
     // Roles change on the server, such as becoming a clinic admin, so they are read from the profile.
     hasRole: (role) => Boolean(profile?.roles?.includes(role)),
-    // Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
-    isPatient: Boolean(profile?.roles?.some((role) => role === 'PATIENT' || role === 'DOCTOR')),
+    // Only patients book, review and act as guardians. An account is a patient or a doctor, chosen at sign-up, for good.
+    isPatient: Boolean(profile?.roles?.includes('PATIENT')),
     // Under 18: books, and becomes a doctor or a clinic admin, through nobody; a guardian books for them.
     isMinor: Boolean(profile?.minor),
 
-    // Creates the account, then signs in with it.
-    signUp: async (account) => {
-      await authApi.createUser({ ...account, language: toApiLanguage(currentLanguage()) });
+    // Creates the account as a PATIENT or a DOCTOR, then signs in with it.
+    signUp: async (account, role) => {
+      await authApi.createUser({ ...account, role, language: toApiLanguage(currentLanguage()) });
       tokenStorage.save(await authApi.createSession({ email: account.email, password: account.password }));
       setSignedOut(false);
     },

@@ -107,10 +107,10 @@ export default function DoctorPage() {
           ? (
             <>
               <ErrorMessage error={error} />
-              <p className="hint"><Link to={backTo}>{t('Back to the doctors')}</Link></p>
+              <p className="hint"><Link to={backTo}>{t('Back to the specialists')}</Link></p>
             </>
           )
-          : <p className="hint">{t("Loading the doctor's profile…")}</p>}
+          : <p className="hint">{t("Loading the specialist's profile…")}</p>}
       </section>
     );
   }
@@ -138,7 +138,7 @@ export default function DoctorPage() {
             <StatusActions status={doctor.status}
                            onSetStatus={async (status) => setDoctor(await doctorApi.updateStatus(doctor.userId, status))} />
           )}
-          {isYou && <Link to="/doctor-profile/edit" className="button button-secondary">{t('Edit doctor profile')}</Link>}
+          {isYou && <Link to="/doctor-profile/edit" className="button button-secondary">{t('Edit specialist profile')}</Link>}
           {!isYou && isPatient && <Link to={`/doctors/${doctor.userId}/book`} className="button">{t('Book an appointment')}</Link>}
           <Link to={backTo} className="button button-secondary">{t('Back')}</Link>
         </div>
@@ -198,7 +198,7 @@ export default function DoctorPage() {
               })}
             </ul>
             {doctor.timeZone !== browserTimeZone && (
-              <p className="hint">{t("Hours are in the doctor's time zone, {zone}.", { zone: doctor.timeZone })}</p>
+              <p className="hint">{t("Hours are in the specialist's time zone, {zone}.", { zone: doctor.timeZone })}</p>
             )}
           </section>
 

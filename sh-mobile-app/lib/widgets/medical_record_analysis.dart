@@ -118,10 +118,10 @@ class _MedicalRecordAnalysisViewState extends State<MedicalRecordAnalysisView> {
         else if (_loading)
           Hint(t('Loading analysis…'))
         else if (widget.record?.recommendation == null)
-          Hint(t('Available once the doctor writes a recommendation.'))
+          Hint(t('Available once the specialist writes a recommendation.'))
         else if (widget.isPatient && text == null && !_declined) ...[
-          Text(t('You got recommendations from a doctor, do you want us to analyze it?')),
-          Hint(t('Your doctor’s recommendation will be sent to OpenAI. Reminders follow the instructions in it.')),
+          Text(t('You got recommendations from a specialist, do you want us to analyze it?')),
+          Hint(t('Your specialist’s recommendation will be sent to OpenAI. Reminders follow the instructions in it.')),
           Wrap(
             spacing: 12,
             children: [

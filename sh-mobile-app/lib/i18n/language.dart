@@ -58,8 +58,8 @@ String t(String text, [Map<String, Object?> values = const {}]) {
   return _fill(found is String ? found : text, values);
 }
 
-/// The text for count things, such as plural(3, '{count} doctor', '{count} doctors'). In ru.dart the English
-/// plural maps to the Russian forms, {one, few, many}: 1 врач, 2 врача, 5 врачей.
+/// The text for count things, such as plural(3, '{count} specialist', '{count} specialists'). In ru.dart the English
+/// plural maps to the Russian forms, {one, few, many}: 1 специалист, 2 специалиста, 5 специалистов.
 String plural(int count, String one, String other) {
   final forms = LanguageController.instance.code == 'ru' ? ru[other] : null;
   if (forms is Map<String, String>) {

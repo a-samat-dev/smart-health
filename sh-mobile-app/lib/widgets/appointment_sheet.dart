@@ -80,7 +80,7 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
             (
               t('Where'),
               appointment.clinicId == null
-                  ? Text(t("The doctor's own practice"))
+                  ? Text(t("The specialist's own practice"))
                   : InkWell(
                       onTap: () => _leaveTo('/clinics/${appointment.clinicId}'),
                       child: Text(appointment.clinicName!,
@@ -88,7 +88,7 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
                     )
             ),
             (
-              asPatient ? t('Doctor') : t('Patient'),
+              asPatient ? t('Specialist') : t('Patient'),
               asPatient
                   ? InkWell(
                       onTap: () => _leaveTo('/doctors/${appointment.doctorId}'),

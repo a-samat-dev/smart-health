@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { appointmentApi } from '../api/appointmentApi';
 import { tokenStorage } from '../api/tokenStorage';
+import { useAuth } from '../auth/AuthContext';
 import AppointmentDialog from '../components/AppointmentDialog';
 import AppointmentList from '../components/AppointmentList';
 import ErrorMessage from '../components/ErrorMessage';
@@ -32,6 +33,8 @@ function calendarTitle(view, date) {
 
 // The view and the date it shows live in the URL, so reloading or sharing the page keeps them.
 export default function AppointmentsPage() {
+  // Doctors see the appointments booked with them; only patients book.
+  const { isPatient } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = VIEWS.some(([name]) => name === searchParams.get('view')) ? searchParams.get('view') : 'week';
   const date = fromDateKey(searchParams.get('date')) ?? startOfDay(new Date());
@@ -101,7 +104,9 @@ export default function AppointmentsPage() {
             </button>
           ))}
         </div>
-        <Link to={patientId ? `/doctors?patient=${patientId}` : '/doctors'} className="button">{t('Book an appointment')}</Link>
+        {isPatient && (
+          <Link to={patientId ? `/doctors?patient=${patientId}` : '/doctors'} className="button">{t('Book an appointment')}</Link>
+        )}
       </div>
 
       {message && (
@@ -144,7 +149,7 @@ export default function AppointmentsPage() {
           {appointments?.length === 0 && (
             <p className="empty-state">
               {t(`No appointments this ${view}.`)}{' '}
-              <Link to="/doctors">{t('Find a doctor to book one.')}</Link>
+              <Link to="/doctors">{t('Find a specialist to book one.')}</Link>
             </p>
           )}
           {!appointments && !error && <p className="hint">{t('Loading appointments…')}</p>}

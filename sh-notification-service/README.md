@@ -50,7 +50,7 @@ does not undo the change it is about.
 
 ## Configured notifications
 
-Patients (and doctors acting as patients) manage pending AI and personal reminders separately from the inbox.
+Patients (not doctors or administrators) manage pending AI and personal reminders separately from the inbox.
 Future reminders are visible here even though they are excluded from the inbox and its unread count.
 Administrator and other nonpatient roles receive 403. The gateway supplies `X-User-Id` and `X-User-Roles`.
 

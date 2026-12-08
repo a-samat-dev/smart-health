@@ -94,7 +94,7 @@ class ReminderServiceTest {
     @Test
     void onlyPatientRolesManageReminders() {
         ReminderService.requirePatient("PATIENT,CLINIC_ADMIN");
-        ReminderService.requirePatient("DOCTOR");
+        assertThatThrownBy(() -> ReminderService.requirePatient("DOCTOR,CLINIC_ADMIN")).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> ReminderService.requirePatient("ADMIN")).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> ReminderService.requirePatient(null)).isInstanceOf(ForbiddenException.class);
     }

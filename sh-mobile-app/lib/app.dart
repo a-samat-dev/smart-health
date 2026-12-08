@@ -55,6 +55,16 @@ const _adminPaths = {
   '/doctors/:doctorId',
 };
 
+// Only patients book, review and have guardians or dependents; doctors are sent to their appointments.
+const _patientPaths = {
+  '/doctors/:doctorId/book',
+  '/documents',
+  '/documents/:documentId',
+  '/feedback',
+  '/dependents',
+  '/guardians',
+};
+
 final _router = GoRouter(
   initialLocation: '/',
   // The roles arrive after signing in, with the user's profile.
@@ -79,6 +89,17 @@ final _router = GoRouter(
     // Such as after an administrator signed out here and someone else signed in.
     if (user != null && !user.isAdmin && path == '/admin') {
       return '/appointments';
+    }
+    // An account is a patient's or a doctor's from sign-up: doctors do not book, review or have guardians and
+    // dependents, and patients cannot register as doctors.
+    if (user != null && !user.isAdmin) {
+      final isDoctor = user.roles.contains('DOCTOR');
+      if (isDoctor && _patientPaths.contains(state.fullPath)) {
+        return '/appointments';
+      }
+      if (!isDoctor && state.fullPath == '/profile/doctor-registration') {
+        return '/profile';
+      }
     }
     return null;
   },
@@ -248,7 +269,7 @@ class _TabsScaffold extends StatelessWidget {
                       NavigationDestination(
                           icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: t('Clinics')),
                     ),
-                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Doctors'))),
+                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Specialists'))),
                     (3, alerts),
                     (4, menu),
                   ]
@@ -263,7 +284,7 @@ class _TabsScaffold extends StatelessWidget {
                       NavigationDestination(
                           icon: Icon(Icons.local_hospital_outlined), selectedIcon: Icon(Icons.local_hospital), label: t('Clinics')),
                     ),
-                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Doctors'))),
+                    (2, NavigationDestination(icon: Icon(Icons.search), label: t('Specialists'))),
                     (3, alerts),
                     (4, menu),
                   ];

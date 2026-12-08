@@ -58,7 +58,8 @@ public class DoctorController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Register as a doctor",
             description = "Multipart: the profile as JSON in the \"doctor\" part and the license PDF, at most 10 MB, "
-                    + "in the \"licenseFile\" part. Makes the caller's account a DOCTOR. Administrators get 403.")
+                    + "in the \"licenseFile\" part. Only for accounts that signed up as doctors: patients and "
+                    + "administrators get 403, as a patient cannot become a doctor.")
     public ResponseEntity<DoctorResponse> createDoctor(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,
             @Parameter(hidden = true) @RequestHeader(value = USER_ROLES_HEADER, required = false) String roles,

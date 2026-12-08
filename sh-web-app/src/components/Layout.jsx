@@ -36,7 +36,7 @@ export default function Layout() {
               ? <NavLink to="/admin" className="nav-link">{t('Activation requests')}</NavLink>
               : <NavLink to="/" end className="nav-link">{t('Home')}</NavLink>}
             <NavLink to="/clinics" className="nav-link">{t('Clinics')}</NavLink>
-            <NavLink to="/doctors" className="nav-link">{t('Doctors')}</NavLink>
+            <NavLink to="/doctors" className="nav-link">{t('Specialists')}</NavLink>
             <NavLink to="/about" className="nav-link">{t('About us')}</NavLink>
           </nav>
         </div>

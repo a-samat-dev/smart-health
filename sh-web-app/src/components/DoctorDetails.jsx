@@ -33,15 +33,27 @@ export default function DoctorDetails({ userId }) {
     }
   }
 
+  // Signed up as a doctor but has not added the license and practice yet.
+  if (!doctor && error?.status === 404) {
+    return (
+      <div className="card-header">
+        <div>
+          <h2>{t('Finish your specialist registration')}</h2>
+          <p className="hint hint-flush">{t('Add your license and working hours so patients can book appointments with you.')}</p>
+        </div>
+        <Link to="/doctor-registration" className="button">{t('Register as a specialist')}</Link>
+      </div>
+    );
+  }
   if (!doctor) {
-    return error ? <ErrorMessage error={error} /> : <p className="hint">{t('Loading your doctor profile…')}</p>;
+    return error ? <ErrorMessage error={error} /> : <p className="hint">{t('Loading your specialist profile…')}</p>;
   }
   const workingDays = DAYS_OF_WEEK.filter((day) => !doctor.daysOff.includes(day)).map((day) => formatDayOfWeek(day));
   return (
     <>
       <div className="card-header">
-        <h2>{t('Doctor profile')} {doctor.status !== 'ACTIVE' && <StatusBadge status={doctor.status} />}</h2>
-        <Link to="/doctor-profile/edit" className="button button-secondary">{t('Edit doctor profile')}</Link>
+        <h2>{t('Specialist profile')} {doctor.status !== 'ACTIVE' && <StatusBadge status={doctor.status} />}</h2>
+        <Link to="/doctor-profile/edit" className="button button-secondary">{t('Edit specialist profile')}</Link>
       </div>
       {doctor.status === 'PENDING' && (
         <p className="notice">{t('An administrator is checking your license. Patients can find and book you once it is approved.')}</p>

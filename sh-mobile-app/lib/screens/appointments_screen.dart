@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../api/appointment_api.dart';
+import '../auth/current_user.dart';
 import '../models/appointment.dart';
 import '../theme.dart';
 import '../utils/appointments.dart';
@@ -130,7 +131,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(t('Appointments')),
-        actions: [TextButton.icon(onPressed: () => context.go('/doctors'), icon: Icon(Icons.add), label: Text(t('Book')))],
+        // Only patients book.
+        actions: [
+          if (CurrentUser.instance.isPatient)
+            TextButton.icon(onPressed: () => context.go('/doctors'), icon: Icon(Icons.add), label: Text(t('Book'))),
+        ],
       ),
       body: PageBody(
         onRefresh: _reload,
@@ -196,7 +201,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             if (_appointments?.isEmpty ?? false)
               EmptyState(
                 t('No appointments this ${_view.name}.'),
-                action: TextButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a doctor to book one'))),
+                action: CurrentUser.instance.isPatient
+                    ? TextButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a specialist to book one')))
+                    : null,
               ),
             if (_appointments == null && _error == null) Hint(t('Loading appointments…')),
           ],

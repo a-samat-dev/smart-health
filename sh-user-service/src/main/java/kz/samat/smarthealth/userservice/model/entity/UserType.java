@@ -6,7 +6,7 @@ package kz.samat.smarthealth.userservice.model.entity;
  */
 public enum UserType {
 
-    /** Books appointments with doctors. Every user starts as a client. */
+    /** Books appointments with doctors: a patient. */
     CLIENT,
 
     /** Holds the DOCTOR role. */

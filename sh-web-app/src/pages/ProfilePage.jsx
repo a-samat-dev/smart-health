@@ -21,7 +21,7 @@ function accountType(profile) {
   if (profile.roles?.includes('ADMIN')) {
     return t('Administrator');
   }
-  return [profile.type === 'DOCTOR' ? t('Doctor') : t('Patient'),
+  return [profile.type === 'DOCTOR' ? t('Specialist') : t('Patient'),
     profile.roles?.includes('CLINIC_ADMIN') && t('Clinic admin')].filter(Boolean).join(', ');
 }
 
@@ -166,29 +166,22 @@ export default function ProfilePage() {
           <dd>{profile.dateOfBirth ? formatBirthDate(profile.dateOfBirth) : <span className="empty">{t('Not set')}</span>}</dd>
         </dl>
       </section>
+      {/* Patients have no doctor section: an account is a patient or a doctor for good, chosen at sign-up. */}
+      {(profile.roles?.includes('ADMIN') || profile.type === 'DOCTOR') && (
       <section className="card">
-        {profile.roles?.includes('ADMIN') && (
-          // Administrators are not patients, so they cannot register as doctors.
+        {profile.roles?.includes('ADMIN') ? (
           <div className="card-header">
             <div>
               <h2>{t('You are an administrator')}</h2>
               <p className="hint hint-flush">
-                {t('You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its doctors, and remove reviews.')}
+                {t('You manage the platform: you activate and deactivate specialists and clinics, manage any clinic and its specialists, and remove reviews.')}
               </p>
             </div>
             <Link to="/admin" className="button">{t('Activation requests')}</Link>
           </div>
-        )}
-        {!profile.roles?.includes('ADMIN') && !profile.minor && (profile.type === 'DOCTOR' ? <DoctorDetails userId={profile.id} /> : (
-          <div className="card-header">
-            <div>
-              <h2>{t('Are you a doctor?')}</h2>
-              <p className="hint hint-flush">{t('Add your license and working hours so patients can book appointments with you.')}</p>
-            </div>
-            <Link to="/doctor-registration" className="button">{t('Register as a doctor')}</Link>
-          </div>
-        ))}
+        ) : <DoctorDetails userId={profile.id} />}
       </section>
+      )}
       {profile.type === 'DOCTOR' && (
         <section className="card" id="clinics">
           <DoctorClinics />

@@ -45,18 +45,18 @@ class _MyClinicsScreenState extends State<MyClinicsScreen> {
             return PageBody(
               onRefresh: _list.reload,
               children: [
-                Hint(t('Clinics you manage: their profile, doctors and requests to join'), padding: EdgeInsets.zero),
+                Hint(t('Clinics you manage: their profile, specialists and requests to join'), padding: EdgeInsets.zero),
                 ErrorMessage(_list.error),
                 if (items == null && _list.error == null) Hint(t('Loading your clinics…')),
                 if (items != null && items.isEmpty)
                   EmptyState(t('You do not manage any clinics.'),
-                      hint: t('Register one: an administrator approves it, and then you can invite doctors.')),
+                      hint: t('Register one: an administrator approves it, and then you can invite specialists.')),
                 for (final clinic in items ?? const <Clinic>[])
                   Card(
                     child: ListTile(
                       leading: ClinicMark(clinic.name, size: 40),
                       title: Text(clinic.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${clinic.address.city} · ${plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}'),
+                      subtitle: Text('${clinic.address.city} · ${plural(clinic.doctorCount, '{count} specialist', '{count} specialists')}'),
                       trailing: StatusBadge(clinic.status),
                       onTap: () => context.push('/clinics/${clinic.id}'),
                     ),

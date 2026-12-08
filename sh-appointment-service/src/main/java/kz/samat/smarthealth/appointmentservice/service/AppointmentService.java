@@ -68,15 +68,15 @@ public class AppointmentService {
     private final ModelMapper modelMapper;
 
     /**
-     * Books one of the doctor's free slots for the caller, or for a dependent of theirs. Patients and doctors
-     * book; administrators are not patients, so they cannot, and patients under 18 leave it to a guardian.
+     * Books one of the doctor's free slots for the caller, or for a dependent of theirs. Only patients book:
+     * doctors and administrators are not patients, and patients under 18 leave it to a guardian.
      */
     @Transactional
     public AppointmentResponse createAppointment(CurrentUser currentUser, CreateAppointmentRequest request) {
         if (!currentUser.isPatient()) {
             throw new ForbiddenException(currentUser.isAdmin()
                     ? "Administrators cannot book appointments"
-                    : "Only patients and doctors can book appointments");
+                    : "Only patients can book appointments");
         }
         UUID clientId = request.getPatientId() == null ? currentUser.id() : request.getPatientId();
         if (request.getDoctorId().equals(clientId)) {

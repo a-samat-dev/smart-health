@@ -34,11 +34,11 @@ export default function DoctorEditPage() {
     return <section className="card"><ErrorMessage error={loadError} /></section>;
   }
   if (!doctor) {
-    return <section className="card"><p className="hint">{t('Loading your doctor profile…')}</p></section>;
+    return <section className="card"><p className="hint">{t('Loading your specialist profile…')}</p></section>;
   }
   return (
     <section className="card">
-      <h1>{t('Edit doctor profile')}</h1>
+      <h1>{t('Edit specialist profile')}</h1>
       <DoctorForm doctor={doctor} submitLabel={t('Save')} submittingLabel={t('Saving…')} onSubmit={save}
                   onCancel={() => navigate('/profile')} />
     </section>

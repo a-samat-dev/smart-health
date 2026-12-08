@@ -186,7 +186,7 @@ class AppointmentControllerTest {
         }
 
         @Test
-        void doctorsBookLikePatientsButOtherRolesCannot() throws Exception {
+        void onlyPatientsBook() throws Exception {
             UUID doctorId = newDoctor();
             UUID otherDoctorId = newDoctor();
             String json = """
@@ -196,14 +196,18 @@ class AppointmentControllerTest {
             mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, newClient()).header(USER_ROLES_HEADER, "CLINIC_ADMIN")
                             .contentType(APPLICATION_JSON).content(json))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.message").value("Only patients and doctors can book appointments"));
+                    .andExpect(jsonPath("$.message").value("Only patients can book appointments"));
             mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, newClient())
                             .contentType(APPLICATION_JSON).content(json))
                     .andExpect(status().isForbidden());
+            // A doctor is not a patient, so they cannot book, not even with another doctor.
             mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, otherDoctorId).header(USER_ROLES_HEADER, "DOCTOR,CLINIC_ADMIN")
                             .contentType(APPLICATION_JSON).content(json))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.clientId").value(otherDoctorId.toString()));
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Only patients can book appointments"));
+            mvc.perform(post("/api/v1/appointments").header(USER_ID_HEADER, newClient()).header(USER_ROLES_HEADER, "PATIENT,CLINIC_ADMIN")
+                            .contentType(APPLICATION_JSON).content(json))
+                    .andExpect(status().isCreated());
         }
 
         @Test

@@ -89,9 +89,10 @@ the doctor nor the patient may have another appointment then. A unique index on 
 time stops two bookings of the same slot that race each other. The names of the doctor, the patient and the
 specialization are copied onto the appointment, so listing appointments calls no other service.
 
-Booking needs the `PATIENT` role, or `DOCTOR`: a doctor can do everything a patient can, so doctors book
-other doctors too. Anyone else gets 403, administrators among them: they are not patients, so with no bookings
-of their own they have no visits and no medical records either.
+Booking needs the `PATIENT` role. An account is a patient or a doctor, chosen at sign-up, so doctors do not book,
+not even with other doctors. Anyone else gets 403, administrators among them: they are not patients, so with no
+bookings of their own they have no visits and no medical records either. Doctors still see, reschedule and cancel
+the appointments booked with them.
 
 ### Listing
 

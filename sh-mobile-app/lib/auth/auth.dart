@@ -8,7 +8,9 @@ class Auth {
   static final _tokens = TokenStorage.instance;
 
   /// Creates the account, then signs in with it.
+  /// [role] is PATIENT or DOCTOR, and it cannot change later.
   static Future<void> signUp({
+    required String role,
     required String firstName,
     required String lastName,
     required String email,
@@ -23,6 +25,7 @@ class Auth {
         lastName: lastName,
         phoneNumber: phoneNumber,
         dateOfBirth: dateOfBirth,
+        role: role,
         language: toApiLanguage(LanguageController.instance.code));
     await _tokens.save(await AuthApi.createSession(email, password));
   }

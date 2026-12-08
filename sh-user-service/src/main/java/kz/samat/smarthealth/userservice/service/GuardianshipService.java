@@ -163,10 +163,9 @@ public class GuardianshipService {
         }
     }
 
-    /** A guardian is an adult who can book appointments: a patient or a doctor, never an administrator. */
+    /** A guardian is an adult who can book appointments: a patient, never a doctor or an administrator. */
     private static boolean canBeGuardian(User user) {
-        boolean isPatient = user.getRoles().contains(Role.PATIENT) || user.getRoles().contains(Role.DOCTOR);
-        return isPatient && !AgeUtils.isMinor(user.getDateOfBirth());
+        return user.getRoles().contains(Role.PATIENT) && !AgeUtils.isMinor(user.getDateOfBirth());
     }
 
     private void checkGuardianHasRoom(UUID guardianId) {

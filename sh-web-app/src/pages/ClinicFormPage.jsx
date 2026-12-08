@@ -90,7 +90,7 @@ export default function ClinicFormPage() {
       <h1>{clinicId ? t('Edit clinic') : t('Register a clinic')}</h1>
       {!clinicId && (
         <p className="hint hint-top">
-          {t('You manage the clinic. An administrator approves it before patients can find it and doctors can join.')}
+          {t('You manage the clinic. An administrator approves it before patients can find it and specialists can join.')}
         </p>
       )}
       <form className="form" onSubmit={handleSubmit}>
@@ -123,7 +123,7 @@ export default function ClinicFormPage() {
           <FormField label={t('Website (optional)')} name="website" type="url" maxLength={300} placeholder="https://"
                      value={form.website} onChange={update} />
           <label className="field">
-            <span className="field-label">{t("Time zone, for doctors' hours at the clinic")}</span>
+            <span className="field-label">{t("Time zone, for specialists' hours at the clinic")}</span>
             <select className="field-input" name="timeZone" value={form.timeZone} onChange={update}>
               {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
             </select>

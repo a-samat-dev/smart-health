@@ -180,7 +180,7 @@ class _ConfiguredNotificationsState extends State<ConfiguredNotifications> {
         if (_items?.isEmpty ?? false)
           EmptyState(
             t('No configured notifications.'),
-            hint: t('Create a reminder or analyze a doctor’s recommendation.'),
+            hint: t('Create a reminder or analyze a specialist’s recommendation.'),
           ),
         if (_grouped)
           for (final group in groups.entries) ...[

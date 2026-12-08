@@ -53,7 +53,7 @@ public class AppointmentController {
     @PostMapping
     @Operation(summary = "Book an appointment",
             description = "Books one of the doctor's free slots, from GET /api/v1/slots, for you or, with patientId, "
-                    + "for a dependent of yours. Needs the PATIENT or DOCTOR role; anyone else, such as an "
+                    + "for a dependent of yours. Needs the PATIENT role; anyone else, such as a doctor or an "
                     + "administrator, gets 403, and so do patients under 18, whose guardian books for them.")
     public ResponseEntity<AppointmentResponse> createAppointment(
             @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,

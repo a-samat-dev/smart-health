@@ -42,8 +42,8 @@ class InternalUserControllerTest {
     }
 
     @Test
-    void makesTheUserADoctor() throws Exception {
-        String userId = field(createUser(mvc, uniqueEmail()), "id");
+    void confirmsADoctor() throws Exception {
+        String userId = field(createUser(mvc, uniqueEmail(), "DOCTOR"), "id");
 
         mvc.perform(put("/internal/v1/users/{id}/type", userId).contentType(APPLICATION_JSON).content("""
                         {"type": "DOCTOR"}

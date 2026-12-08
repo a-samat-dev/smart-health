@@ -145,7 +145,7 @@ export default function BookingPage() {
     return <section className="card"><ErrorMessage error={loadError} /></section>;
   }
   if (!doctor) {
-    return <section className="card"><p className="hint">{t("Loading the doctor's schedule…")}</p></section>;
+    return <section className="card"><p className="hint">{t("Loading the specialist's schedule…")}</p></section>;
   }
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
@@ -231,7 +231,7 @@ export default function BookingPage() {
       </div>
       {place.timeZone !== browserTimeZone && (
         <p className="hint hint-flush">
-          {t('Times are in your time zone, {zone}. The doctor works {start} – {end} in {placeZone} there.', {
+          {t('Times are in your time zone, {zone}. The specialist works {start} – {end} in {placeZone} there.', {
             zone: browserTimeZone, start: place.hours.start, end: place.hours.end, placeZone: place.timeZone,
           })}
         </p>
@@ -292,9 +292,9 @@ export default function BookingPage() {
                 <p className="hint hint-flush">{specialization && t(specialization.name)}</p>
               )}
               <label className="field">
-                <span className="field-label">{t('Notes for the doctor (optional)')}</span>
+                <span className="field-label">{t('Notes for the specialist (optional)')}</span>
                 <textarea className="field-input" rows={4} maxLength={1000} value={notes}
-                          placeholder={t('Symptoms, questions, anything the doctor should know')}
+                          placeholder={t('Symptoms, questions, anything the specialist should know')}
                           onChange={(event) => setNotes(event.target.value)} />
               </label>
               <ErrorMessage error={error} />

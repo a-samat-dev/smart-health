@@ -176,6 +176,18 @@ class DoctorControllerTest {
         }
 
         @Test
+        void aPatientCannotBecomeADoctor() throws Exception {
+            UUID patientId = userService.addPatient("Dana", "Omarova");
+
+            register(mvc, patientId, doctorJson(), pdf("license"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value(
+                            "Only accounts created as doctor accounts can register as doctors; a patient cannot become a doctor"));
+            mvc.perform(get("/api/v1/doctors/{id}", patientId).header(USER_ID_HEADER, patientId))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
         void rejectsASecondRegistration() throws Exception {
             UUID userId = userService.addUser("Aigerim", "Nurlanova");
             registerDoctor(mvc, userId);

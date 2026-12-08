@@ -78,7 +78,7 @@ export default function AdminPage() {
         <div>
           <h1>{t('Activation requests')}</h1>
           <p className="hint-flush">
-            {t('New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the doctor are notified either way.')}
+            {t('New clinics and specialists stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the specialist are notified either way.')}
           </p>
         </div>
       </div>
@@ -102,7 +102,7 @@ export default function AdminPage() {
                                       }} />
                      )} />
 
-      <ModeratedList title={t('Doctors')} status={status} load={loadDoctors} idOf={(doctor) => doctor.userId}
+      <ModeratedList title={t('Specialists')} status={status} load={loadDoctors} idOf={(doctor) => doctor.userId}
                      renderItem={(doctor, list) => (
                        <ModeratedItem key={doctor.userId} status={doctor.status}
                                       title={<Link to={doctorPath(doctor.userId)}>{t('Dr. {name}', { name: `${doctor.firstName} ${doctor.lastName}` })}</Link>}

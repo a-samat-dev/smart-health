@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
+import '../api/api_error.dart';
 import '../api/doctor_api.dart';
 import '../api/user_api.dart';
 import '../auth/auth.dart';
@@ -135,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               t('Account type'),
                               Text(profile.isAdmin
                                   ? t('Administrator')
-                                  : [profile.isDoctor ? t('Doctor') : t('Patient'), if (profile.isClinicAdmin) t('Clinic admin')]
+                                  : [profile.isDoctor ? t('Specialist') : t('Patient'), if (profile.isClinicAdmin) t('Clinic admin')]
                                       .join(', '))
                             ),
                             (t('Member since'), Text(formatDate(profile.createdAt))),
@@ -143,11 +144,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     ),
-                    // Administrators are not patients, so they cannot register as doctors.
+                    // An account is a patient's or a doctor's from sign-up, so patients have no doctor section.
                     if (profile.isAdmin)
                       SectionCard(
                         title: t('You are an administrator'),
-                        subtitle: t('You manage the platform: you activate and deactivate doctors and clinics, manage any clinic and its doctors, and remove reviews.'),
+                        subtitle: t('You manage the platform: you activate and deactivate specialists and clinics, manage any clinic and its specialists, and remove reviews.'),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: FilledButton(onPressed: () => context.go('/admin'), child: Text(t('Activation requests'))),
@@ -158,22 +159,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         key: ValueKey(_doctorVersion),
                         userId: profile.id,
                         onEdit: () => _openDoctorScreen('/profile/doctor-edit'),
+                        onRegister: () => _openDoctorScreen('/profile/doctor-registration'),
                       ),
                       DoctorClinics(key: ValueKey('clinics$_doctorVersion')),
-                    ]
-                    // Patients under 18 cannot become doctors.
-                    else if (!profile.minor)
-                      SectionCard(
-                        title: t('Are you a doctor?'),
-                        subtitle: t('Add your license and working hours so patients can book appointments with you.'),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: FilledButton(
-                            onPressed: () => _openDoctorScreen('/profile/doctor-registration'),
-                            child: Text(t('Register as a doctor')),
-                          ),
-                        ),
-                      ),
+                    ],
                   ],
                 ),
     );
@@ -381,10 +370,11 @@ class _PictureEditorState extends State<_PictureEditor> {
 
 /// The signed-in doctor's own profile, with their license file.
 class _DoctorDetails extends StatefulWidget {
-  const _DoctorDetails({super.key, required this.userId, required this.onEdit});
+  const _DoctorDetails({super.key, required this.userId, required this.onEdit, required this.onRegister});
 
   final String userId;
   final VoidCallback onEdit;
+  final VoidCallback onRegister;
 
   @override
   State<_DoctorDetails> createState() => _DoctorDetailsState();
@@ -395,17 +385,27 @@ class _DoctorDetailsState extends State<_DoctorDetails> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-        title: t('Doctor profile'),
+        title: t('Specialist profile'),
         action: OutlinedButton(onPressed: widget.onEdit, child: Text(t('Edit'))),
         child: FutureBuilder<Doctor>(
           future: _doctor,
           builder: (context, snapshot) {
+            // A doctor account that has not added its license and working hours yet has no doctor profile.
+            if (snapshot.error case ApiError(status: 404)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Hint(t('Add your license and working hours so patients can book appointments with you.')),
+                  FilledButton(onPressed: widget.onRegister, child: Text(t('Finish your specialist registration'))),
+                ],
+              );
+            }
             if (snapshot.hasError) {
               return ErrorMessage(snapshot.error);
             }
             final doctor = snapshot.data;
             if (doctor == null) {
-              return Hint(t('Loading your doctor profile…'));
+              return Hint(t('Loading your specialist profile…'));
             }
             final workingDays = daysOfWeek.where((day) => !doctor.daysOff.contains(day)).map(formatDayOfWeek);
             return Column(

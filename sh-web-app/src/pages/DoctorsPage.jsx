@@ -91,12 +91,12 @@ export default function DoctorsPage() {
     <section className="card card-wide">
       <div className="card-header">
         <div>
-          <h1>{t('Find a doctor')}</h1>
+          <h1>{t('Find a specialist')}</h1>
           <p className="hint-flush">
             {doctors
               ? isFiltered
-                ? plural(doctors.totalItems, '{count} doctor matches', '{count} doctors match')
-                : plural(doctors.totalItems, '{count} doctor', '{count} doctors')
+                ? plural(doctors.totalItems, '{count} specialist matches', '{count} specialists match')
+                : plural(doctors.totalItems, '{count} specialist', '{count} specialists')
               : ' '}
           </p>
         </div>
@@ -146,10 +146,10 @@ export default function DoctorsPage() {
       </div>
 
       <ErrorMessage error={error} />
-      {!doctors && !error && <p className="hint">{t('Loading doctors…')}</p>}
+      {!doctors && !error && <p className="hint">{t('Loading specialists…')}</p>}
       {doctors?.items.length === 0 && (
         <div className="empty-state">
-          <p>{t('No doctors match these filters.')}</p>
+          <p>{t('No specialists match these filters.')}</p>
           {isFiltered && <button type="button" className="link-button" onClick={clearFilters}>{t('Clear filters')}</button>}
         </div>
       )}

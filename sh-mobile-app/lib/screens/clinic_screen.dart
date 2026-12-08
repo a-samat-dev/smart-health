@@ -160,11 +160,11 @@ class _ClinicScreenState extends State<ClinicScreen> {
             ]),
           ),
           SectionCard(
-            title: '${t('Doctors')} (${doctors.length})',
+            title: '${t('Specialists')} (${doctors.length})',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (doctors.isEmpty) Hint(t('No doctors work here yet.'), padding: EdgeInsets.zero),
+                if (doctors.isEmpty) Hint(t('No specialists work here yet.'), padding: EdgeInsets.zero),
                 for (final membership in doctors)
                   _ClinicDoctorTile(
                     clinic: clinic,
@@ -383,7 +383,7 @@ class _ManageRequestsState extends State<_ManageRequests> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!widget.clinic.isActive) Hint(t('Doctors can join once an administrator approves the clinic.')),
+          if (!widget.clinic.isActive) Hint(t('Specialists can join once an administrator approves the clinic.')),
           if (requests != null && requests.isEmpty) Hint(t('No requests waiting for an answer.'), padding: EdgeInsets.zero),
           for (final request in requests ?? const <MembershipRequest>[])
             MembershipRequestTile(
@@ -397,18 +397,18 @@ class _ManageRequestsState extends State<_ManageRequests> {
             ),
           if (widget.clinic.isActive) ...[
             const Divider(height: 24),
-            Text(t('Invite a doctor'), style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(t('Invite a specialist'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
               controller: _search,
               decoration: InputDecoration(
-                labelText: t("Doctor's name"),
+                labelText: t("Specialist's name"),
                 suffixIcon: IconButton(tooltip: t('Search'), icon: Icon(Icons.search), onPressed: _find),
               ),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _find(),
             ),
-            if (_found != null && _found!.isEmpty) Hint(t('No doctors found.')),
+            if (_found != null && _found!.isEmpty) Hint(t('No specialists found.')),
             for (final doctor in _found ?? const <Doctor>[])
               ListTile(
                 contentPadding: EdgeInsets.zero,

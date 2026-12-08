@@ -14,6 +14,7 @@ class AuthApi {
     required String phoneNumber,
     required DateTime dateOfBirth,
     required String language,
+    required String role,
   }) =>
       _client.publicRequest('POST', '/user-service/api/v1/users', body: {
         'email': email,
@@ -23,6 +24,7 @@ class AuthApi {
         'phoneNumber': phoneNumber,
         'dateOfBirth': DateFormat('yyyy-MM-dd').format(dateOfBirth),
         'language': language,
+        'role': role,
       });
 
   static Future<Session> createSession(String email, String password) async => Session.fromJson(

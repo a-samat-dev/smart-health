@@ -147,7 +147,7 @@ class _BookingScreenState extends State<BookingScreen> {
         appBar: AppBar(title: Text(t('Book an appointment'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
-          child: _loadError == null ? Hint(t("Loading the doctor's schedule…")) : ErrorMessage(_loadError),
+          child: _loadError == null ? Hint(t("Loading the specialist's schedule…")) : ErrorMessage(_loadError),
         ),
       );
     }
@@ -207,7 +207,7 @@ class _BookingScreenState extends State<BookingScreen> {
             ],
           ),
           if (timeZone != deviceTimeZone)
-            Hint(t('Times are in your time zone, {zone}. The doctor works {hours} in {placeZone} there.', {'zone': deviceTimeZone, 'hours': hours, 'placeZone': timeZone}),
+            Hint(t('Times are in your time zone, {zone}. The specialist works {hours} in {placeZone} there.', {'zone': deviceTimeZone, 'hours': hours, 'placeZone': timeZone}),
                 padding: EdgeInsets.zero),
           Hint(
             _isOwnSchedule
@@ -351,8 +351,8 @@ class _BookingSheetState extends State<_BookingSheet> {
               maxLines: 5,
               maxLength: 1000,
               decoration: InputDecoration(
-                labelText: t('Notes for the doctor (optional)'),
-                hintText: t('Symptoms, questions, anything the doctor should know'),
+                labelText: t('Notes for the specialist (optional)'),
+                hintText: t('Symptoms, questions, anything the specialist should know'),
                 alignLabelWithHint: true,
               ),
             ),

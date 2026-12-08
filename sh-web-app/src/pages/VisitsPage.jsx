@@ -53,7 +53,7 @@ export default function VisitsPage() {
           <p className="hint-flush">
             {patientId
               ? <Link to="/dependents">← {t('Dependents')}</Link>
-              : t("Your visits, latest first, with the doctor's recommendations and documents")}
+              : t("Your visits, latest first, with the specialist's recommendations and documents")}
           </p>
         </div>
       </div>

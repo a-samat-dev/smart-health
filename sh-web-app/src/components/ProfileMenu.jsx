@@ -36,7 +36,7 @@ const ICONS = {
  * on a click outside, on Escape, and when a page opens.
  */
 export default function ProfileMenu() {
-  const { profile, hasRole, isMinor, signOut } = useAuth();
+  const { profile, hasRole, isPatient, isMinor, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState(() => storedTheme() ?? systemTheme());
   const menuRef = useRef(null);
@@ -99,12 +99,17 @@ export default function ProfileMenu() {
               <>
                 <Link role="menuitem" to="/appointments" className="menu-item"><Icon path={ICONS.calendar} />{t('Appointments')}</Link>
                 <Link role="menuitem" to="/visits" className="menu-item"><Icon path={ICONS.history} />{t('Medical history')}</Link>
-                <Link role="menuitem" to="/documents" className="menu-item"><Icon path={ICONS.documents} />{t('My documents')}</Link>
-                <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />{t('My reviews')}</Link>
-                {/* Patients under 18 ask for guardians; adults manage the dependents they are guardians of. */}
-                {isMinor
-                  ? <Link role="menuitem" to="/guardians" className="menu-item"><Icon path={ICONS.family} />{t('My guardians')}</Link>
-                  : <Link role="menuitem" to="/dependents" className="menu-item"><Icon path={ICONS.family} />{t('Dependents')}</Link>}
+                {/* Documents, reviews and guardianship are a patient's; doctors are not patients. */}
+                {isPatient && (
+                  <>
+                    <Link role="menuitem" to="/documents" className="menu-item"><Icon path={ICONS.documents} />{t('My documents')}</Link>
+                    <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />{t('My reviews')}</Link>
+                    {/* Patients under 18 ask for guardians; adults manage the dependents they are guardians of. */}
+                    {isMinor
+                      ? <Link role="menuitem" to="/guardians" className="menu-item"><Icon path={ICONS.family} />{t('My guardians')}</Link>
+                      : <Link role="menuitem" to="/dependents" className="menu-item"><Icon path={ICONS.family} />{t('Dependents')}</Link>}
+                  </>
+                )}
                 {/* The clinics you manage; patients register one from the clinics page. */}
                 {hasRole('CLINIC_ADMIN') && (
                   <Link role="menuitem" to="/my-clinics" className="menu-item"><Icon path={ICONS.clinic} />{t('My clinics')}</Link>

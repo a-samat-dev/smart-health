@@ -17,17 +17,17 @@ export default function MyFeedbackPage() {
         <div>
           <h1>{t('My reviews')}</h1>
           <p className="hint-flush">
-            {list.items ? plural(list.totalItems, '{count} review you left about doctors and clinics', '{count} reviews you left about doctors and clinics') : ' '}
+            {list.items ? plural(list.totalItems, '{count} review you left about specialists and clinics', '{count} reviews you left about specialists and clinics') : ' '}
           </p>
         </div>
-        <Link to="/doctors" className="button button-secondary">{t('Find a doctor')}</Link>
+        <Link to="/doctors" className="button button-secondary">{t('Find a specialist')}</Link>
       </div>
       <ErrorMessage error={list.error} />
       {!list.items && !list.error && <p className="hint">{t('Loading your feedback…')}</p>}
       {list.items?.length === 0 && (
         <div className="empty-state">
           <p>{t('You have not rated anyone yet.')}</p>
-          <p className="hint-flush">{t("Open a doctor's or clinic's page after a visit to share how it went.")}</p>
+          <p className="hint-flush">{t("Open a specialist's or clinic's page after a visit to share how it went.")}</p>
         </div>
       )}
       {list.items?.length > 0 && (

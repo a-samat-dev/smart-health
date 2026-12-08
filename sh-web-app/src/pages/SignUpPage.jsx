@@ -11,8 +11,8 @@ const today = new Date().toLocaleDateString('en-CA');
 
 /**
  * Creates the account, with the phone number and the date of birth, which tells whether the patient is under 18.
- * Doctors sign up the same way and then register their license and practice, which is where GuestOnly sends them
- * after /sign-up/doctor.
+ * The account is a patient's or a doctor's for good, so the tab picks the role. Doctors then register their license
+ * and practice, which is where GuestOnly sends them after /sign-up/doctor.
  */
 export default function SignUpPage({ asDoctor = false }) {
   const { signUp } = useAuth();
@@ -28,7 +28,7 @@ export default function SignUpPage({ asDoctor = false }) {
     setSubmitting(true);
     setError(null);
     try {
-      await signUp(form);
+      await signUp(form, asDoctor ? 'DOCTOR' : 'PATIENT');
     } catch (e) {
       setError(e);
       setSubmitting(false);
@@ -40,13 +40,12 @@ export default function SignUpPage({ asDoctor = false }) {
       <h1>{t('Create an account')}</h1>
       <nav className="tabs" aria-label={t('Account type')}>
         <NavLink to="/sign-up" end className="tab">{t('I am a patient')}</NavLink>
-        <NavLink to="/sign-up/doctor" className="tab">{t('I am a doctor')}</NavLink>
+        <NavLink to="/sign-up/doctor" className="tab">{t('I am a specialist')}</NavLink>
       </nav>
-      {asDoctor && (
-        <p className="hint hint-top">
-          {t('After creating your account you add your license, specializations and working hours.')}
-        </p>
-      )}
+      <p className="hint hint-top">
+        {asDoctor && `${t('After creating your account you add your license, specializations and working hours.')} `}
+        {t('An account is either a patient or a specialist, and this cannot be changed later.')}
+      </p>
       <form className="form" onSubmit={handleSubmit}>
         <div className="form-row">
           <FormField label={t('First name')} name="firstName" autoComplete="given-name" required maxLength={100}

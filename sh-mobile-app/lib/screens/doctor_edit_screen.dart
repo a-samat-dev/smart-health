@@ -21,7 +21,7 @@ class _DoctorEditScreenState extends State<DoctorEditScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(t('Edit doctor profile'))),
+        appBar: AppBar(title: Text(t('Edit specialist profile'))),
         body: FutureBuilder<Doctor>(
           future: _doctor,
           builder: (context, snapshot) {
@@ -29,7 +29,7 @@ class _DoctorEditScreenState extends State<DoctorEditScreen> {
               return Padding(padding: const EdgeInsets.all(16), child: ErrorMessage(snapshot.error));
             }
             if (!snapshot.hasData) {
-              return Padding(padding: EdgeInsets.all(16), child: Hint(t('Loading your doctor profile…')));
+              return Padding(padding: EdgeInsets.all(16), child: Hint(t('Loading your specialist profile…')));
             }
             return DoctorForm(
               doctor: snapshot.data,

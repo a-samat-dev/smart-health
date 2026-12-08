@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sh_mobile_app/api/api_client.dart';
 import 'package:sh_mobile_app/api/token_storage.dart';
+import 'package:sh_mobile_app/auth/current_user.dart';
+import 'package:sh_mobile_app/models/user.dart';
 import 'package:sh_mobile_app/screens/appointments_screen.dart';
 import 'package:sh_mobile_app/utils/dates.dart';
 import 'package:sh_mobile_app/widgets/appointment_list.dart';
@@ -26,6 +28,19 @@ Map<String, Object?> _appointment(String id, DateTime start, {bool asPatient = t
   'notes': 'Annual checkup',
   'createdAt': DateTime(2026).toUtc().toIso8601String(),
 };
+
+User _user(String role) => User(
+      id: 'user',
+      email: 'user@example.com',
+      firstName: 'Pat',
+      lastName: 'Lee',
+      phoneNumber: null,
+      dateOfBirth: null,
+      isDoctor: role == 'DOCTOR',
+      roles: [role],
+      hasProfilePicture: false,
+      createdAt: DateTime(2026),
+    );
 
 void main() {
   final requests = <Uri>[];
@@ -59,9 +74,13 @@ void main() {
     requests.clear();
     empty = false;
     TokenStorage.instance.userId = 'user';
+    CurrentUser.instance.profile = _user('PATIENT');
   });
 
-  tearDown(() => TokenStorage.instance.userId = null);
+  tearDown(() {
+    TokenStorage.instance.userId = null;
+    CurrentUser.instance.profile = null;
+  });
 
   Future<void> open(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -76,7 +95,7 @@ void main() {
         ),
         GoRoute(
           path: '/doctors',
-          builder: (_, _) => const Scaffold(body: Text('Find a doctor')),
+          builder: (_, _) => const Scaffold(body: Text('Find a specialist')),
         ),
       ],
     );
@@ -175,6 +194,16 @@ void main() {
 
     await tester.tap(find.text('Book'));
     await tester.pumpAndSettle();
-    expect(find.text('Find a doctor'), findsOneWidget);
+    expect(find.text('Find a specialist'), findsOneWidget);
+  });
+
+  testWidgets('a doctor cannot book', (tester) async {
+    empty = true;
+    CurrentUser.instance.profile = _user('DOCTOR');
+    await open(tester);
+
+    expect(find.text('No appointments this week.'), findsOneWidget);
+    expect(find.text('Book'), findsNothing);
+    expect(find.text('Find a specialist to book one'), findsNothing);
   });
 }

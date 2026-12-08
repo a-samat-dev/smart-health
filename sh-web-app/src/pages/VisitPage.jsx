@@ -100,7 +100,7 @@ function Documents({ appointment, record, isDoctor, onChange }) {
   return (
     <>
       {documents.length === 0 && (
-        <p className="hint-flush">{isDoctor ? t('No documents attached yet.') : t('The doctor has not attached any documents.')}</p>
+        <p className="hint-flush">{isDoctor ? t('No documents attached yet.') : t('The specialist has not attached any documents.')}</p>
       )}
       {documents.length > 0 && (
         <div className="document-list">
@@ -206,7 +206,7 @@ export default function VisitPage() {
       <dl className="details">
         <dt>{t('When')}</dt>
         <dd>{formatLongDate(start)}<br />{formatTimeRange(start, new Date(appointment.endTime))}</dd>
-        <dt>{t('Doctor')}</dt>
+        <dt>{t('Specialist')}</dt>
         <dd>
           {!isDoctor
             ? <Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link>

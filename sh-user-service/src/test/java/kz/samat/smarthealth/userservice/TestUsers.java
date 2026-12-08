@@ -25,10 +25,15 @@ public final class TestUsers {
     }
 
     public static String newUserJson(String email, String password) {
+        return newUserJson(email, password, "PATIENT");
+    }
+
+    /** A sign-up as a PATIENT or a DOCTOR. */
+    public static String newUserJson(String email, String password, String role) {
         return """
                 {"email": "%s", "password": "%s", "firstName": "Aigerim", "lastName": "Nurlanova",
-                 "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1990-05-17"}
-                """.formatted(email, password);
+                 "phoneNumber": "+7 701 123 45 67", "dateOfBirth": "1990-05-17", "role": "%s"}
+                """.formatted(email, password, role);
     }
 
     public static String credentialsJson(String email, String password) {
@@ -39,7 +44,12 @@ public final class TestUsers {
 
     /** Signs up a new user and returns the created user. */
     public static String createUser(MockMvc mvc, String email) throws Exception {
-        return mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(newUserJson(email, PASSWORD)))
+        return createUser(mvc, email, "PATIENT");
+    }
+
+    /** Signs up a new user as a PATIENT or a DOCTOR and returns the created user. */
+    public static String createUser(MockMvc mvc, String email, String role) throws Exception {
+        return mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(newUserJson(email, PASSWORD, role)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
     }

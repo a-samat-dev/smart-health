@@ -174,9 +174,20 @@ class GuardianshipTest {
     void minorsAndDependentsCannotBecomeDoctorsOrClinicAdmins() throws Exception {
         String childId = user("Dana", CHILD_BIRTH_DATE);
 
-        addRole(childId, "DOCTOR").andExpect(status().isForbidden());
+        // A patient never becomes a doctor, whatever their age.
+        addRole(childId, "DOCTOR").andExpect(status().isConflict());
         addRole(childId, "CLINIC_ADMIN").andExpect(status().isForbidden());
         addRole(user("Asel", ADULT_BIRTH_DATE), "CLINIC_ADMIN").andExpect(status().isOk());
+    }
+
+    @Test
+    void aDoctorCannotBeAGuardian() throws Exception {
+        String childId = user("Dana", CHILD_BIRTH_DATE);
+        String doctorId = field(createUser(mvc, uniqueEmail(), "DOCTOR"), "id");
+
+        ask(childId, doctorId)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A guardian must be an adult patient"));
     }
 
     @Test

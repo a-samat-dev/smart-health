@@ -76,7 +76,7 @@ class _AdminScreenState extends State<AdminScreen> {
         onRefresh: () => Future.wait([clinics.reload(), doctors.reload()]),
         children: [
           Hint(
-              t('New clinics and doctors stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the doctor are notified either way.'),
+              t('New clinics and specialists stay hidden from patients until you activate them. Rejecting or deactivating hides them; their admins or the specialist are notified either way.'),
               padding: EdgeInsets.zero),
           SegmentedButton<String>(
             segments: [for (final (status, label) in _statuses) ButtonSegment(value: status, label: Text(t(label)))],
@@ -105,7 +105,7 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ),
           _ModeratedList(
-            title: t('Doctors'),
+            title: t('Specialists'),
             list: doctors,
             emptyText: t(_empty[_status]!),
             itemBuilder: (doctor) => _ModeratedItem(

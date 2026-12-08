@@ -40,6 +40,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
     try {
       await Auth.signUp(
+        role: widget.asDoctor ? 'DOCTOR' : 'PATIENT',
         firstName: _firstName.text.trim(),
         lastName: _lastName.text.trim(),
         email: _email.text.trim(),
@@ -78,13 +79,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 SegmentedButton<bool>(
                   segments: [
                     ButtonSegment(value: false, label: Text(t('I am a patient'))),
-                    ButtonSegment(value: true, label: Text(t('I am a doctor'))),
+                    ButtonSegment(value: true, label: Text(t('I am a specialist'))),
                   ],
                   selected: {widget.asDoctor},
                   showSelectedIcon: false,
                   onSelectionChanged: (selection) =>
                       context.pushReplacement(selection.first ? '/sign-up/doctor' : '/sign-up'),
                 ),
+                Hint(t('An account is either a patient or a specialist, and this cannot be changed later.')),
                 if (widget.asDoctor)
                   Hint(t('After creating your account you add your license, specializations and working hours.')),
                 TextFormField(

@@ -27,7 +27,7 @@ function ClinicCard({ clinic }) {
       <h2>{clinic.name}</h2>
       <span className="doctor-meta">{clinic.address.city}, {clinic.address.country}</span>
       {rating && <Stars value={rating.average} count={rating.count} />}
-      <span className="doctor-meta">{plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}</span>
+      <span className="doctor-meta">{plural(clinic.doctorCount, '{count} specialist', '{count} specialists')}</span>
     </Link>
   );
 }

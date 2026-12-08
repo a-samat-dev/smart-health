@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import kz.samat.smarthealth.userservice.model.entity.Language;
+import kz.samat.smarthealth.userservice.model.entity.Role;
 import lombok.Data;
 
 @Data
@@ -43,4 +44,10 @@ public class CreateUserRequest {
 
     /** The language the user signed up in; RU when left out. */
     private Language language;
+
+    /**
+     * PATIENT or DOCTOR; PATIENT when left out. An account keeps it for good: a patient cannot become a doctor,
+     * and a doctor does not book appointments.
+     */
+    private Role role;
 }

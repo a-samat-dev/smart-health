@@ -165,7 +165,7 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
                 child: PageBody(
                   children: [
                     if (!_editing)
-                      Hint(t('You manage the clinic. An administrator approves it before patients can find it and doctors can join.'), padding: EdgeInsets.zero),
+                      Hint(t('You manage the clinic. An administrator approves it before patients can find it and specialists can join.'), padding: EdgeInsets.zero),
                     TextFormField(
                       controller: _name,
                       decoration: InputDecoration(labelText: t('Name')),
@@ -232,7 +232,7 @@ class _ClinicFormScreenState extends State<ClinicFormScreen> {
                           ? null
                           : t('Start with http:// or https://'),
                     ),
-                    PickerField(label: t("Time zone, for doctors' hours at the clinic"), value: _timeZone, onTap: _chooseTimeZone),
+                    PickerField(label: t("Time zone, for specialists' hours at the clinic"), value: _timeZone, onTap: _chooseTimeZone),
                     ErrorMessage(_error),
                     FilledButton(
                       onPressed: _saving ? null : _save,

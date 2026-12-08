@@ -52,7 +52,9 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    @Operation(summary = "Sign up", description = "Creates an account. Sign in afterwards with POST /api/v1/sessions.")
+    @Operation(summary = "Sign up", description = "Creates an account as a PATIENT (the default) or a DOCTOR, in "
+            + "role. An email has one of the two for good: patients cannot become doctors, and doctors do not book "
+            + "appointments. Sign in afterwards with POST /api/v1/sessions.")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         UserResponse user = userService.createUser(request);
         return ResponseEntity.created(URI.create(USERS_PATH + "/" + user.getId())).body(user);

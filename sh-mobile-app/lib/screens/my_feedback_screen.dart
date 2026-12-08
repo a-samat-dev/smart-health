@@ -36,15 +36,15 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
               onRefresh: _list.reload,
               children: [
                 if (items != null)
-                  Hint(plural(_list.totalItems, '{count} review you left about doctors and clinics', '{count} reviews you left about doctors and clinics'),
+                  Hint(plural(_list.totalItems, '{count} review you left about specialists and clinics', '{count} reviews you left about specialists and clinics'),
                       padding: EdgeInsets.zero),
                 ErrorMessage(_list.error),
                 if (items == null && _list.error == null) Hint(t('Loading your feedback…')),
                 if (items != null && items.isEmpty)
                   EmptyState(
                     t('You have not rated anyone yet.'),
-                    hint: t("Open a doctor's or clinic's page after a visit to share how it went."),
-                    action: OutlinedButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a doctor'))),
+                    hint: t("Open a specialist's or clinic's page after a visit to share how it went."),
+                    action: OutlinedButton(onPressed: () => context.go('/doctors'), child: Text(t('Find a specialist'))),
                   ),
                 if (items != null && items.isNotEmpty)
                   SectionCard(

@@ -10,7 +10,7 @@ class DoctorRegistrationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(t('Register as a doctor'))),
+        appBar: AppBar(title: Text(t('Register as a specialist'))),
         body: DoctorForm(
           submitLabel: t('Register'),
           submittingLabel: t('Registering…'),

@@ -19,8 +19,9 @@ class CurrentUser extends ChangeNotifier {
 
   bool hasRole(String role) => profile?.roles.contains(role) ?? false;
 
-  /// Patients book and review; so do doctors, who can do everything a patient can. Administrators cannot.
-  bool get isPatient => hasRole('PATIENT') || hasRole('DOCTOR');
+  /// Patients book, review and have guardians or dependents. Doctors and administrators cannot: an account is a
+  /// patient's or a doctor's, chosen at sign-up.
+  bool get isPatient => hasRole('PATIENT');
 
   /// Under 18: books through a guardian instead.
   bool get isMinor => profile?.minor ?? false;

@@ -64,11 +64,11 @@ class _DoctorScreenState extends State<DoctorScreen> {
         builder: (context, snapshot) {
           final doctor = snapshot.data;
           return Scaffold(
-            appBar: AppBar(title: Text(doctor == null ? t('Doctor') : t('Dr. {name}', {'name': doctor.fullName}))),
+            appBar: AppBar(title: Text(doctor == null ? t('Specialist') : t('Dr. {name}', {'name': doctor.fullName}))),
             body: doctor == null
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: snapshot.hasError ? ErrorMessage(snapshot.error) : Hint(t("Loading the doctor's profile…")),
+                    child: snapshot.hasError ? ErrorMessage(snapshot.error) : Hint(t("Loading the specialist's profile…")),
                   )
                 : PageBody(
                     onRefresh: _reload,
@@ -133,7 +133,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
             if (_isAdmin)
               StatusActions(status: doctor.status, onSetStatus: _setStatus)
             else if (_isYou)
-              OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: Text(t('Edit doctor profile')))
+              OutlinedButton(onPressed: () => context.go('/profile/doctor-edit'), child: Text(t('Edit specialist profile')))
             else if (CurrentUser.instance.isPatient)
               FilledButton(onPressed: () => context.push('/doctors/${doctor.userId}/book'), child: Text(t('Book an appointment'))),
           ],
@@ -198,7 +198,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   ],
                 ),
               ),
-            if (doctor.timeZone != deviceTimeZone) Hint(t("Hours are in the doctor's time zone, {zone}.", {'zone': doctor.timeZone})),
+            if (doctor.timeZone != deviceTimeZone) Hint(t("Hours are in the specialist's time zone, {zone}.", {'zone': doctor.timeZone})),
           ],
         ),
       );

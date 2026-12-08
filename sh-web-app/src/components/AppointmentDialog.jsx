@@ -52,11 +52,11 @@ export default function AppointmentDialog({ appointment, userId, onClose, onCanc
             <dd>
               {appointment.clinicId
                 ? <Link to={`/clinics/${appointment.clinicId}`}>{appointment.clinicName}</Link>
-                : t("The doctor's own practice")}
+                : t("The specialist's own practice")}
             </dd>
             {appointment.doctorId !== userId && (
               <>
-                <dt>{t('Doctor')}</dt>
+                <dt>{t('Specialist')}</dt>
                 <dd><Link to={doctorPath(appointment.doctorId)}>{t('Dr. {name}', { name: appointment.doctorName })}</Link></dd>
               </>
             )}

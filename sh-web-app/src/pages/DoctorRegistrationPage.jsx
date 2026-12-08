@@ -13,7 +13,7 @@ export default function DoctorRegistrationPage() {
 
   return (
     <section className="card">
-      <h1>{t('Register as a doctor')}</h1>
+      <h1>{t('Register as a specialist')}</h1>
       <p className="hint hint-top">
         {t('Patients find you by your specializations and book appointments in your working hours.')}
       </p>

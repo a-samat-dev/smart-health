@@ -41,13 +41,14 @@ export default function App() {
                element={<GuestOnly redirectTo="/doctor-registration"><SignUpPage asDoctor /></GuestOnly>} />
         {/* Administrators reach only the pages marked allowAdmin, and the admin page; the rest send them there. */}
         <Route path="/profile" element={<RequireAuth allowAdmin><ProfilePage /></RequireAuth>} />
-        <Route path="/doctor-registration" element={<RequireAuth><DoctorRegistrationPage /></RequireAuth>} />
+        {/* Only accounts that signed up as doctors register a doctor profile; patients cannot become doctors. */}
+        <Route path="/doctor-registration" element={<RequireAuth role="DOCTOR"><DoctorRegistrationPage /></RequireAuth>} />
         <Route path="/doctor-profile/edit" element={<RequireAuth><DoctorEditPage /></RequireAuth>} />
         <Route path="/doctors" element={<RequireAuth allowAdmin><DoctorsPage /></RequireAuth>} />
         <Route path="/doctors/:doctorId" element={<RequireAuth allowAdmin><DoctorPage /></RequireAuth>} />
-        <Route path="/doctors/:doctorId/book" element={<RequireAuth><BookingPage /></RequireAuth>} />
+        <Route path="/doctors/:doctorId/book" element={<RequireAuth role="PATIENT"><BookingPage /></RequireAuth>} />
         <Route path="/appointments" element={<RequireAuth><AppointmentsPage /></RequireAuth>} />
-        <Route path="/feedback" element={<RequireAuth><MyFeedbackPage /></RequireAuth>} />
+        <Route path="/feedback" element={<RequireAuth role="PATIENT"><MyFeedbackPage /></RequireAuth>} />
         <Route path="/visits" element={<RequireAuth><VisitsPage /></RequireAuth>} />
         <Route path="/visits/:appointmentId" element={<RequireAuth><VisitPage /></RequireAuth>} />
         <Route path="/documents" element={<RequireAuth><DocumentsPage /></RequireAuth>} />
@@ -57,8 +58,8 @@ export default function App() {
         <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />
         <Route path="/clinics/:clinicId/edit" element={<RequireAuth allowAdmin><ClinicFormPage /></RequireAuth>} />
         <Route path="/my-clinics" element={<RequireAuth><MyClinicsPage /></RequireAuth>} />
-        <Route path="/dependents" element={<RequireAuth><DependentsPage /></RequireAuth>} />
-        <Route path="/guardians" element={<RequireAuth><GuardiansPage /></RequireAuth>} />
+        <Route path="/dependents" element={<RequireAuth role="PATIENT"><DependentsPage /></RequireAuth>} />
+        <Route path="/guardians" element={<RequireAuth role="PATIENT"><GuardiansPage /></RequireAuth>} />
         <Route path="/notifications" element={<RequireAuth allowAdmin><NotificationsPage /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth role="ADMIN"><AdminPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />

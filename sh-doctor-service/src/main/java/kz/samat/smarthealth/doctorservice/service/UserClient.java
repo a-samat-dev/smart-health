@@ -28,6 +28,8 @@ public class UserClient {
 
     public static final String ADMIN_CANNOT_REGISTER = "Administrators cannot register as doctors";
     public static final String MINOR_CANNOT_REGISTER = "Patients under 18 and dependents cannot register as doctors";
+    public static final String PATIENT_CANNOT_REGISTER =
+            "Only accounts created as doctor accounts can register as doctors; a patient cannot become a doctor";
 
     private static final String SERVICE_NAME = "user-service";
     private static final String USERS_PATH = "/internal/v1/users/{id}";
@@ -47,7 +49,7 @@ public class UserClient {
         return call(id, () -> restClient.get().uri(USERS_PATH, id).retrieve().body(UserDto.class));
     }
 
-    /** Safe to retry: setting the type a second time changes nothing. */
+    /** Confirms the doctor account in sh-user-service. Safe to retry: setting the type again changes nothing. */
     public void makeDoctor(UUID id) {
         call(id, () -> restClient.put()
                 .uri(USERS_PATH + "/type", id)
@@ -61,9 +63,9 @@ public class UserClient {
             if (failure instanceof HttpClientErrorException.NotFound) {
                 throw new UserNotFoundException(userId);
             }
-            // sh-user-service refuses to make an administrator a doctor, such as one whose token predates the role.
+            // sh-user-service refuses to make an administrator or a patient a doctor.
             if (failure instanceof HttpClientErrorException.Conflict) {
-                throw new ForbiddenException(ADMIN_CANNOT_REGISTER);
+                throw new ForbiddenException(PATIENT_CANNOT_REGISTER);
             }
             if (failure instanceof HttpClientErrorException.Forbidden) {
                 throw new ForbiddenException(MINOR_CANNOT_REGISTER);

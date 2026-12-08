@@ -85,7 +85,7 @@ export default function ConfiguredNotifications() {
     <ErrorMessage error={list.error ?? error} />
     {!list.items && !list.error && <p className="hint">{t('Loading configured notifications…')}</p>}
     {list.items?.length === 0 && <div className="empty-state"><p>{t('No configured notifications.')}</p>
-      <p className="hint-flush">{t('Create a reminder or analyze a doctor’s recommendation.')}</p></div>}
+      <p className="hint-flush">{t('Create a reminder or analyze a specialist’s recommendation.')}</p></div>}
     {grouped ? groupReminders(list.items ?? []).map((group) => <div className="notification-group" key={group.appointmentId ?? 'personal'}>
       {group.appointmentId ? <AppointmentHeading id={group.appointmentId} /> : <h2>{t('Personal notifications')}</h2>}
       <ul className="item-list">{group.notifications.map(notification)}</ul>

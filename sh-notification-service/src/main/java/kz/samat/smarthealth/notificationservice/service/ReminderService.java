@@ -33,9 +33,10 @@ public class ReminderService {
     private final AppointmentClient appointmentClient;
     private final ModelMapper modelMapper;
 
+    /** Reminders follow a patient's treatment; doctors and administrators are not patients. */
     public static void requirePatient(String roles) {
         List<String> names = Arrays.stream((roles == null ? "" : roles).split(",")).map(String::strip).toList();
-        if (names.contains("ADMIN") || (!names.contains("PATIENT") && !names.contains("DOCTOR"))) {
+        if (names.contains("ADMIN") || !names.contains("PATIENT")) {
             throw new ForbiddenException("Only patients can manage reminders");
         }
     }

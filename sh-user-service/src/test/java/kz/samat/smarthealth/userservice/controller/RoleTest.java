@@ -1,6 +1,7 @@
 package kz.samat.smarthealth.userservice.controller;
 
 import java.security.KeyPair;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,12 +13,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static kz.samat.smarthealth.userservice.TestUsers.claims;
 import static kz.samat.smarthealth.userservice.TestUsers.createSession;
 import static kz.samat.smarthealth.userservice.TestUsers.createUser;
+import static kz.samat.smarthealth.userservice.TestUsers.PASSWORD;
 import static kz.samat.smarthealth.userservice.TestUsers.field;
+import static kz.samat.smarthealth.userservice.TestUsers.newUserJson;
 import static kz.samat.smarthealth.userservice.TestUsers.uniqueEmail;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -45,6 +49,9 @@ class RoleTest {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
     void aNewUserIsAPatient() throws Exception {
         String user = createUser(mvc, uniqueEmail());
@@ -54,44 +61,91 @@ class RoleTest {
     }
 
     @Test
-    void otherServicesGiveAndTakeRoles() throws Exception {
+    void signsUpAsADoctor() throws Exception {
+        String user = createUser(mvc, uniqueEmail(), "DOCTOR");
+
+        assertThat(roles(user)).containsExactly("DOCTOR");
+        assertThat(field(user, "type")).isEqualTo("DOCTOR");
+    }
+
+    @Test
+    void signsUpOnlyAsAPatientOrADoctor() throws Exception {
+        for (String role : List.of("CLINIC_ADMIN", "ADMIN")) {
+            mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(newUserJson(uniqueEmail(), PASSWORD, role)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("You can sign up as a PATIENT or a DOCTOR"));
+        }
+    }
+
+    @Test
+    void aMinorCannotSignUpAsADoctor() throws Exception {
+        mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(
+                        newUserJson(uniqueEmail(), PASSWORD, "DOCTOR").replace("1990-05-17", LocalDate.now().minusYears(15).toString())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("You must be 18 or older to sign up as a doctor"));
+    }
+
+    @Test
+    void anEmailHasOneAccountWithOneRole() throws Exception {
+        String email = uniqueEmail();
+        createUser(mvc, email, "PATIENT");
+
+        mvc.perform(post("/api/v1/users").contentType(APPLICATION_JSON).content(newUserJson(email, PASSWORD, "DOCTOR")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void otherServicesGiveAndTakeClinicAdmin() throws Exception {
         String userId = field(createUser(mvc, uniqueEmail()), "id");
 
         addRole(userId, "CLINIC_ADMIN");
         addRole(userId, "CLINIC_ADMIN");
         mvc.perform(get("/internal/v1/users/{id}", userId)).andExpect(jsonPath("$.roles", contains("PATIENT", "CLINIC_ADMIN")));
+        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "CLINIC_ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles", contains("PATIENT")));
+    }
+
+    @Test
+    void aPatientCannotBecomeADoctor() throws Exception {
+        String userId = field(createUser(mvc, uniqueEmail()), "id");
+
         mvc.perform(put("/internal/v1/users/{id}/type", userId).contentType(APPLICATION_JSON).content("""
                         {"type": "DOCTOR"}
                         """))
-                .andExpect(jsonPath("$.type").value("DOCTOR"))
-                .andExpect(jsonPath("$.roles", contains("DOCTOR", "CLINIC_ADMIN")));
-
-        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "DOCTOR"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("CLIENT"))
-                .andExpect(jsonPath("$.roles", contains("PATIENT", "CLINIC_ADMIN")));
-        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "CLINIC_ADMIN"))
-                .andExpect(jsonPath("$.roles", contains("PATIENT")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("An account is either a patient or a doctor, chosen at sign-up, and cannot change"));
+        mvc.perform(post("/internal/v1/users/{id}/roles", userId).contentType(APPLICATION_JSON).content("""
+                        {"role": "DOCTOR"}
+                        """))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "PATIENT"))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/internal/v1/users/{id}", userId)).andExpect(jsonPath("$.roles", contains("PATIENT")));
     }
 
     @Test
-    void aDoctorIsAlreadyAPatient() throws Exception {
-        String userId = field(createUser(mvc, uniqueEmail()), "id");
-        addRole(userId, "DOCTOR");
+    void aDoctorStaysADoctor() throws Exception {
+        String userId = field(createUser(mvc, uniqueEmail(), "DOCTOR"), "id");
 
-        addRole(userId, "PATIENT");
-        mvc.perform(get("/internal/v1/users/{id}", userId)).andExpect(jsonPath("$.roles", contains("DOCTOR")));
-        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "PATIENT"))
+        // sh-doctor-service confirms the role once the doctor profile is saved, which changes nothing.
+        mvc.perform(put("/internal/v1/users/{id}/type", userId).contentType(APPLICATION_JSON).content("""
+                        {"type": "DOCTOR"}
+                        """))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles", contains("DOCTOR")));
-    }
-
-    @Test
-    void everyoneButAnAdministratorStaysAPatient() throws Exception {
-        String userId = field(createUser(mvc, uniqueEmail()), "id");
-
-        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "PATIENT"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.roles", contains("PATIENT")));
+        mvc.perform(post("/internal/v1/users/{id}/roles", userId).contentType(APPLICATION_JSON).content("""
+                        {"role": "PATIENT"}
+                        """))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/internal/v1/users/{id}/type", userId).contentType(APPLICATION_JSON).content("""
+                        {"type": "CLIENT"}
+                        """))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "DOCTOR"))
+                .andExpect(status().isConflict());
+        addRole(userId, "CLINIC_ADMIN");
+        mvc.perform(get("/internal/v1/users/{id}", userId)).andExpect(jsonPath("$.roles", contains("DOCTOR", "CLINIC_ADMIN")));
     }
 
     @Test
@@ -111,8 +165,7 @@ class RoleTest {
     @Test
     void accessTokensListTheRoles() throws Exception {
         String email = uniqueEmail();
-        String userId = field(createUser(mvc, email), "id");
-        addRole(userId, "DOCTOR");
+        String userId = field(createUser(mvc, email, "DOCTOR"), "id");
         addRole(userId, "CLINIC_ADMIN");
 
         String token = field(createSession(mvc, email), "accessToken");
@@ -172,7 +225,8 @@ class RoleTest {
     void aConfiguredAccountThatIsADoctorIsNotMadeAnAdministratorAtStartup() throws Exception {
         String userId = field(createUser(mvc, "doctor-root@example.com"), "id");
         mvc.perform(delete("/internal/v1/users/{id}/roles/{role}", userId, "ADMIN")).andExpect(status().isOk());
-        addRole(userId, "DOCTOR");
+        // Signing up with this email always makes an administrator, so the account is turned into a doctor here.
+        jdbcTemplate.update("UPDATE user_service.user_roles SET role = 'DOCTOR' WHERE user_id = ?", UUID.fromString(userId));
 
         userService.grantAdminRoles();
 

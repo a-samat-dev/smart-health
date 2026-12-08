@@ -88,7 +88,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
         onRefresh: _load,
         children: [
           if (widget.patientId == null)
-            Hint(t("Your visits, latest first, with the doctor's recommendations and documents"), padding: EdgeInsets.zero),
+            Hint(t("Your visits, latest first, with the specialist's recommendations and documents"), padding: EdgeInsets.zero),
           ErrorMessage(_error),
           if (!_loading && _error == null && _items.isEmpty)
             widget.upcoming

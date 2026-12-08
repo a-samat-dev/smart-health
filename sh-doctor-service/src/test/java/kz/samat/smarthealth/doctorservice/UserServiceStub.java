@@ -82,21 +82,26 @@ public final class UserServiceStub {
         exchange.close();
     }
 
-    /** Adds a client with a new id and returns the id. */
+    /** Adds an account that signed up as a doctor, with a new id, and returns the id. */
     public UUID addUser(String firstName, String lastName) {
-        return addUser(firstName, lastName, false);
+        return addUser(firstName, lastName, "DOCTOR", false);
     }
 
-    /** Adds a client under 18 with a new id and returns the id. */
+    /** Adds a patient, who cannot register as a doctor, with a new id and returns the id. */
+    public UUID addPatient(String firstName, String lastName) {
+        return addUser(firstName, lastName, "CLIENT", false);
+    }
+
+    /** Adds a patient under 18 with a new id and returns the id. */
     public UUID addMinor(String firstName, String lastName) {
-        return addUser(firstName, lastName, true);
+        return addUser(firstName, lastName, "CLIENT", true);
     }
 
-    private UUID addUser(String firstName, String lastName, boolean minor) {
+    private UUID addUser(String firstName, String lastName, String type, boolean minor) {
         UUID id = UUID.randomUUID();
         users.put(id, """
-                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "CLIENT", "minor": %s}
-                """.formatted(id, id, firstName, lastName, minor));
+                {"id": "%s", "email": "%s@example.com", "firstName": "%s", "lastName": "%s", "type": "%s", "minor": %s}
+                """.formatted(id, id, firstName, lastName, type, minor));
         return id;
     }
 

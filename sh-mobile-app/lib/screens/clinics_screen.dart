@@ -156,7 +156,7 @@ class _ClinicCardState extends State<ClinicCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(clinic.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text('${clinic.address.city}, ${clinic.address.country} · ${plural(clinic.doctorCount, '{count} doctor', '{count} doctors')}', style: const TextStyle(color: AppColors.muted)),
+                    Text('${clinic.address.city}, ${clinic.address.country} · ${plural(clinic.doctorCount, '{count} specialist', '{count} specialists')}', style: const TextStyle(color: AppColors.muted)),
                     FutureBuilder<Rating>(
                       future: _rating,
                       builder: (context, snapshot) => snapshot.hasData

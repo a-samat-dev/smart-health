@@ -7,17 +7,17 @@ void main() {
   test('English texts stay as written, with their values filled in', () {
     LanguageController.instance.code = 'en';
     expect(t('Page {page} of {total}', {'page': 2, 'total': 5}), 'Page 2 of 5');
-    expect(plural(1, '{count} doctor', '{count} doctors'), '1 doctor');
-    expect(plural(3, '{count} doctor', '{count} doctors'), '3 doctors');
+    expect(plural(1, '{count} specialist', '{count} specialists'), '1 specialist');
+    expect(plural(3, '{count} specialist', '{count} specialists'), '3 specialists');
   });
 
   test('Russian texts come from the dictionary, with the right plural form', () {
     LanguageController.instance.code = 'ru';
     expect(t('Page {page} of {total}', {'page': 2, 'total': 5}), 'Страница 2 из 5');
-    expect(plural(1, '{count} doctor', '{count} doctors'), '1 врач');
-    expect(plural(3, '{count} doctor', '{count} doctors'), '3 врача');
-    expect(plural(11, '{count} doctor', '{count} doctors'), '11 врачей');
-    expect(plural(21, '{count} doctor', '{count} doctors'), '21 врач');
+    expect(plural(1, '{count} specialist', '{count} specialists'), '1 специалист');
+    expect(plural(3, '{count} specialist', '{count} specialists'), '3 специалиста');
+    expect(plural(11, '{count} specialist', '{count} specialists'), '11 специалистов');
+    expect(plural(21, '{count} specialist', '{count} specialists'), '21 специалист');
   });
 
   test('A text without a translation stays English', () {

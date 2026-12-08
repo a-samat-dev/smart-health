@@ -45,19 +45,29 @@ public class UserService {
     private final AdminProperties adminProperties;
     private final GuardianshipService guardianshipService;
 
-    /** Signs the user up as a patient, or as an administrator when their email is configured as one. */
+    /**
+     * Signs the user up as a patient or a doctor, which they stay, or as an administrator when their email is
+     * configured as one. Patients under 18 cannot sign up as doctors.
+     */
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         String email = EmailUtils.normalize(request.getEmail());
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyExistsException(email);
         }
+        Role role = request.getRole() == null ? Role.PATIENT : request.getRole();
+        if (role != Role.PATIENT && role != Role.DOCTOR) {
+            throw new BadRequestException("You can sign up as a PATIENT or a DOCTOR");
+        }
+        if (role == Role.DOCTOR && AgeUtils.isMinor(request.getDateOfBirth())) {
+            throw new ForbiddenException("You must be 18 or older to sign up as a doctor");
+        }
 
         User user = modelMapper.map(request, User.class);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setLanguage(request.getLanguage() == null ? Language.RU : request.getLanguage());
-        user.getRoles().add(adminEmails().contains(email) ? Role.ADMIN : Role.PATIENT);
+        user.getRoles().add(adminEmails().contains(email) ? Role.ADMIN : role);
         // Flushing sets createdAt and updatedAt before the response is built.
         return toResponse(userRepository.saveAndFlush(user));
     }
@@ -101,7 +111,10 @@ public class UserService {
         return userRepository.findGuardians(dependentId).stream().map(this::toResponse).toList();
     }
 
-    /** For sh-doctor-service, which makes a user a doctor once their doctor profile is saved. */
+    /**
+     * For sh-doctor-service, which confirms a user is a doctor once their doctor profile is saved. Only users who
+     * signed up as doctors are; a patient cannot become one, nor a doctor stop being one.
+     */
     @Transactional
     public UserResponse updateType(UUID id, UserType type) {
         return type == UserType.DOCTOR ? addRole(id, Role.DOCTOR) : removeRole(id, Role.DOCTOR);
@@ -109,30 +122,37 @@ public class UserService {
 
     /**
      * For other services, such as sh-clinic-service, which makes a user a clinic admin. Adding a role twice is
-     * fine, and so is adding PATIENT to a doctor, who is one already; an administrator holds no other role.
-     * Patients under 18 and dependents cannot become doctors or clinic admins.
+     * fine. An administrator holds no other role, and a patient cannot become a doctor or the other way round.
+     * Patients under 18 and dependents cannot become clinic admins.
      */
     @Transactional
     public UserResponse addRole(UUID id, Role role) {
         User user = findUser(id);
-        if (!user.getRoles().contains(role) && !canAdd(user, role)) {
-            throw new RoleConflictException();
+        if (!user.getRoles().contains(role)) {
+            checkCanAdd(user, role);
         }
-        if ((role == Role.DOCTOR || role == Role.CLINIC_ADMIN) && !user.getRoles().contains(role)
-                && (AgeUtils.isMinor(user.getDateOfBirth()) || guardianshipService.isDependent(id))) {
-            throw new ForbiddenException("Patients under 18 and dependents cannot become doctors or clinic admins");
+        if (role == Role.ADMIN) {
+            // An administrator only administers.
+            user.getRoles().remove(Role.PATIENT);
         }
         user.getRoles().add(role);
-        keepPatientRole(user);
         return toResponse(userRepository.saveAndFlush(user));
     }
 
-    /** Removing DOCTOR or ADMIN leaves a patient; every user but an administrator stays one. */
+    /**
+     * Removes CLINIC_ADMIN or ADMIN. A patient or a doctor stays one; a former administrator becomes a patient,
+     * as every user but an administrator is a patient or a doctor.
+     */
     @Transactional
     public UserResponse removeRole(UUID id, Role role) {
         User user = findUser(id);
+        if ((role == Role.PATIENT || role == Role.DOCTOR) && user.getRoles().contains(role)) {
+            throw new RoleConflictException(RoleConflictException.PATIENT_OR_DOCTOR);
+        }
         user.getRoles().remove(role);
-        keepPatientRole(user);
+        if (!user.getRoles().contains(Role.ADMIN) && !user.getRoles().contains(Role.DOCTOR)) {
+            user.getRoles().add(Role.PATIENT);
+        }
         return toResponse(userRepository.saveAndFlush(user));
     }
 
@@ -140,9 +160,9 @@ public class UserService {
     @Transactional
     public void grantAdminRoles() {
         adminEmails().forEach(email -> userRepository.findByEmail(email).ifPresent(user -> {
-            if (canAdd(user, Role.ADMIN)) {
+            if (canBecomeAdmin(user)) {
+                user.getRoles().remove(Role.PATIENT);
                 user.getRoles().add(Role.ADMIN);
-                keepPatientRole(user);
             } else {
                 log.warn("{} is a doctor or a clinic admin, so it is not made an administrator", email);
             }
@@ -208,27 +228,33 @@ public class UserService {
     }
 
     /**
-     * An administrator only administers: they cannot also be a patient, a doctor or a clinic admin. A patient can
-     * become one, and stops being a patient; a doctor or a clinic admin cannot.
+     * An administrator only administers: they cannot also be a patient, a doctor or a clinic admin. A patient or
+     * a doctor stays one for good, so neither becomes the other. Patients under 18 and dependents cannot become
+     * clinic admins.
      */
-    private static boolean canAdd(User user, Role role) {
+    private void checkCanAdd(User user, Role role) {
         Set<Role> roles = user.getRoles();
-        return role == Role.ADMIN
-                ? roles.stream().allMatch(held -> held == Role.ADMIN || held == Role.PATIENT)
-                : !roles.contains(Role.ADMIN);
+        if (role == Role.ADMIN) {
+            if (!canBecomeAdmin(user)) {
+                throw new RoleConflictException(RoleConflictException.ADMIN_ONLY);
+            }
+            return;
+        }
+        if (roles.contains(Role.ADMIN)) {
+            throw new RoleConflictException(RoleConflictException.ADMIN_ONLY);
+        }
+        if (role == Role.PATIENT || role == Role.DOCTOR) {
+            throw new RoleConflictException(RoleConflictException.PATIENT_OR_DOCTOR);
+        }
+        if (role == Role.CLINIC_ADMIN
+                && (AgeUtils.isMinor(user.getDateOfBirth()) || guardianshipService.isDependent(user.getId()))) {
+            throw new ForbiddenException("Patients under 18 and dependents cannot become clinic admins");
+        }
     }
 
-    /**
-     * Every user but an administrator is a patient: they hold PATIENT, or DOCTOR, which allows everything PATIENT
-     * does and so takes its place.
-     */
-    private static void keepPatientRole(User user) {
-        Set<Role> roles = user.getRoles();
-        if (roles.contains(Role.ADMIN) || roles.contains(Role.DOCTOR)) {
-            roles.remove(Role.PATIENT);
-        } else {
-            roles.add(Role.PATIENT);
-        }
+    /** A patient can be made an administrator, and stops being a patient; a doctor or a clinic admin cannot. */
+    private static boolean canBecomeAdmin(User user) {
+        return user.getRoles().stream().allMatch(held -> held == Role.ADMIN || held == Role.PATIENT);
     }
 
     private List<String> adminEmails() {
