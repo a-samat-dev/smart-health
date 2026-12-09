@@ -43,6 +43,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
             + "and n.sentAt is null and n.cancelledAt is null order by n.scheduledAt, n.id")
     List<UUID> findDue(Instant now, Pageable pageable);
 
+    boolean existsByUserIdAndAppointmentIdAndType(UUID userId, UUID appointmentId, String type);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from Notification n where n.id = :id")
     Optional<Notification> findForUpdate(UUID id);

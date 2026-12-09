@@ -52,6 +52,14 @@ account that is a doctor or a clinic admin is skipped at startup, with a warning
 has `type`, `DOCTOR` for doctors and `CLIENT` for everyone else, for clients that read it. Access tokens carry
 the roles in a `roles` claim.
 
+### Names
+
+This service owns users' names. Other services keep only user ids and ask for names when they show them, many at
+once through `GET /internal/v1/users?ids=`. sh-doctor-service is the exception: it keeps doctors' names so they
+can be searched, and when a doctor changes their name here, this service sends it to
+`PUT /internal/v1/doctors/{userId}/name`. That call is best effort: the rename succeeds while sh-doctor-service
+is down, and the doctor's profile keeps the old name until the next rename.
+
 ### Phone number and date of birth
 
 Signing up and saving the profile both require a phone number and a date of birth, which tells whether the
@@ -81,6 +89,7 @@ reach them, and they are left out of Swagger.
 | Method | Path                           | Called by                     | What it does                          | Success |
 |--------|--------------------------------|-------------------------------|---------------------------------------|---------|
 | GET    | `/internal/v1/users/{id}`      | sh-doctor-service, sh-appointment-service | Any user's profile, for their name | 200 |
+| GET    | `/internal/v1/users?ids=`      | sh-appointment-service, sh-feedback-service | Up to 200 users' profiles at once, in any order, leaving out unknown ids, for a page's names | 200 |
 | PUT    | `/internal/v1/users/{id}/type` | sh-doctor-service             | Sets the type, as `{"type": "DOCTOR"}`, which gives the `DOCTOR` role | 200 |
 | POST   | `/internal/v1/users/{id}/roles` | sh-clinic-service            | Adds a role, as `{"role": "CLINIC_ADMIN"}`; adding one the user has changes nothing; 409 when it would make an administrator anything else | 200 |
 | DELETE | `/internal/v1/users/{id}/roles/{role}` | –                     | Removes a role; a user left without `DOCTOR` or `ADMIN` is a `PATIENT` again | 200 |
@@ -154,6 +163,7 @@ mvn spring-boot:run
 | `ADMIN_EMAILS`                                             | empty; comma-separated emails of the platform administrators |
 | `GATEWAY_URL`                                              | `http://localhost:8080`, the server Swagger UI sends requests to |
 | `NOTIFICATION_SERVICE_URL`                                 | `http://localhost:8087`, told about guardian requests |
+| `DOCTOR_SERVICE_URL`                                       | `http://localhost:8082`, told when a doctor renames their account |
 
 ## Tracing
 

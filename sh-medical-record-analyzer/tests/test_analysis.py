@@ -6,34 +6,52 @@ from unittest.mock import AsyncMock
 
 import pytest
 import httpx
-from openai import AsyncOpenAI
+from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from sh_medical_record_analyzer.incoming_messages import MedicalRecord
-from sh_medical_record_analyzer.medical_record_analyzer import AnalysisContent, MedicalRecordAnalyzer, Reminder
+from sh_medical_record_analyzer.medical_record_analyzer import (AnalysisContent, MedicalRecordAnalyzer, Reminder,
+                                                               chat_model)
 from test_messages import RECORD
 from test_worker import SETTINGS
 
-
-def analyzer_with(content=None, refusal=None):
-    message = SimpleNamespace(parsed=content, refusal=refusal)
-    parse = AsyncMock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)]))
-    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(parse=parse)))
-    return MedicalRecordAnalyzer(SETTINGS, client), parse
+KEYED = replace(SETTINGS, openai_api_key="test-key")
 
 
-async def test_calls_openai_with_temperature_zero_and_the_required_structured_format():
-    analyzer, parse = analyzer_with(AnalysisContent(recommendation="Rest as prescribed.", notifications=[]))
+class FakeModel:
+    """A stand-in for the LangChain chat model, so tests send no medical data out and cost nothing."""
+
+    def __init__(self, content=None):
+        self.ainvoke = AsyncMock(return_value={"raw": AIMessage(content=""), "parsed": content, "parsing_error": None})
+        self.structured_with = None
+
+    def with_structured_output(self, schema, **options):
+        self.structured_with = (schema, options)
+        return SimpleNamespace(ainvoke=self.ainvoke)
+
+
+def analyzer_with(content=None):
+    model = FakeModel(content)
+    return MedicalRecordAnalyzer(SETTINGS, model), model
+
+
+def test_uses_a_deterministic_model_that_openai_does_not_store():
+    model = chat_model(KEYED)
+
+    assert model.temperature == 0
+    assert model.model_name == SETTINGS.openai_model
+    assert model.store is False
+
+
+async def test_asks_for_the_structured_analysis_without_the_patients_identity():
+    analyzer, model = analyzer_with(AnalysisContent(recommendation="Rest as prescribed.", notifications=[]))
     record = MedicalRecord.from_dict(RECORD)
 
     result = await analyzer.analyze(record)
 
-    options = parse.call_args.kwargs
-    assert options["temperature"] == 0
-    assert options["model"] == SETTINGS.openai_model
-    assert options["response_format"] is AnalysisContent
-    assert options["store"] is False
-    content = json.loads(options["messages"][1]["content"])
+    assert model.structured_with == (AnalysisContent, {"method": "json_schema", "include_raw": True})
+    messages = model.ainvoke.call_args.args[0]
+    content = json.loads(messages[1]["content"])
     assert content["recommendation"] == RECORD["recommendation"]
     assert content["timeZone"] == "Asia/Almaty"
     assert "clientId" not in content
@@ -74,7 +92,7 @@ def test_rejects_reminders_without_a_time_zone():
 
 
 async def test_refused_or_missing_model_output_is_not_published_as_a_result():
-    analyzer, _ = analyzer_with(refusal="Cannot analyze")
+    analyzer, _ = analyzer_with(None)
     with pytest.raises(ValueError, match="structured analysis"):
         await analyzer.analyze(MedicalRecord.from_dict(RECORD))
 
@@ -85,11 +103,12 @@ async def test_missing_key_does_not_fall_back_to_mock_medical_advice():
         await analyzer.analyze(MedicalRecord.from_dict(RECORD))
 
 
-async def test_real_sdk_serializes_the_schema_and_parses_the_model_response():
+async def test_langchain_sends_a_strict_schema_and_parses_the_model_response():
     """Exercise the SDK boundary without an external request or a paid completion."""
     def handle(request):
         body = json.loads(request.content)
         assert body["temperature"] == 0
+        assert body["store"] is False
         assert body["response_format"]["type"] == "json_schema"
         assert body["response_format"]["json_schema"]["strict"] is True
         return httpx.Response(200, json={
@@ -101,8 +120,8 @@ async def test_real_sdk_serializes_the_schema_and_parses_the_model_response():
             }}],
         })
 
-    async with AsyncOpenAI(api_key="test-key", http_client=httpx.AsyncClient(
-            transport=httpx.MockTransport(handle))) as client:
-        result = await MedicalRecordAnalyzer(SETTINGS, client).analyze(MedicalRecord.from_dict(RECORD))
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http_client:
+        model = chat_model(KEYED, http_async_client=http_client)
+        result = await MedicalRecordAnalyzer(SETTINGS, model).analyze(MedicalRecord.from_dict(RECORD))
     assert result.result.recommendation == "Rest as the doctor advised."
     assert result.result.notifications == []

@@ -22,6 +22,7 @@ import static kz.samat.smarthealth.clinicservice.controller.ClinicController.USE
 import static kz.samat.smarthealth.clinicservice.controller.ClinicController.USER_ROLES_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -296,6 +297,7 @@ class ClinicControllerTest {
             String id = JsonPath.read(mvc.perform(get("/api/v1/membership-requests").param("doctorId", doctorId.toString())
                             .header(USER_ID_HEADER, doctorId))
                     .andExpect(jsonPath("$.items", hasSize(1)))
+                    .andExpect(jsonPath("$.items[0].doctorName").value("Aigerim Nurlanova"))
                     .andReturn().getResponse().getContentAsString(), "$.items[0].id");
 
             decide(doctorId, id, "ACCEPTED").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACCEPTED"));
@@ -515,6 +517,17 @@ class ClinicControllerTest {
             mvc.perform(get("/internal/v1/clinics/{c}", clinicId))
                     .andExpect(jsonPath("$.name").value("Bookable Clinic"))
                     .andExpect(jsonPath("$.adminIds", contains(owner.toString())));
+        }
+
+        @Test
+        void sharesTheNamesOfManyClinicsAtOnce() throws Exception {
+            String first = activeClinic("First Lookup Clinic");
+            String second = activeClinic("Second Lookup Clinic");
+
+            mvc.perform(get("/internal/v1/clinics").param("ids", first, second, UUID.randomUUID().toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(2)))
+                    .andExpect(jsonPath("$[*].name", containsInAnyOrder("First Lookup Clinic", "Second Lookup Clinic")));
         }
     }
 }

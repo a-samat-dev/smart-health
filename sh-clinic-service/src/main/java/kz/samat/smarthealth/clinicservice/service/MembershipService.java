@@ -2,7 +2,9 @@ package kz.samat.smarthealth.clinicservice.service;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -66,17 +68,20 @@ public class MembershipService {
     @Transactional(readOnly = true)
     public List<ClinicDoctorResponse> getClinicDoctors(UUID clinicId, CurrentUser currentUser) {
         clinicService.findVisibleClinic(clinicId, currentUser);
-        return clinicDoctorRepository.findByClinicIdOrderByDoctorName(clinicId).stream().map(this::toResponse).toList();
+        // sh-doctor-service owns the names, so the doctors are sorted once their names are known.
+        return toResponses(clinicDoctorRepository.findByClinicId(clinicId)).stream()
+                .sorted(Comparator.comparing(ClinicDoctorResponse::getDoctorName, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(ClinicDoctorResponse::getDoctorId))
+                .toList();
     }
 
     /** The clinics a doctor works at. Others only see active clinics; the doctor and administrators see all. */
     @Transactional(readOnly = true)
     public List<ClinicDoctorResponse> getDoctorClinics(UUID doctorId, CurrentUser currentUser) {
         boolean seesAll = currentUser.is(doctorId) || currentUser.isAdmin();
-        return clinicDoctorRepository.findByDoctorIdOrderByClinicName(doctorId).stream()
+        return toResponses(clinicDoctorRepository.findByDoctorIdOrderByClinicName(doctorId).stream()
                 .filter(membership -> seesAll || membership.getClinic().getStatus() == ClinicStatus.ACTIVE)
-                .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
     /**
@@ -100,11 +105,11 @@ public class MembershipService {
         membership.setWorkEnd(hours.getEnd());
         membership.getDaysOff().clear();
         membership.getDaysOff().addAll(request.getDaysOff());
-        ClinicDoctorResponse response = toResponse(clinicDoctorRepository.saveAndFlush(membership));
+        ClinicDoctorResponse response = toResponses(List.of(clinicDoctorRepository.saveAndFlush(membership))).getFirst();
 
         String what = "Hours at " + clinic.getName() + " are now " + hours.getStart() + " – " + hours.getEnd() + ".";
         if (byDoctor) {
-            notifyAdmins(clinic, "CLINIC_HOURS_CHANGED", "Dr. " + membership.getDoctorName() + " changed their hours", what);
+            notifyAdmins(clinic, "CLINIC_HOURS_CHANGED", doctorTitle(response.getDoctorName()) + " changed their hours", what);
         } else {
             notificationClient.notify(new NotificationRequest(doctorId, "CLINIC_HOURS_CHANGED",
                     clinic.getName() + " changed your hours", what, DOCTOR_CLINICS_LINK));
@@ -123,7 +128,7 @@ public class MembershipService {
         }
         clinicDoctorRepository.delete(membership);
         if (byDoctor) {
-            notifyAdmins(clinic, "CLINIC_DOCTOR_LEFT", "Dr. " + membership.getDoctorName() + " left " + clinic.getName(),
+            notifyAdmins(clinic, "CLINIC_DOCTOR_LEFT", doctorTitle(doctorClient.getName(doctorId)) + " left " + clinic.getName(),
                     "Patients can no longer book them at the clinic.");
         } else {
             notificationClient.notify(new NotificationRequest(doctorId, "CLINIC_DOCTOR_REMOVED",
@@ -163,11 +168,10 @@ public class MembershipService {
         MembershipRequest membershipRequest = new MembershipRequest();
         membershipRequest.setClinic(clinic);
         membershipRequest.setDoctorId(doctor.userId());
-        membershipRequest.setDoctorName(doctor.fullName());
         membershipRequest.setDirection(direction);
         membershipRequest.setMessage(request.getMessage() == null || request.getMessage().isBlank() ? null : request.getMessage().strip());
         membershipRequest.setCreatedBy(currentUser.id());
-        MembershipRequestResponse response = toResponse(requestRepository.saveAndFlush(membershipRequest));
+        MembershipRequestResponse response = toResponse(requestRepository.saveAndFlush(membershipRequest), doctor.fullName());
 
         String message = membershipRequest.getMessage() == null ? "" : " They wrote: \"" + membershipRequest.getMessage() + "\"";
         if (direction == RequestDirection.INVITATION) {
@@ -206,7 +210,9 @@ public class MembershipService {
                     ? requestRepository.findByDoctorId(doctorId, pageable)
                     : requestRepository.findByDoctorIdAndStatus(doctorId, status, pageable);
         }
-        return PageResponse.of(found.map(this::toResponse));
+        Map<UUID, DoctorDto> doctors = doctorClient.getDoctors(
+                found.getContent().stream().map(MembershipRequest::getDoctorId).collect(Collectors.toSet()));
+        return PageResponse.of(found.map(request -> toResponse(request, fullName(doctors.get(request.getDoctorId())))));
     }
 
     /**
@@ -242,16 +248,21 @@ public class MembershipService {
             }
             default -> throw new BadRequestException("The status can be ACCEPTED, DECLINED or CANCELLED");
         }
+        String doctorName;
         if (decision == RequestStatus.ACCEPTED) {
             if (clinic.getStatus() != ClinicStatus.ACTIVE) {
                 throw new BadRequestException("The clinic is waiting for an administrator's approval or was deactivated");
             }
-            addDoctor(clinic, doctorClient.getActiveDoctor(request.getDoctorId()));
+            DoctorDto doctor = doctorClient.getActiveDoctor(request.getDoctorId());
+            addDoctor(clinic, doctor);
+            doctorName = doctor.fullName();
+        } else {
+            doctorName = doctorClient.getName(request.getDoctorId());
         }
         request.setStatus(decision);
         request.setDecidedAt(Instant.now());
-        MembershipRequestResponse response = toResponse(requestRepository.saveAndFlush(request));
-        notifyDecision(request, decision);
+        MembershipRequestResponse response = toResponse(requestRepository.saveAndFlush(request), doctorName);
+        notifyDecision(request, decision, doctorName);
         return response;
     }
 
@@ -271,11 +282,6 @@ public class MembershipService {
         ClinicDoctor membership = new ClinicDoctor();
         membership.setClinic(clinic);
         membership.setDoctorId(doctor.userId());
-        membership.setDoctorName(doctor.fullName());
-        membership.setSpecializations(doctor.specializations().stream()
-                .map(DoctorDto.Specialization::name)
-                .sorted()
-                .collect(Collectors.joining(", ")));
         membership.setWorkStart(doctor.workingHours().getStart());
         membership.setWorkEnd(doctor.workingHours().getEnd());
         membership.getDaysOff().addAll(doctor.daysOff() == null ? Set.of() : doctor.daysOff());
@@ -283,10 +289,10 @@ public class MembershipService {
     }
 
     /** Tells the side that asked about an answer, or the side that was asked about a cancellation. */
-    private void notifyDecision(MembershipRequest request, RequestStatus decision) {
+    private void notifyDecision(MembershipRequest request, RequestStatus decision, String doctorName) {
         Clinic clinic = request.getClinic();
         boolean tellDoctor = (request.getDirection() == RequestDirection.APPLICATION) != (decision == RequestStatus.CANCELLED);
-        String doctor = "Dr. " + request.getDoctorName();
+        String doctor = doctorTitle(doctorName);
         String type = "CLINIC_REQUEST_" + decision.name();
         String title = switch (decision) {
             case ACCEPTED -> tellDoctor ? "You joined " + clinic.getName() : doctor + " joined " + clinic.getName();
@@ -326,8 +332,28 @@ public class MembershipService {
         return hours;
     }
 
-    private ClinicDoctorResponse toResponse(ClinicDoctor membership) {
+    /** "Dr. Aigerim Nurlanova", or "A doctor" while sh-doctor-service cannot be reached. */
+    private static String doctorTitle(String doctorName) {
+        return doctorName == null ? "A doctor" : "Dr. " + doctorName;
+    }
+
+    private static String fullName(DoctorDto doctor) {
+        return doctor == null ? null : doctor.fullName();
+    }
+
+    /** The memberships, with the doctors' names and specializations from sh-doctor-service, looked up at once. */
+    private List<ClinicDoctorResponse> toResponses(List<ClinicDoctor> memberships) {
+        Map<UUID, DoctorDto> doctors = doctorClient.getDoctors(
+                memberships.stream().map(ClinicDoctor::getDoctorId).collect(Collectors.toSet()));
+        return memberships.stream().map(membership -> toResponse(membership, doctors.get(membership.getDoctorId()))).toList();
+    }
+
+    private ClinicDoctorResponse toResponse(ClinicDoctor membership, DoctorDto doctor) {
         ClinicDoctorResponse response = modelMapper.map(membership, ClinicDoctorResponse.class);
+        if (doctor != null) {
+            response.setDoctorName(doctor.fullName());
+            response.setSpecializations(doctor.specializationNames());
+        }
         Clinic clinic = membership.getClinic();
         response.setClinicId(clinic.getId());
         response.setClinicName(clinic.getName());
@@ -339,8 +365,9 @@ public class MembershipService {
         return response;
     }
 
-    private MembershipRequestResponse toResponse(MembershipRequest request) {
+    private MembershipRequestResponse toResponse(MembershipRequest request, String doctorName) {
         MembershipRequestResponse response = modelMapper.map(request, MembershipRequestResponse.class);
+        response.setDoctorName(doctorName);
         response.setClinicId(request.getClinic().getId());
         response.setClinicName(request.getClinic().getName());
         return response;

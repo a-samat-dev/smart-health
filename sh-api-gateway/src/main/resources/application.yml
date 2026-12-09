@@ -154,6 +154,17 @@ spring:
                       maxBackoff: 1s
                       factor: 2
                       basedOnPreviousValue: false
+            # The assistant: an answer can take tens of seconds while it looks things up and OpenAI writes it, longer
+            # than the circuit breaker's limit, so it gets a longer timeout instead; a question is not retried, as
+            # it would be answered twice.
+            - id: chatbot-service
+              uri: ${CHATBOT_SERVICE_URL:http://localhost:8091}
+              predicates:
+                - Path=/chatbot-service/**
+              filters:
+                - StripPrefix=1
+              metadata:
+                response-timeout: 120000
             # A stand-in for now: its one endpoint, POST /api/v1/runs, starts the recommendation job by hand and is
             # public. A run writes a recommendation with OpenAI for each appointment it finds, so it may take far
             # longer than the usual response timeout; it gets no circuit breaker or retry, as a run is not repeated.

@@ -17,6 +17,7 @@ import kz.samat.smarthealth.doctorservice.exception.ForbiddenException;
 import kz.samat.smarthealth.doctorservice.exception.LicenseNumberTakenException;
 import kz.samat.smarthealth.doctorservice.model.dto.CurrentUser;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorFilter;
+import kz.samat.smarthealth.doctorservice.model.dto.DoctorNameRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorRequest;
 import kz.samat.smarthealth.doctorservice.model.dto.DoctorResponse;
 import kz.samat.smarthealth.doctorservice.model.dto.LocationResponse;
@@ -102,6 +103,24 @@ public class DoctorService {
         }
         return PageResponse.of(doctorRepository.findAll(DoctorSpecifications.matching(filter), PageRequest.of(page, size, BY_NAME))
                 .map(this::toResponse));
+    }
+
+    /** For other services: the doctors with these ids, whatever their status. Unknown ids are left out. */
+    @Transactional(readOnly = true)
+    public List<DoctorResponse> getAnyDoctors(Set<UUID> ids) {
+        return doctorRepository.findAllById(ids).stream().map(this::toResponse).toList();
+    }
+
+    /**
+     * Copies a doctor's new name from sh-user-service, which owns it; this service keeps it to search and sort
+     * doctors by name.
+     */
+    @Transactional
+    public void updateName(UUID userId, DoctorNameRequest request) {
+        Doctor doctor = findDoctor(userId);
+        doctor.setFirstName(request.firstName());
+        doctor.setLastName(request.lastName());
+        doctorRepository.save(doctor);
     }
 
     /** Approves or rejects a new doctor, or deactivates or reactivates one, and tells them. Only administrators. */

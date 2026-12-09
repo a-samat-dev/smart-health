@@ -44,6 +44,7 @@ x-common-env: &common-env
   NOTIFICATION_SERVICE_URL: http://sh-notification-service:8087
   DOCUMENT_ANALYZER_URL: http://sh-document-analyzer:8088
   DUMMY_APPOINTMENT_RECOMMENDER_URL: http://sh-dummy-appointment-recommender:8089
+  CHATBOT_SERVICE_URL: http://sh-chatbot-service:8091
   GATEWAY_URL: http://localhost:8080
   SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "5"
   # Heap within mem_limit, a lean GC and quicker startup when many JVMs share a few CPUs.
@@ -206,6 +207,7 @@ services:
       - sh-clinic-service
       - sh-notification-service
       - sh-dummy-appointment-recommender
+      - sh-chatbot-service
 
   sh-medical-record-analyzer:
     build: ./sh-medical-record-analyzer
@@ -235,7 +237,11 @@ services:
         required: false
     environment:
       RABBITMQ_URL: amqp://${RABBITMQ_USERNAME:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672/
-      # It reads and writes sh-appointment-service's tables directly, which that service's migrations create.
+      # The names of specializations, and the medical records that keep the visits' recommendations.
+      DOCTOR_SERVICE_URL: http://sh-doctor-service:8082
+      MEDICAL_RECORD_SERVICE_URL: http://sh-medical-record-service:8085
+      # It reads booked appointments and completes them in sh-appointment-service's tables directly, which that
+      # service's migrations create.
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-smart_health}
@@ -248,10 +254,38 @@ services:
         condition: service_healthy
       sh-appointment-service:
         condition: service_started
+      sh-doctor-service:
+        condition: service_started
+      sh-medical-record-service:
+        condition: service_started
     # POST http://localhost:8089/api/v1/runs runs the job now; through the gateway it is
     # /dummy-appointment-recommender/api/v1/runs.
     ports:
       - "8089:8089"
+
+  # The assistant, at /chatbot-service through the gateway; needs OPENAI_API_KEY.
+  sh-chatbot-service:
+    build: ./sh-chatbot-service
+    image: sh-chatbot-service:local
+    pull_policy: build
+    restart: unless-stopped
+    # The assistant's own .env (OPENAI_API_KEY and friends), if present. Values below win over it.
+    env_file:
+      - path: ./sh-chatbot-service/.env
+        required: false
+    environment:
+      <<: *common-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sh-user-service:
+        condition: service_started
+      sh-appointment-service:
+        condition: service_started
+      sh-medical-record-service:
+        condition: service_started
+    ports:
+      - "8091:8091"
 
   # Analyzes the documents patients upload, for sh-medical-record-service; needs OPENAI_API_KEY.
   sh-document-analyzer:

@@ -18,6 +18,7 @@ public class MembershipRequestResponse {
 
     private UUID doctorId;
 
+    /** From sh-doctor-service; null while it cannot be reached. */
     private String doctorName;
 
     /** INVITATION when the clinic asked, APPLICATION when the doctor did. */

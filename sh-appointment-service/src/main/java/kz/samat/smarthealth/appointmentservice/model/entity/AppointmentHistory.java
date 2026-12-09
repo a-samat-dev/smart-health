@@ -37,7 +37,7 @@ public class AppointmentHistory {
     @Column(nullable = false, updatable = false)
     private AppointmentAction action;
 
-    /** The user who made the change; null when the system made it, such as a recommendation. */
+    /** The user who made the change; null when the system made it, such as completing a visit. */
     @Column(updatable = false)
     private UUID changedBy;
 
@@ -54,9 +54,6 @@ public class AppointmentHistory {
     @Column(updatable = false)
     private String notes;
 
-    @Column(updatable = false)
-    private String recommendation;
-
     @Column(nullable = false, updatable = false)
     private Instant changedAt;
 
@@ -70,7 +67,6 @@ public class AppointmentHistory {
         history.setStartTime(appointment.getStartTime());
         history.setEndTime(appointment.getEndTime());
         history.setNotes(appointment.getNotes());
-        history.setRecommendation(appointment.getRecommendation());
         history.setChangedAt(Instant.now());
         return history;
     }

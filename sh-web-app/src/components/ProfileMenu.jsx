@@ -28,6 +28,7 @@ const ICONS = {
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V15M12 18h.01',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  assistant: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   family: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2 20a6 6 0 0 1 12 0M13 20a4.5 4.5 0 0 1 9 0',
 };
 
@@ -99,9 +100,10 @@ export default function ProfileMenu() {
               <>
                 <Link role="menuitem" to="/appointments" className="menu-item"><Icon path={ICONS.calendar} />{t('Appointments')}</Link>
                 <Link role="menuitem" to="/visits" className="menu-item"><Icon path={ICONS.history} />{t('Medical history')}</Link>
-                {/* Documents, reviews and guardianship are a patient's; doctors are not patients. */}
+                {/* The assistant, documents, reviews and guardianship are a patient's; doctors are not patients. */}
                 {isPatient && (
                   <>
+                    <Link role="menuitem" to="/assistant" className="menu-item"><Icon path={ICONS.assistant} />{t('Assistant')}</Link>
                     <Link role="menuitem" to="/documents" className="menu-item"><Icon path={ICONS.documents} />{t('My documents')}</Link>
                     <Link role="menuitem" to="/feedback" className="menu-item"><Icon path={ICONS.feedback} />{t('My reviews')}</Link>
                     {/* Patients under 18 ask for guardians; adults manage the dependents they are guardians of. */}

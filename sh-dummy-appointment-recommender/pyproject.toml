@@ -1,16 +1,17 @@
 [project]
 name = "sh-dummy-appointment-recommender"
 version = "0.1.0"
-description = "Writes LLM recommendations to the booked appointments of the last hour and announces them on RabbitMQ"
+description = "Writes LLM recommendations for the booked appointments of the last hour to their medical records and announces them on RabbitMQ"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "aio-pika>=10.2.3",
     "psycopg[binary]>=3.2.10",
-    "openai>=2.0.0",
     "pydantic>=2.0.0",
     "fastapi[standard]>=0.162.4",
     "apscheduler>=3.11,<4",
+    "langchain-openai>=1.0",
+    "httpx>=0.28",
 ]
 
 [project.scripts]

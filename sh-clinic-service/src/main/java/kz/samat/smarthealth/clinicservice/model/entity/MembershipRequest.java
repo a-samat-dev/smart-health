@@ -38,9 +38,6 @@ public class MembershipRequest {
     @Column(nullable = false, updatable = false)
     private UUID doctorId;
 
-    @Column(nullable = false, updatable = false)
-    private String doctorName;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false)
     private RequestDirection direction;

@@ -86,7 +86,7 @@ public class AppointmentController {
     @GetMapping("/{id}/history")
     @Operation(summary = "Get an appointment's history",
             description = "Every change to it, oldest first: who made it (null for the system), what it did, and "
-                    + "the appointment's status, time, notes and recommendation after it. For whoever may see the "
+                    + "the appointment's status, time and notes after it. For whoever may see the "
                     + "appointment.")
     public List<AppointmentHistoryResponse> getHistory(@PathVariable UUID id,
                                                        @Parameter(hidden = true) @RequestHeader(USER_ID_HEADER) UUID currentUserId,

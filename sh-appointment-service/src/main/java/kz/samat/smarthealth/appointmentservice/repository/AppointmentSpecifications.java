@@ -1,7 +1,7 @@
 package kz.samat.smarthealth.appointmentservice.repository;
 
 import java.time.Instant;
-import java.util.Locale;
+import java.util.Collection;
 import java.util.UUID;
 
 import jakarta.persistence.criteria.Path;
@@ -26,12 +26,8 @@ public final class AppointmentSpecifications {
         return (root, query, cb) -> cb.equal(root.get("clientId"), clientId);
     }
 
-    public static Specification<Appointment> specializationContains(String text) {
-        String escaped = text.toLowerCase(Locale.ROOT)
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-        return (root, query, cb) -> cb.like(cb.lower(root.get("specializationName")), "%" + escaped + "%", '\\');
+    public static Specification<Appointment> hasSpecialization(Collection<Integer> specializationIds) {
+        return (root, query, cb) -> root.get("specializationId").in(specializationIds);
     }
 
     public static Specification<Appointment> hasStatus(AppointmentStatus status) {

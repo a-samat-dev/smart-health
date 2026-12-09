@@ -13,19 +13,23 @@ public class AppointmentResponse {
 
     private UUID doctorId;
 
+    /** From sh-doctor-service; null while it cannot be reached. */
     private String doctorName;
 
     private UUID clientId;
 
+    /** From sh-user-service; null while it cannot be reached. */
     private String clientName;
 
     private Integer specializationId;
 
+    /** From sh-doctor-service; null while it cannot be reached. */
     private String specializationName;
 
     /** Where the visit is: a clinic, or null for the doctor's own practice. */
     private UUID clinicId;
 
+    /** From sh-clinic-service; null while it cannot be reached. */
     private String clinicName;
 
     private Instant startTime;
@@ -35,11 +39,6 @@ public class AppointmentResponse {
     private String notes;
 
     private AppointmentStatus status;
-
-    /** Advice for the patient from sh-dummy-appointment-recommender; null until it writes one. */
-    private String recommendation;
-
-    private Instant recommendedAt;
 
     private Instant createdAt;
 

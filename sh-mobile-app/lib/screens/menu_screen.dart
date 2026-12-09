@@ -43,8 +43,10 @@ class MenuScreen extends StatelessWidget {
                   )
                 else ...[
                   _item(context, Icons.folder_shared_outlined, t('Medical history'), '/visits'),
-                  // Doctors do not upload documents, review or have guardians and dependents: patients do.
+                  // Doctors do not talk to the assistant, upload documents, review or have guardians and dependents:
+                  // patients do.
                   if (CurrentUser.instance.isPatient) ...[
+                    _item(context, Icons.chat_outlined, t('Assistant'), '/assistant'),
                     _item(context, Icons.description_outlined, t('My documents'), '/documents'),
                     _item(context, Icons.star_outline, t('My reviews'), '/feedback'),
                     // Patients under 18 ask for guardians; adults manage the dependents they are guardians of.

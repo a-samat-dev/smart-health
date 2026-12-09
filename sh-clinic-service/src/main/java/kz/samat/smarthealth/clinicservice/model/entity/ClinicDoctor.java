@@ -46,14 +46,6 @@ public class ClinicDoctor {
     @Column(nullable = false, updatable = false)
     private UUID doctorId;
 
-    /** Copied from sh-doctor-service when the doctor joined. */
-    @Column(nullable = false)
-    private String doctorName;
-
-    /** Such as "Cardiologist, Dermatologist", copied when the doctor joined. */
-    @Column(nullable = false)
-    private String specializations;
-
     @Column(nullable = false)
     private LocalTime workStart;
 

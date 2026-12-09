@@ -1,10 +1,16 @@
 package kz.samat.smarthealth.appointmentservice.service;
 
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.appointmentservice.config.ServicesProperties;
 import kz.samat.smarthealth.appointmentservice.exception.BadRequestException;
 import kz.samat.smarthealth.appointmentservice.exception.ServiceUnavailableException;
+import kz.samat.smarthealth.appointmentservice.model.dto.ClinicDto;
 import kz.samat.smarthealth.appointmentservice.model.dto.ClinicScheduleDto;
 import kz.samat.smarthealth.appointmentservice.model.dto.Schedule;
 import lombok.extern.slf4j.Slf4j;
@@ -54,5 +60,25 @@ public class ClinicClient {
             throw new BadRequestException(schedule.clinicName() + " is not taking appointments");
         }
         return schedule.schedule();
+    }
+
+    /**
+     * The clinics with these ids, whatever their status, by id, for showing their names. Best effort: while
+     * sh-clinic-service cannot be reached the map is empty, and the names show as unknown.
+     */
+    public Map<UUID, ClinicDto> getClinics(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return circuitBreaker.run(
+                () -> retryTemplate.invoke(() -> Arrays.stream(restClient.get()
+                                .uri(uri -> uri.path("/internal/v1/clinics").queryParam("ids", ids.toArray()).build())
+                                .retrieve()
+                                .body(ClinicDto[].class))
+                        .collect(Collectors.toMap(ClinicDto::id, Function.identity()))),
+                failure -> {
+                    log.warn("Could not look up clinics' names in {}: {}", SERVICE_NAME, failure.toString());
+                    return Map.of();
+                });
     }
 }

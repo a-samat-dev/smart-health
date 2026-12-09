@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -22,6 +25,8 @@ public final class ServicesStub {
 
     private final HttpServer server;
     private final Map<String, String> doctors = new ConcurrentHashMap<>();
+    /** Every doctor added, by id, also once removed: the internal lookup finds doctors whatever their status. */
+    private final Map<String, String> allDoctors = new ConcurrentHashMap<>();
     private final List<String> roleRequests = new CopyOnWriteArrayList<>();
     private final List<String> notifications = new CopyOnWriteArrayList<>();
     private final Set<String> refusedUsers = ConcurrentHashMap.newKeySet();
@@ -60,6 +65,14 @@ public final class ServicesStub {
             }
             roleRequests.add(path + " " + body);
             respond(exchange, 200, "{}");
+        } else if (path.equals("/internal/v1/doctors")) {
+            String query = exchange.getRequestURI().getQuery();
+            List<String> ids = query == null ? List.of() : Arrays.stream(query.split("&"))
+                    .map(param -> param.substring(param.indexOf('=') + 1))
+                    .flatMap(value -> Arrays.stream(value.split(",")))
+                    .toList();
+            respond(exchange, 200, ids.stream().map(allDoctors::get).filter(Objects::nonNull)
+                    .collect(Collectors.joining(",", "[", "]")));
         } else if (doctors.containsKey(path)) {
             respond(exchange, 200, doctors.get(path));
         } else {
@@ -78,14 +91,16 @@ public final class ServicesStub {
     /** Adds an active cardiologist and dermatologist working 09:00 to 17:00, Monday to Friday. */
     public UUID addDoctor(String firstName, String lastName) {
         UUID id = UUID.randomUUID();
-        doctors.put("/api/v1/doctors/" + id, """
+        String doctor = """
                 {
                   "userId": "%s", "firstName": "%s", "lastName": "%s",
                   "specializations": [{"id": 5, "name": "Dermatologist"}, {"id": 3, "name": "Cardiologist"}],
                   "workingHours": {"start": "09:00", "end": "17:00"},
                   "daysOff": ["SATURDAY", "SUNDAY"], "status": "ACTIVE"
                 }
-                """.formatted(id, firstName, lastName));
+                """.formatted(id, firstName, lastName);
+        doctors.put("/api/v1/doctors/" + id, doctor);
+        allDoctors.put(id.toString(), doctor);
         return id;
     }
 

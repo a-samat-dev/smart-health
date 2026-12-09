@@ -182,6 +182,32 @@ class FeedbackControllerTest {
 
             leave(newPatient(), doctorId, "Great").andExpect(status().isServiceUnavailable());
         }
+
+        @Test
+        void showsTheNamesTheirOwnersHaveNow() throws Exception {
+            UUID doctorId = newDoctor();
+            UUID authorId = newPatient();
+            leftFeedbackId(authorId, doctorId, "Good");
+            services.renameUser(doctorId, "Aigerim", "Sadykova");
+            services.renameUser(authorId, "Dana", "Serikova");
+
+            mvc.perform(get("/api/v1/doctors/{id}/feedbacks", doctorId))
+                    .andExpect(jsonPath("$.items[0].doctorName").value("Aigerim Sadykova"))
+                    .andExpect(jsonPath("$.items[0].authorName").value("Dana Serikova"));
+        }
+
+        @Test
+        void showsFeedbackWithoutNamesWhileTheOtherServicesAreDown() throws Exception {
+            UUID doctorId = newDoctor();
+            leftFeedbackId(newPatient(), doctorId, "Good");
+            services.setFailing(true);
+
+            mvc.perform(get("/api/v1/doctors/{id}/feedbacks", doctorId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].text").value("Good"))
+                    .andExpect(jsonPath("$.items[0].doctorName").value(nullValue()))
+                    .andExpect(jsonPath("$.items[0].authorName").value(nullValue()));
+        }
     }
 
     @Nested

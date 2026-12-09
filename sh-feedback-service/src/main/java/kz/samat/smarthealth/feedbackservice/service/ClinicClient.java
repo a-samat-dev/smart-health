@@ -1,6 +1,11 @@
 package kz.samat.smarthealth.feedbackservice.service;
 
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.feedbackservice.config.ServicesProperties;
 import kz.samat.smarthealth.feedbackservice.exception.ClinicNotFoundException;
@@ -49,6 +54,26 @@ public class ClinicClient {
                     }
                     log.warn("Call to {} failed: {}", SERVICE_NAME, failure.toString());
                     throw new ServiceUnavailableException("Clinic service");
+                });
+    }
+
+    /**
+     * The clinics with these ids, by id, for showing their names. Best effort: while the service cannot be reached
+     * the map is empty, and the names show as unknown.
+     */
+    public Map<UUID, ClinicDto> getClinics(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return circuitBreaker.run(
+                () -> retryTemplate.invoke(() -> Arrays.stream(restClient.get()
+                                .uri(uri -> uri.path("/internal/v1/clinics").queryParam("ids", ids.toArray()).build())
+                                .retrieve()
+                                .body(ClinicDto[].class))
+                        .collect(Collectors.toMap(ClinicDto::id, Function.identity()))),
+                failure -> {
+                    log.warn("Could not look up clinics' names in {}: {}", SERVICE_NAME, failure.toString());
+                    return Map.of();
                 });
     }
 }

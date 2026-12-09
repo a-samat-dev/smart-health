@@ -83,8 +83,18 @@ curl -X POST http://localhost:8080/api/v1/doctors \
 
 The service copies the user's first and last name from sh-user-service, stores the license file, saves the
 profile as `PENDING`, and then gives the user the `DOCTOR` role in sh-user-service. That change comes last: if
-it fails, the profile is rolled back and the user stays a client. Renaming the account later does not rename
-the doctor profile.
+it fails, the profile is rolled back and the user stays a client. The name is kept here so doctors can be
+searched by it; when the doctor renames their account, sh-user-service sends the new name to
+`PUT /internal/v1/doctors/{userId}/name`. Other services do not copy doctors' names: they ask this service.
+
+### Internal endpoints
+
+For other services only; the gateway refuses `/doctor-service/internal/**`.
+
+| Method | Path                                  | Called by | What it does | Success |
+|--------|---------------------------------------|-----------|--------------|---------|
+| GET    | `/internal/v1/doctors?ids=`           | sh-appointment-service, sh-feedback-service, sh-clinic-service | Up to 200 doctors' profiles at once, whatever their status, leaving out unknown ids, for a page's names | 200 |
+| PUT    | `/internal/v1/doctors/{userId}/name`  | sh-user-service | Renames the doctor, `{"firstName", "lastName"}`; 404 if the user is not a doctor | 204 |
 
 ### Errors
 

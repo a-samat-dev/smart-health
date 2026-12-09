@@ -21,18 +21,22 @@ def _camel_case(name: str) -> str:
 
 @dataclass(frozen=True)
 class Appointment:
-    """The parts of an appointment this job uses; `row` is all of it, as the database returned it."""
+    """The parts of an appointment this job uses; `row` is all of it, as the database returned it. The table keeps
+    only ids: the names of the doctor, patient, specialization and clinic belong to the services that own them."""
 
     id: UUID
-    specialization_name: str
+    doctor_id: UUID
+    client_id: UUID
+    specialization_id: int
     # What the patient wrote when booking, such as their complaints; may be empty.
     notes: str | None
     row: dict
 
     @staticmethod
     def from_row(row: dict) -> "Appointment":
-        return Appointment(id=row["id"], specialization_name=row["specialization_name"], notes=row["notes"], row=row)
+        return Appointment(id=row["id"], doctor_id=row["doctor_id"], client_id=row["client_id"],
+                           specialization_id=row["specialization_id"], notes=row["notes"], row=row)
 
     def to_event(self) -> dict:
-        """The appointment as sh-appointment-service's API returns it: camelCase names, UTC instants."""
+        """The appointment's columns as sh-appointment-service's API names them: camelCase, UTC instants."""
         return {_camel_case(name): _to_json_value(value) for name, value in self.row.items()}

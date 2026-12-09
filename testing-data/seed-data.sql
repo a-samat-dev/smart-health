@@ -229,8 +229,7 @@ SELECT d,
        city.city,
        city.time_zone,
        d - city.first_doctor AS rank_in_city,
-       specialization.id     AS specialization_id,
-       specialization.name   AS specialization_name
+       specialization.id     AS specialization_id
 FROM seed_counts
          CROSS JOIN generate_series(0, seed_counts.doctors - 1) AS d
          JOIN seed_city_doctors AS city ON d >= city.first_doctor AND d < city.first_doctor + city.doctors
@@ -277,13 +276,10 @@ CREATE TEMP TABLE seed_clinic_doctors ON COMMIT DROP AS
 SELECT gen_random_uuid()                                              AS id,
        clinic.c,
        clinic.id                                                      AS clinic_id,
-       clinic.name                                                    AS clinic_name,
        clinic.time_zone,
        doctor.d,
        doctor.id                                                      AS doctor_id,
-       doctor.name || ' ' || doctor.name                              AS doctor_name,
        doctor.specialization_id,
-       doctor.specialization_name,
        row_number() OVER (PARTITION BY clinic.c ORDER BY doctor.d) - 1 AS rank_in_clinic,
        count(*) OVER (PARTITION BY clinic.c)                          AS clinic_doctors
 FROM seed_clinics AS clinic
@@ -293,13 +289,10 @@ FROM seed_clinics AS clinic
                   AND (doctor.rank_in_city % clinic.city_clinics = clinic.rank_in_city
                       OR clinic.rank_in_city % city.doctors = doctor.rank_in_city);
 
-INSERT INTO clinic_service.clinic_doctors (id, clinic_id, doctor_id, doctor_name, specializations, work_start,
-                                           work_end, created_at, updated_at)
+INSERT INTO clinic_service.clinic_doctors (id, clinic_id, doctor_id, work_start, work_end, created_at, updated_at)
 SELECT id,
        clinic_id,
        doctor_id,
-       doctor_name,
-       specialization_name,
        TIME '09:00',
        TIME '18:00',
        -- Before the first visits, which start some 28 days ago and were booked up to two weeks earlier.
@@ -334,8 +327,7 @@ FROM (SELECT day::DATE
 -- patients in turn, so every clinic and doctor, and with them every city and specialization, has its share of
 -- patients. The offset keeps a clinic admin from visiting their own clinic.
 CREATE TEMP TABLE seed_patient_doctors ON COMMIT DROP AS
-SELECT patient.id                          AS client_id,
-       patient.name || ' ' || patient.name AS client_name,
+SELECT patient.id AS client_id,
        clinic_doctor.*
 FROM seed_patients AS patient
          CROSS JOIN seed_counts AS counts
@@ -371,16 +363,13 @@ FROM (SELECT gen_random_uuid()                                                  
          JOIN (SELECT past, count(*) AS days FROM seed_days GROUP BY past) AS days USING (past)
          JOIN seed_days AS day ON day.past = visit.past AND day.position = visit.k % days.days;
 
-INSERT INTO appointment_service.appointments (id, doctor_id, doctor_name, client_id, client_name, specialization_id,
-                                              specialization_name, start_time, end_time, notes, created_at,
-                                              updated_at, clinic_id, clinic_name)
+-- The visits that took place are COMPLETED, the ones coming up BOOKED.
+INSERT INTO appointment_service.appointments (id, doctor_id, client_id, specialization_id, start_time, end_time,
+                                              notes, created_at, updated_at, clinic_id, status)
 SELECT appointment_id,
        doctor_id,
-       doctor_name,
        client_id,
-       client_name,
        specialization_id,
-       specialization_name,
        start_time,
        start_time + INTERVAL '30 minutes',
        (ARRAY ['Headache for a week', 'Annual check-up', 'Follow-up after tests', 'Back pain',
@@ -388,7 +377,7 @@ SELECT appointment_id,
        booked,
        booked,
        clinic_id,
-       clinic_name
+       CASE WHEN past THEN 'COMPLETED' ELSE 'BOOKED' END
 FROM (SELECT *,
              CASE
                  WHEN past THEN start_time - (1 + random() * 13) * INTERVAL '1 day'
@@ -430,22 +419,17 @@ CREATE TEMP TABLE seed_feedbacks ON COMMIT DROP AS
 SELECT patient.*, (ARRAY [5, 5, 5, 5, 4, 4, 4, 3, 3, 2, 1, 0])[1 + floor(random() * 12)::INT] AS rating
 FROM (SELECT id AS doctor_id, floor(random() * 51)::INT AS feedbacks FROM seed_doctors) AS doctor
          JOIN (SELECT doctor_id,
-                      doctor_name,
                       client_id,
-                      client_name,
                       max(start_time) FILTER (WHERE past) + INTERVAL '30 minutes'                  AS visited,
                       row_number() OVER (PARTITION BY doctor_id ORDER BY bool_or(past) DESC, random()) AS draw
                FROM seed_appointments
-               GROUP BY doctor_id, doctor_name, client_id, client_name) AS patient USING (doctor_id)
+               GROUP BY doctor_id, client_id) AS patient USING (doctor_id)
 WHERE patient.draw <= doctor.feedbacks;
 
-INSERT INTO feedback_service.feedbacks (id, author_id, author_name, doctor_id, doctor_name, text, rating,
-                                        created_at, updated_at)
+INSERT INTO feedback_service.feedbacks (id, author_id, doctor_id, text, rating, created_at, updated_at)
 SELECT gen_random_uuid(),
        client_id,
-       client_name,
        doctor_id,
-       doctor_name,
        CASE
            WHEN random() < 0.3 THEN NULL
            WHEN rating >= 4 THEN (ARRAY ['Very attentive doctor, explained everything clearly.',

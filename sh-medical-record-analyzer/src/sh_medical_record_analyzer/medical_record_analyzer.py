@@ -1,11 +1,12 @@
-"""Explain the doctor's recommendation and extract only reminders supported by it, using OpenAI."""
+"""Explain the doctor's recommendation and extract only reminders supported by it, with OpenAI through LangChain."""
 
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from openai import AsyncOpenAI
+from langchain_core.language_models import BaseChatModel
+from langchain_openai import ChatOpenAI
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from sh_medical_record_analyzer.config import Settings
@@ -48,16 +49,22 @@ class MedicalRecordAnalysis:
         }).encode()
 
 
+def chat_model(settings: Settings, **options) -> ChatOpenAI:
+    """Deterministic, and nothing is kept by OpenAI for later use."""
+    if not settings.openai_api_key:
+        raise RuntimeError("Set OPENAI_API_KEY to analyze recommendations")
+    return ChatOpenAI(model=settings.openai_model, api_key=settings.openai_api_key, temperature=0, max_tokens=16000,
+                      store=False, max_retries=2, timeout=60, **options)
+
+
 class MedicalRecordAnalyzer:
-    def __init__(self, settings: Settings, client: AsyncOpenAI | None = None):
+    def __init__(self, settings: Settings, model: BaseChatModel | None = None):
         self._settings = settings
-        self._client = client
+        self._model = model
 
     async def analyze(self, record: MedicalRecord) -> MedicalRecordAnalysis:
-        if self._client is None:
-            if not self._settings.openai_api_key:
-                raise RuntimeError("Set OPENAI_API_KEY to analyze recommendations")
-            self._client = AsyncOpenAI(api_key=self._settings.openai_api_key, max_retries=2, timeout=60)
+        if self._model is None:
+            self._model = chat_model(self._settings)
 
         now = datetime.now(UTC)
         horizon = now + timedelta(days=self._settings.reminder_horizon_days)
@@ -76,26 +83,20 @@ class MedicalRecordAnalyzer:
             "For open-ended instructions use that horizon. Do not schedule instructions that already ended. "
             "Do not infer any results from document metadata; only the recommendation is provided."
         )
-        completion = await self._client.chat.completions.parse(
-            model=self._settings.openai_model,
-            temperature=0,
-            max_completion_tokens=16000,
-            store=False,
-            messages=[
-                {"role": "system", "content": prompt},
-                {"role": "user", "content": json.dumps({
-                    "recommendation": record.recommendation,
-                    "now": now.astimezone(ZoneInfo(record.time_zone)).isoformat(),
-                    "timeZone": record.time_zone,
-                    "horizon": horizon.astimezone(ZoneInfo(record.time_zone)).isoformat(),
-                })},
-            ],
-            response_format=AnalysisContent,
-        )
-        message = completion.choices[0].message
-        if message.refusal or message.parsed is None:
+        structured = self._model.with_structured_output(AnalysisContent, method="json_schema", include_raw=True)
+        answer = await structured.ainvoke([
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": json.dumps({
+                "recommendation": record.recommendation,
+                "now": now.astimezone(ZoneInfo(record.time_zone)).isoformat(),
+                "timeZone": record.time_zone,
+                "horizon": horizon.astimezone(ZoneInfo(record.time_zone)).isoformat(),
+            })},
+        ])
+        # A refusal or output that does not fit the schema leaves parsed empty.
+        if answer["parsed"] is None:
             raise ValueError("OpenAI did not return a structured analysis")
-        result = AnalysisContent.model_validate(message.parsed.model_dump())
+        result = AnalysisContent.model_validate(answer["parsed"].model_dump())
         if not result.recommendation.strip() or len(result.recommendation.split()) > 4000:
             raise ValueError("OpenAI returned an empty or overlong recommendation")
         # Validate again at the boundary; never store past, unbounded, blank or duplicate reminders.

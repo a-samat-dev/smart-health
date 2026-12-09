@@ -1,15 +1,20 @@
 package kz.samat.smarthealth.clinicservice.controller;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.validation.constraints.Size;
 import kz.samat.smarthealth.clinicservice.model.dto.ClinicScheduleResponse;
 import kz.samat.smarthealth.clinicservice.model.dto.ClinicSummaryResponse;
 import kz.samat.smarthealth.clinicservice.service.ClinicService;
 import kz.samat.smarthealth.clinicservice.service.MembershipService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -18,12 +23,25 @@ import org.springframework.web.bind.annotation.RestController;
  * API docs.
  */
 @Hidden
+@Validated
 @RestController
 @RequiredArgsConstructor
 public class InternalClinicController {
 
     private final ClinicService clinicService;
     private final MembershipService membershipService;
+
+    /** The most ids one lookup takes, such as a page of 100 appointments. */
+    static final int MAX_IDS = 200;
+
+    /**
+     * The clinics with these ids, whatever their status, in any order, leaving out unknown ones: for showing the
+     * names of many clinics at once, such as in a list of appointments.
+     */
+    @GetMapping("/internal/v1/clinics")
+    public List<ClinicSummaryResponse> getClinics(@RequestParam @Size(max = MAX_IDS) Set<UUID> ids) {
+        return clinicService.getSummaries(ids);
+    }
 
     /** Any clinic's name, status and admins, whatever its status. */
     @GetMapping("/internal/v1/clinics/{clinicId}")

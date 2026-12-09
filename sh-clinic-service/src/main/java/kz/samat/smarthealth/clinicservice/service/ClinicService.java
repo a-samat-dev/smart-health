@@ -1,6 +1,8 @@
 package kz.samat.smarthealth.clinicservice.service;
 
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import kz.samat.smarthealth.clinicservice.exception.BadRequestException;
@@ -121,7 +123,16 @@ public class ClinicService {
     /** For other services: any clinic's name, status and admins. */
     @Transactional(readOnly = true)
     public ClinicSummaryResponse getSummary(UUID id) {
-        Clinic clinic = findClinic(id);
+        return toSummary(findClinic(id));
+    }
+
+    /** For other services: the clinics with these ids, whatever their status. Unknown ids are left out. */
+    @Transactional(readOnly = true)
+    public List<ClinicSummaryResponse> getSummaries(Set<UUID> ids) {
+        return clinicRepository.findAllById(ids).stream().map(ClinicService::toSummary).toList();
+    }
+
+    private static ClinicSummaryResponse toSummary(Clinic clinic) {
         return new ClinicSummaryResponse(clinic.getId(), clinic.getName(), clinic.getStatus(),
                 clinic.getAdminIds().stream().sorted().toList());
     }

@@ -109,7 +109,7 @@ class AppointmentControllerTest {
                     .andExpect(jsonPath("$.endTime").value(at(monday, "11:00").toString()))
                     .andExpect(jsonPath("$.notes").value("Headache for a week"))
                     .andExpect(jsonPath("$.status").value("BOOKED"))
-                    .andExpect(jsonPath("$.recommendation").value(nullValue()))
+                    .andExpect(jsonPath("$.recommendation").doesNotExist())
                     .andExpect(jsonPath("$.createdAt").isNotEmpty());
         }
 
@@ -575,25 +575,34 @@ class AppointmentControllerTest {
                     .andExpect(jsonPath("$.items[0].status").value("BOOKED"));
         }
 
-        /** sh-dummy-appointment-recommender writes recommendations straight to the database. */
         @Test
-        void showsARecommendationAndKeepsItWhenRescheduling() throws Exception {
+        void showsTheNamesFromTheServicesThatOwnThem() throws Exception {
+            UUID clientId = newClient();
+            UUID doctorId = newDoctor();
+            String id = booked(mvc, clientId, doctorId, CARDIOLOGIST, at(nextMonday(), "09:00"));
+            services.renameUser(doctorId, "Aigerim", "Sadykova");
+
+            mvc.perform(get("/api/v1/appointments").header(USER_ID_HEADER, clientId))
+                    .andExpect(jsonPath("$.items[0].id").value(id))
+                    .andExpect(jsonPath("$.items[0].doctorName").value("Aigerim Sadykova"))
+                    .andExpect(jsonPath("$.items[0].clientName").value("Dana Omarova"))
+                    .andExpect(jsonPath("$.items[0].specializationName").value("Cardiologist"));
+        }
+
+        @Test
+        void showsAppointmentsWithoutNamesWhileTheOtherServicesAreDown() throws Exception {
             UUID clientId = newClient();
             String id = booked(mvc, clientId, newDoctor(), CARDIOLOGIST, at(nextMonday(), "09:00"));
-            jdbcTemplate.update("UPDATE appointment_service.appointments SET recommendation = ?, recommended_at = now() "
-                    + "WHERE id = ?", "Drink enough water.", UUID.fromString(id));
-
-            mvc.perform(put("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId).contentType(APPLICATION_JSON)
-                            .content("""
-                                    {"startTime": "%s"}
-                                    """.formatted(at(nextMonday(), "11:30"))))
-                    .andExpect(status().isOk());
-
-            mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
-                    .andExpect(jsonPath("$.recommendation").value("Drink enough water."))
-                    .andExpect(jsonPath("$.recommendedAt").isNotEmpty());
-            mvc.perform(get("/api/v1/appointments/{id}/history", id).header(USER_ID_HEADER, clientId))
-                    .andExpect(jsonPath("$[1].recommendation").value("Drink enough water."));
+            services.setFailing(true);
+            try {
+                mvc.perform(get("/api/v1/appointments/{id}", id).header(USER_ID_HEADER, clientId))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.doctorName").value(nullValue()))
+                        .andExpect(jsonPath("$.clientName").value(nullValue()))
+                        .andExpect(jsonPath("$.status").value("BOOKED"));
+            } finally {
+                services.setFailing(false);
+            }
         }
 
         @Test

@@ -42,21 +42,21 @@ Every appointment has a `status`:
 | `COMPLETED`            | The visit took place. Every appointment booked before statuses existed has it |
 
 `DELETE` cancels rather than deletes: the appointment stays, with its status, and frees its slot. Only `RESERVED`
-and `BOOKED` appointments can be moved or cancelled. Nothing moves a `BOOKED` appointment to `COMPLETED` yet.
+and `BOOKED` appointments can be moved or cancelled. sh-dummy-appointment-recommender moves a `BOOKED` appointment to `COMPLETED` once its visit has a recommendation.
 
 Each change is kept in the `appointment_history` table: booking (`CREATED`), `RESCHEDULED`, `CANCELLED`,
 `RECOMMENDATION_ADDED` and, for appointments that existed before, `MIGRATED`. Each row holds who made the
-change (`changedBy`, null for the system) and the appointment's status, times, notes and recommendation after it. The
+change (`changedBy`, null for the system) and the appointment's status, times and notes after it. The
 row before it holds the state before. `GET /api/v1/appointments/{id}/history` returns them to whoever may see the
 appointment.
 
 ### Recommendations
 
-sh-dummy-appointment-recommender writes advice for the patient onto booked appointments that started in the last hour.
-It is shown as `recommendation` and `recommendedAt`. As a temporary shortcut, that job writes the `recommendation`
-and `recommended_at` columns and a `RECOMMENDATION_ADDED` history row straight to this service's schema. This
-service only reads those columns (they are `insertable = false, updatable = false` in the entity), so rescheduling
-never overwrites a recommendation. Change the schema with that job in mind: its tests run its SQL against these
+sh-dummy-appointment-recommender writes advice for the patient for booked appointments that started in the last
+hour. The advice belongs to the visit's medical record, so sh-medical-record-service keeps it, as
+`visitRecommendation`; appointments have no recommendation of their own. As a temporary shortcut, that job then
+completes the appointment straight in this service's schema: it sets `status` to `COMPLETED` and adds a
+`RECOMMENDATION_ADDED` history row. Change the schema with that job in mind: its tests run its SQL against these
 migrations.
 
 ### Slots
@@ -82,12 +82,14 @@ another doctor as a patient.
 ```
 
 `clinicId` is optional: left out, the visit is at the doctor's own practice. With it, the doctor must work at
-that clinic and the clinic must be active; the clinic's name is copied onto the appointment as `clinicName`.
+that clinic and the clinic must be active.
 Moving an appointment keeps it at the same place. The start must be one of the doctor's slots there, in the
 future, and the specialization one of theirs. Neither
 the doctor nor the patient may have another appointment then. A unique index on the doctor and the start
-time stops two bookings of the same slot that race each other. The names of the doctor, the patient and the
-specialization are copied onto the appointment, so listing appointments calls no other service.
+time stops two bookings of the same slot that race each other. The appointment keeps only ids. The names of the doctor, the patient, the specialization and the clinic belong to
+the services that own them; a page of appointments looks them up with one call to each (see below), so a renamed
+doctor or clinic shows the new name. While a service cannot be reached its names are null, and the appointments are
+still listed.
 
 Booking needs the `PATIENT` role. An account is a patient or a doctor, chosen at sign-up, so doctors do not book,
 not even with other doctors. Anyone else gets 403, administrators among them: they are not patients, so with no
@@ -104,7 +106,7 @@ you. The query parameters:
 | `size`           | Appointments per page, 1 to 100; 20 by default                                   |
 | `cursor`         | `nextCursor` of the previous page; left out for the first page                   |
 | `sort`           | `createdAt` (when it was booked) or `startTime`, then `asc` or `desc`; `createdAt,desc` by default |
-| `specialization` | Searches: only appointments whose specialization contains the text, ignoring case, such as `cardio` |
+| `specialization` | Searches: only appointments whose specialization's name, from sh-doctor-service, contains the text, ignoring case, such as `cardio` |
 | `from`, `to`     | Filters by date: only appointments that start at or after `from` and before `to` (instants) |
 | `patientId`      | Only that patient's appointments: yours, or a dependent's if you are their guardian |
 | `status`         | Only appointments with that status, such as `BOOKED`; cancelled ones are listed unless you filter them out |
@@ -143,8 +145,16 @@ The service calls these directly, not through the gateway:
   specializations,
 - sh-clinic-service, `GET /internal/v1/clinics/{clinicId}/doctors/{doctorId}`, for the doctor's hours, days off
   and time zone at a clinic, and whether the clinic is active,
-- sh-user-service, `GET /internal/v1/users/{id}`, for the patient's name and whether they are under 18, and
+- sh-user-service, `GET /internal/v1/users/{id}`, for whether the patient is under 18, and
   `GET /internal/v1/users/{id}/guardians` to tell whether the caller is the patient's guardian.
+
+To show a page of appointments with names, one call to each, best effort (names are null while one fails):
+
+- sh-user-service, `GET /internal/v1/users?ids=`, for the patients' names,
+- sh-doctor-service, `GET /internal/v1/doctors?ids=`, for the doctors' names,
+- sh-doctor-service, `GET /api/v1/specializations`, for the specializations' names, kept once read; the
+  `specialization` search needs it, and answers 503 while it cannot be read,
+- sh-clinic-service, `GET /internal/v1/clinics?ids=`, for the clinics' names.
 
 Connection errors and 5xx responses are retried three times, after 100 ms, 200 ms and 400 ms (Spring
 `RetryTemplate`). Each service has its own Resilience4j circuit breaker (Spring Cloud Circuit Breaker) that

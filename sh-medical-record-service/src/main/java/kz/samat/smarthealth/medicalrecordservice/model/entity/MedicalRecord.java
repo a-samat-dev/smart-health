@@ -44,6 +44,12 @@ public class MedicalRecord {
     @Column(length = 4000)
     private String aiRecommendation;
 
+    /** Advice for the patient after the visit, from sh-dummy-appointment-recommender; set once. */
+    @Column(length = 4000)
+    private String visitRecommendation;
+
+    private Instant visitRecommendedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

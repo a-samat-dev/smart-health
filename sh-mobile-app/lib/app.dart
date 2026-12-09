@@ -17,6 +17,7 @@ import 'screens/doctor_registration_screen.dart';
 import 'screens/doctor_screen.dart';
 import 'screens/doctors_screen.dart';
 import 'screens/document_screen.dart';
+import 'screens/assistant_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/guardians_screen.dart';
 import 'screens/home_screen.dart';
@@ -33,6 +34,7 @@ import 'i18n/language.dart';
 import 'theme.dart';
 import 'utils/theme_mode.dart';
 import 'utils/unread_notifications.dart';
+import 'widgets/assistant.dart';
 
 // For guests only: signed-in users are sent on from these.
 const _guestPaths = {'/', '/sign-in', '/sign-up', '/sign-up/doctor'};
@@ -55,8 +57,10 @@ const _adminPaths = {
   '/doctors/:doctorId',
 };
 
-// Only patients book, review and have guardians or dependents; doctors are sent to their appointments.
+// Only patients book, review, talk to the assistant and have guardians or dependents; doctors are sent to their
+// appointments.
 const _patientPaths = {
+  '/assistant',
   '/doctors/:doctorId/book',
   '/documents',
   '/documents/:documentId',
@@ -110,7 +114,7 @@ final _router = GoRouter(
     GoRoute(path: '/sign-up/doctor', builder: (context, state) => const SignUpScreen(asDoctor: true)),
     GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => _TabsScaffold(shell: shell),
+      builder: (context, state, shell) => _TabsScaffold(shell: shell, path: state.uri.path),
       branches: [
         StatefulShellBranch(routes: [
           GoRoute(
@@ -196,6 +200,7 @@ final _router = GoRouter(
               ),
             ],
           ),
+          GoRoute(path: '/assistant', builder: (context, state) => const AssistantScreen()),
           GoRoute(path: '/feedback', builder: (context, state) => const MyFeedbackScreen()),
           GoRoute(path: '/my-clinics', builder: (context, state) => const MyClinicsScreen()),
           GoRoute(path: '/dependents', builder: (context, state) => const DependentsScreen()),
@@ -237,13 +242,23 @@ class SmartHealthApp extends StatelessWidget {
 /// The signed-in app: one tab per area, each keeping its own back stack; the menu's pages open in the Menu tab.
 /// Administrators get the activation requests in place of the calendar, clinics and doctors.
 class _TabsScaffold extends StatelessWidget {
-  const _TabsScaffold({required this.shell});
+  const _TabsScaffold({required this.shell, required this.path});
 
   final StatefulNavigationShell shell;
+
+  /// The screen shown, such as /assistant.
+  final String path;
 
   @override
   Widget build(BuildContext context) => Scaffold(
         body: shell,
+        // Patients have the assistant's button on every screen but its own; it opens over the screen they are on.
+        floatingActionButton: ListenableBuilder(
+          listenable: CurrentUser.instance,
+          builder: (context, _) => CurrentUser.instance.isPatient && path != '/assistant'
+              ? const AssistantButton()
+              : const SizedBox.shrink(),
+        ),
         bottomNavigationBar: ListenableBuilder(
           listenable: Listenable.merge([UnreadNotifications.instance, CurrentUser.instance]),
           builder: (context, _) {

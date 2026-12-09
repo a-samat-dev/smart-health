@@ -49,7 +49,7 @@ def create_app(settings: Settings, job: RecommendationJob | None = None) -> Fast
     app = FastAPI(
         title="sh-dummy-appointment-recommender",
         version="v1",
-        description="Writes LLM recommendations to the booked appointments of the last hour, on a schedule or "
+        description="Writes LLM recommendations for the booked appointments of the last hour, on a schedule or "
                     "when asked.",
         lifespan=lifespan,
     )
@@ -63,8 +63,8 @@ def create_app(settings: Settings, job: RecommendationJob | None = None) -> Fast
         tags=["Runs"],
         summary="Run the job now",
         description=f"Does what the scheduled run does: every appointment that started in the last "
-                    f"{settings.lookback_minutes} minutes, is BOOKED and has no recommendation gets one, and an event "
-                    "is sent for it. Waits for a run already going on, then answers once this run is over.",
+                    f"{settings.lookback_minutes} minutes, is BOOKED and has no recommendation gets one and becomes "
+                    "COMPLETED, and an event is sent for it. Waits for a run already going on, then answers once this run is over.",
         response_model=RunResult,
         responses={503: {"model": ApiError, "description": "RabbitMQ or the database cannot be reached"}},
     )

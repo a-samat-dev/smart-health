@@ -29,14 +29,17 @@ sh-doctor-service:8082:java
 sh-clinic-service:8086:java
 sh-appointment-service:8083:java
 sh-feedback-service:8084:java
-sh-medical-record-service:8085:java
 
 sh-medical-record-analyzer:0:python
 sh-document-analyzer:8088:python
 sh-dummy-appointment-recommender:8089:python
+sh-chatbot-service:8091:python
 
 sh-api-gateway:8080:java
 "
+
+#sh-medical-record-service:8085:java
+
 
 log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }

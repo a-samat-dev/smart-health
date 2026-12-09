@@ -22,9 +22,10 @@ public class ClinicDoctorResponse {
 
     private UUID doctorId;
 
+    /** From sh-doctor-service; null while it cannot be reached. */
     private String doctorName;
 
-    /** Such as "Cardiologist, Dermatologist". */
+    /** Such as "Cardiologist, Dermatologist", from sh-doctor-service; null while it cannot be reached. */
     private String specializations;
 
     private WorkingHoursDto workingHours;

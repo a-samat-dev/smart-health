@@ -14,6 +14,7 @@ import static kz.samat.smarthealth.userservice.TestUsers.createUser;
 import static kz.samat.smarthealth.userservice.TestUsers.field;
 import static kz.samat.smarthealth.userservice.TestUsers.uniqueEmail;
 import static kz.samat.smarthealth.userservice.controller.UserController.USER_ID_HEADER;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -39,6 +40,18 @@ class InternalUserControllerTest {
                 .andExpect(jsonPath("$.firstName").value("Aigerim"))
                 .andExpect(jsonPath("$.type").value("CLIENT"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void returnsManyUsersAtOnceLeavingOutUnknownOnes() throws Exception {
+        String first = field(createUser(mvc, uniqueEmail()), "id");
+        String second = field(createUser(mvc, uniqueEmail()), "id");
+
+        mvc.perform(get("/internal/v1/users").param("ids", first, second, UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].id", containsInAnyOrder(first, second)))
+                .andExpect(jsonPath("$[0].firstName").value("Aigerim"));
     }
 
     @Test

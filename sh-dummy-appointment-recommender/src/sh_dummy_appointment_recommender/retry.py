@@ -1,4 +1,5 @@
-"""Retrying with exponential backoff, for calls to PostgreSQL, OpenAI and RabbitMQ that can fail for a moment."""
+"""Retrying with exponential backoff, for calls to PostgreSQL, the services, OpenAI and RabbitMQ that can fail for a
+moment."""
 
 import asyncio
 import logging

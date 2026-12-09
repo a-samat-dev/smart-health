@@ -35,6 +35,7 @@ class GatewayRoutingTest {
     private static final UpstreamStub clinicService = UpstreamStub.start();
     private static final UpstreamStub notificationService = UpstreamStub.start();
     private static final UpstreamStub recommender = UpstreamStub.start();
+    private static final UpstreamStub chatbot = UpstreamStub.start();
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final String userId = UUID.randomUUID().toString();
@@ -55,6 +56,7 @@ class GatewayRoutingTest {
         registry.add("CLINIC_SERVICE_URL", clinicService::uri);
         registry.add("NOTIFICATION_SERVICE_URL", notificationService::uri);
         registry.add("DUMMY_APPOINTMENT_RECOMMENDER_URL", recommender::uri);
+        registry.add("CHATBOT_SERVICE_URL", chatbot::uri);
     }
 
     @AfterAll
@@ -67,6 +69,7 @@ class GatewayRoutingTest {
         clinicService.stop();
         notificationService.stop();
         recommender.stop();
+        chatbot.stop();
     }
 
     @BeforeEach
@@ -79,6 +82,7 @@ class GatewayRoutingTest {
         clinicService.clear();
         notificationService.clear();
         recommender.clear();
+        chatbot.clear();
     }
 
     @Test
@@ -162,6 +166,17 @@ class GatewayRoutingTest {
 
         assertThat(clinicService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/clinics", userId));
         assertThat(notificationService.requests()).containsExactly(new ReceivedRequest("GET", "/api/v1/notifications", userId));
+    }
+
+    /** The assistant answers only signed-in users, and learns who they are from the gateway. */
+    @Test
+    void routesTheChatbotWithTheUsersIdentity() throws Exception {
+        assertThat(send(request("/chatbot-service/api/v1/conversations").POST(BodyPublishers.noBody())).statusCode())
+                .isEqualTo(401);
+        assertThat(send(authorized("/chatbot-service/api/v1/conversations").POST(BodyPublishers.noBody())).statusCode())
+                .isEqualTo(200);
+
+        assertThat(chatbot.requests()).containsExactly(new ReceivedRequest("POST", "/api/v1/conversations", userId));
     }
 
     /** Anyone can start the dummy recommender's job; its other endpoints need a token like any service's. */

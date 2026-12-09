@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ClinicDoctorRepository extends JpaRepository<ClinicDoctor, UUID> {
 
-    List<ClinicDoctor> findByClinicIdOrderByDoctorName(UUID clinicId);
+    List<ClinicDoctor> findByClinicId(UUID clinicId);
 
     List<ClinicDoctor> findByDoctorIdOrderByClinicName(UUID doctorId);
 

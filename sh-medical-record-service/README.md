@@ -11,7 +11,7 @@ A patient's medical history is their visits, from sh-appointment-service, each w
 
 | Table                      | Columns                                                                             |
 |----------------------------|-------------------------------------------------------------------------------------|
-| `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `ai_recommendation` (`VARCHAR(4000)`), `created_at`, `updated_at` |
+| `medical_records`          | `id`, `appointment_id` (unique: one record per visit), `doctor_id`, `client_id`, `recommendation`, `ai_recommendation` (`VARCHAR(4000)`), `visit_recommendation` (`VARCHAR(4000)`), `visit_recommended_at`, `created_at`, `updated_at` |
 | `medical_record_documents` | `id`, `medical_record_id`, `document_url` (where the file is in RustFS), `file_name`, `content_type`, `file_size`, `created_at` |
 | `documents`                | `id`, `owner_id`, `appointment_id` (null when not attached to a visit), `title`, `analysis_status`, `metadata` (`JSONB`, the latest analysis), `analysis_requested_at`, `analyzed_at`, `created_at` |
 | `document_pages`           | `id`, `document_id` (deleted with it), `page_number` (from 1), `storage_key` (where the file is in RustFS), `file_name`, `content_type`, `file_size` |
@@ -31,8 +31,15 @@ All paths are under the visit: `/api/v1/appointments/{appointmentId}/medical-rec
 | GET    | `.../medical-record/analysis` | The analysis: `status` (`REQUESTED`, then `COMPLETED`), `recommendation`, `requestedAt`, `analyzedAt` | 200, 404 until the patient asks |
 
 A record has `id`, `appointmentId`, `doctorId`, `clientId`, `recommendation` (at most 4000 characters, or null),
-`aiRecommendation` (at most 4000 characters, or null), `documents`, `createdAt` and `updatedAt`. A document has `id`, `fileName`, `contentType`, `fileSize` and
+`aiRecommendation` (at most 4000 characters, or null), `visitRecommendation` and `visitRecommendedAt` (advice from
+sh-dummy-appointment-recommender, or null), `documents`, `createdAt` and `updatedAt`. A document has `id`, `fileName`, `contentType`, `fileSize` and
 `createdAt`.
+
+For other services only (the gateway refuses `/internal/**`):
+
+| Method | Path | What it does | Success |
+|--------|------|--------------|---------|
+| PUT | `/internal/v1/appointments/{appointmentId}/medical-record/visit-recommendation` | sh-dummy-appointment-recommender: sets the visit's recommendation once, `{"doctorId", "clientId", "recommendation"}`, creating the record if the visit has none. It does not touch the doctor's `recommendation` | 201, 409 when the visit has one already |
 
 ### Who can do what
 

@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from langchain_core.messages import AIMessage
+
 from sh_document_analyzer.config import Settings
 from sh_document_analyzer.models import DocumentContent, Finding
 
@@ -20,11 +22,23 @@ CONTENT = DocumentContent(
 )
 
 
+class FakeModel:
+    """A stand-in for the LangChain chat model, so tests send no medical data out and cost nothing."""
+
+    def __init__(self, ainvoke: AsyncMock):
+        self.ainvoke = ainvoke
+        self.structured_with = None
+
+    def with_structured_output(self, schema, **options):
+        self.structured_with = (schema, options)
+        return SimpleNamespace(ainvoke=self.ainvoke)
+
+
 def openai_returning(content=None, refusal=None, error=None):
-    """A stand-in for AsyncOpenAI, so tests send no medical data out and cost nothing."""
+    """The fake model, and its ainvoke to check what was sent."""
     if error is not None:
-        parse = AsyncMock(side_effect=error)
+        ainvoke = AsyncMock(side_effect=error)
     else:
-        message = SimpleNamespace(parsed=content, refusal=refusal)
-        parse = AsyncMock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)]))
-    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(parse=parse))), parse
+        raw = AIMessage(content="", additional_kwargs={"refusal": refusal} if refusal else {})
+        ainvoke = AsyncMock(return_value={"raw": raw, "parsed": content, "parsing_error": None})
+    return FakeModel(ainvoke), ainvoke

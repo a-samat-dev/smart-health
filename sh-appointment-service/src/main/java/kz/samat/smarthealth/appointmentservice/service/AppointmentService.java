@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -42,8 +43,8 @@ import org.springframework.util.StringUtils;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.after;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasClient;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasParticipant;
+import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasSpecialization;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.hasStatus;
-import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.specializationContains;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.startsAtOrAfter;
 import static kz.samat.smarthealth.appointmentservice.repository.AppointmentSpecifications.startsBefore;
 
@@ -66,6 +67,7 @@ public class AppointmentService {
     private final UserClient userClient;
     private final AppointmentProperties properties;
     private final ModelMapper modelMapper;
+    private final AppointmentNames names;
 
     /**
      * Books one of the doctor's free slots for the caller, or for a dependent of theirs. Only patients book:
@@ -89,21 +91,17 @@ public class AppointmentService {
         } else if (client.minor()) {
             throw new ForbiddenException(MINOR_CANNOT_BOOK);
         }
-        DoctorDto.Specialization specialization = doctor.specialization(request.getSpecializationId())
-                .orElseThrow(() -> new BadRequestException(
-                        "The doctor does not offer specialization " + request.getSpecializationId()));
+        if (doctor.specialization(request.getSpecializationId()).isEmpty()) {
+            throw new BadRequestException("The doctor does not offer specialization " + request.getSpecializationId());
+        }
         Schedule schedule = schedule(doctor, request.getClinicId());
         Instant endTime = checkSlot(schedule, request.getStartTime());
         checkTimeIsFree(doctor.userId(), clientId, request.getStartTime(), endTime, null);
 
         Appointment appointment = modelMapper.map(request, Appointment.class);
         appointment.setEndTime(endTime);
-        appointment.setDoctorName(doctor.fullName());
         appointment.setClientId(clientId);
-        appointment.setClientName(client.fullName());
-        appointment.setSpecializationName(specialization.name());
         appointment.setClinicId(schedule.clinicId());
-        appointment.setClinicName(schedule.clinicName());
         appointment.setStatus(AppointmentStatus.BOOKED);
         // Flushing sets createdAt and updatedAt before the response is built.
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
@@ -133,7 +131,12 @@ public class AppointmentService {
             conditions.add(hasClient(patientId));
         }
         if (StringUtils.hasText(filter.getSpecialization())) {
-            conditions.add(specializationContains(filter.getSpecialization().trim()));
+            // sh-doctor-service owns the specializations' names, so the text is matched there first.
+            Set<Integer> specializationIds = names.specializationIdsContaining(filter.getSpecialization().trim());
+            if (specializationIds.isEmpty()) {
+                return new AppointmentPageResponse(List.of(), null);
+            }
+            conditions.add(hasSpecialization(specializationIds));
         }
         if (filter.getStatus() != null) {
             conditions.add(hasStatus(filter.getStatus()));
@@ -166,7 +169,7 @@ public class AppointmentService {
             nextCursor = CursorUtils.encode(
                     new Cursor(filter.getSort(), SORT_PROPERTIES.get(property).apply(last), last.getId()));
         }
-        return new AppointmentPageResponse(page.stream().map(this::toResponse).toList(), nextCursor);
+        return new AppointmentPageResponse(toResponses(page), nextCursor);
     }
 
     @Transactional(readOnly = true)
@@ -300,6 +303,13 @@ public class AppointmentService {
     }
 
     private AppointmentResponse toResponse(Appointment appointment) {
-        return modelMapper.map(appointment, AppointmentResponse.class);
+        return toResponses(List.of(appointment)).getFirst();
+    }
+
+    /** The appointments with the names of their doctors, patients, specializations and clinics. */
+    private List<AppointmentResponse> toResponses(List<Appointment> appointments) {
+        return names.fill(appointments.stream()
+                .map(appointment -> modelMapper.map(appointment, AppointmentResponse.class))
+                .toList());
     }
 }

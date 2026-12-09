@@ -30,25 +30,13 @@ public class Feedback {
     @Column(nullable = false, updatable = false)
     private UUID authorId;
 
-    /** The author's name when the feedback was written. */
-    @Column(nullable = false, updatable = false)
-    private String authorName;
-
     /** Set when the feedback is about a doctor; then clinicId is null. */
     @Column(updatable = false)
     private UUID doctorId;
 
-    /** The doctor's name when the feedback was written. */
-    @Column(updatable = false)
-    private String doctorName;
-
     /** Set when the feedback is about a clinic; then doctorId is null. */
     @Column(updatable = false)
     private UUID clinicId;
-
-    /** The clinic's name when the feedback was written. */
-    @Column(updatable = false)
-    private String clinicName;
 
     /** The review; optional. */
     private String text;

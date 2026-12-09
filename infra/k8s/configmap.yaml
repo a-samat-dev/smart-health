@@ -13,6 +13,7 @@ data:
   NOTIFICATION_SERVICE_URL: http://sh-notification-service:8087
   DOCUMENT_ANALYZER_URL: http://sh-document-analyzer:8088
   DUMMY_APPOINTMENT_RECOMMENDER_URL: http://sh-dummy-appointment-recommender:8089
+  CHATBOT_SERVICE_URL: http://sh-chatbot-service:8091
   CORS_ALLOWED_ORIGINS: http://localhost:5173
   DB_HOST: postgres
   DB_PORT: '5432'

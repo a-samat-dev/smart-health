@@ -9,7 +9,7 @@ docker compose -f infra/docker-compose.yml up -d
 ## Kubernetes
 
 `k8s/` deploys the API gateway, all seven Java backend services, the Python
-medical record analyzer, document analyzer and dummy appointment recommender, the web app, PostgreSQL, RabbitMQ, and RustFS in the
+medical record analyzer, document analyzer, dummy appointment recommender and chatbot service, the web app, PostgreSQL, RabbitMQ, and RustFS in the
 `smart-health` namespace. The mobile app is distributed separately.
 
 Only these Services are public:
@@ -25,7 +25,8 @@ All backend HTTP Services and RustFS use ClusterIP. The medical record analyzer
 consumes RabbitMQ messages and needs no Service. The dummy appointment recommender reads
 and writes sh-appointment-service's tables directly (a temporary shortcut) and publishes to RabbitMQ; its Service lets
 the gateway route `POST /dummy-appointment-recommender/api/v1/runs`, which runs its job by hand. The document analyzer is called
-over HTTP by sh-medical-record-service at `DOCUMENT_ANALYZER_URL`. PostgreSQL, RabbitMQ, and RustFS each have one
+over HTTP by sh-medical-record-service at `DOCUMENT_ANALYZER_URL`. The gateway routes `/chatbot-service/**` to the chatbot service at
+`CHATBOT_SERVICE_URL`. PostgreSQL, RabbitMQ, and RustFS each have one
 replica, a persistent volume, and recreate updates. The cluster needs a
 LoadBalancer implementation and a default StorageClass.
 

@@ -64,6 +64,7 @@ mvn spring-boot:run
 | `CLINIC_SERVICE_URL`   | `http://localhost:8086`                                           |
 | `NOTIFICATION_SERVICE_URL` | `http://localhost:8087`                                       |
 | `DUMMY_APPOINTMENT_RECOMMENDER_URL` | `http://localhost:8089`                              |
+| `CHATBOT_SERVICE_URL`  | `http://localhost:8091`; answers may take up to 2 minutes          |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`, comma-separated                          |
 
 ## Tracing

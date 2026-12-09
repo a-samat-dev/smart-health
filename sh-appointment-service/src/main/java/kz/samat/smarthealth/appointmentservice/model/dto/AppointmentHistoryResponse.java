@@ -24,7 +24,5 @@ public class AppointmentHistoryResponse {
 
     private String notes;
 
-    private String recommendation;
-
     private Instant changedAt;
 }

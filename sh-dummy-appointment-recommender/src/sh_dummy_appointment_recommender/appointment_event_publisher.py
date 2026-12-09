@@ -14,13 +14,15 @@ class AppointmentEventPublisher:
     def __init__(self, exchange: AbstractExchange):
         self._exchange = exchange
 
-    async def publish_recommendation_saved(self, appointment: Appointment) -> None:
+    async def publish_recommendation_saved(self, appointment: Appointment, record: dict) -> None:
         """
-        Sends the appointment, whole, shaped as sh-appointment-service's API returns it. Returns once RabbitMQ has
-        confirmed it. Like sh-medical-record-service, it does not require a queue to take it: no service reads
-        these yet.
+        Sends the appointment's columns, named as sh-appointment-service's API names them, with the recommendation
+        and when it was written, from the visit's medical record. Returns once RabbitMQ has confirmed it. Like
+        sh-medical-record-service, it does not require a queue to take it: sh-notification-service reads them once
+        it has bound its queue.
         """
-        event = appointment.to_event()
+        event = appointment.to_event() | {"recommendation": record["visitRecommendation"],
+                                          "recommendedAt": record["visitRecommendedAt"]}
         await self._exchange.publish(
             Message(
                 json.dumps(event).encode(),

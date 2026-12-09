@@ -1,8 +1,12 @@
 package kz.samat.smarthealth.appointmentservice.service;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.appointmentservice.config.ServicesProperties;
 import kz.samat.smarthealth.appointmentservice.exception.ServiceUnavailableException;
@@ -39,6 +43,26 @@ public class UserClient {
 
     public UserDto getUser(UUID id) {
         return call(id, () -> restClient.get().uri("/internal/v1/users/{id}", id).retrieve().body(UserDto.class));
+    }
+
+    /**
+     * The users with these ids, by id, for showing their names. Best effort: while sh-user-service cannot be
+     * reached the map is empty, and the names show as unknown.
+     */
+    public Map<UUID, UserDto> getUsers(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return circuitBreaker.run(
+                () -> retryTemplate.invoke(() -> Arrays.stream(restClient.get()
+                                .uri(uri -> uri.path("/internal/v1/users").queryParam("ids", ids.toArray()).build())
+                                .retrieve()
+                                .body(UserDto[].class))
+                        .collect(Collectors.toMap(UserDto::id, Function.identity()))),
+                failure -> {
+                    log.warn("Could not look up users' names in {}: {}", SERVICE_NAME, failure.toString());
+                    return Map.of();
+                });
     }
 
     /** Whether the user is an accepted guardian of the dependent, and so acts for them. */

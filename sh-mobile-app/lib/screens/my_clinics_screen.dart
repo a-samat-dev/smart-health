@@ -30,6 +30,8 @@ class _MyClinicsScreenState extends State<MyClinicsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(t('My clinics'))),
+        // Bottom left: the assistant's button is at the bottom right.
+        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () async {
             await context.push('/clinics/new');

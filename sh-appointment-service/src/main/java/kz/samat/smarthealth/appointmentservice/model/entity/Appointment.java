@@ -33,32 +33,17 @@ public class Appointment {
     @Column(nullable = false)
     private UUID doctorId;
 
-    /** Copied from sh-doctor-service when the appointment is booked. */
-    @Column(nullable = false)
-    private String doctorName;
-
     /** The user id of the patient who booked the appointment. */
     @Column(nullable = false)
     private UUID clientId;
-
-    /** Copied from sh-user-service when the appointment is booked. */
-    @Column(nullable = false)
-    private String clientName;
 
     /** One of the doctor's specializations, which the appointment is for. */
     @Column(nullable = false)
     private Integer specializationId;
 
-    @Column(nullable = false)
-    private String specializationName;
-
     /** The clinic the visit is at; null for the doctor's own practice. */
     @Column(updatable = false)
     private UUID clinicId;
-
-    /** Copied from sh-clinic-service when the appointment is booked. */
-    @Column(updatable = false)
-    private String clinicName;
 
     @Column(nullable = false)
     private Instant startTime;
@@ -71,16 +56,6 @@ public class Appointment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AppointmentStatus status;
-
-    /**
-     * Advice for the patient; null until sh-dummy-appointment-recommender writes one. That job writes these columns
-     * straight to the database, so this service only reads them: saving an appointment never overwrites them.
-     */
-    @Column(insertable = false, updatable = false)
-    private String recommendation;
-
-    @Column(insertable = false, updatable = false)
-    private Instant recommendedAt;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

@@ -1,0 +1,73 @@
+# The Smart Health assistant: answers a patient's questions about their medical history, reading the other services
+# as that patient. Its conversations and memory are in PostgreSQL (chatbot_service schema), so it can run several
+# replicas. Reached through the gateway at /chatbot-service/**.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sh-chatbot-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sh-chatbot-service
+  template:
+    metadata:
+      labels:
+        app: sh-chatbot-service
+    spec:
+      containers:
+        - name: sh-chatbot-service
+          image: ghcr.io/a-samat-dev/sh-chatbot-service:1.0.0
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "192Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          ports:
+            - name: http
+              containerPort: 8091
+          # DB_HOST, DB_PORT, DB_NAME, OPENAI_MODEL and the services' URLs.
+          envFrom:
+            - configMapRef:
+                name: smart-health-config
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: DB_PASSWORD
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: smart-health-secrets
+                  key: OPENAI_API_KEY
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sh-chatbot-service
+spec:
+  type: ClusterIP
+  selector:
+    app: sh-chatbot-service
+  ports:
+    - name: http
+      port: 8091
+      targetPort: http

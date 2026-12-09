@@ -14,8 +14,9 @@ Each folder here is a separate system with its own build, configuration and READ
 | [sh-notification-service](sh-notification-service) | 8087 | Notifications the services send users, such as an invitation or an approval |
 | [sh-medical-record-analyzer](sh-medical-record-analyzer) | –  | Python worker that analyzes the medical records patients ask about |
 | [sh-document-analyzer](sh-document-analyzer)     | 8088 | FastAPI service that reads the documents patients upload with AI, for sh-medical-record-service |
-| [sh-dummy-appointment-recommender](sh-dummy-appointment-recommender) | 8089 | Python job that writes AI recommendations to the booked appointments of the last hour; `POST /dummy-appointment-recommender/api/v1/runs` runs it now |
-| [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, reviews, notifications, administration |
+| [sh-dummy-appointment-recommender](sh-dummy-appointment-recommender) | 8089 | Python job that writes AI recommendations for the booked appointments of the last hour to their medical records; `POST /dummy-appointment-recommender/api/v1/runs` runs it now |
+| [sh-chatbot-service](sh-chatbot-service)         | 8091 | LangGraph chatbot that answers patients' questions about their profile, appointments, medical records and documents, with conversation memory in PostgreSQL |
+| [sh-web-app](sh-web-app)                         | 5173 | React app: accounts, doctors, clinics, booking, appointment calendar, medical history, AI assistant, reviews, notifications, administration |
 | [sh-mobile-app](sh-mobile-app)                   | –    | Flutter app for iOS and Android with the same features as sh-web-app      |
 
 ```
@@ -39,6 +40,10 @@ browser, mobile app ──► sh-api-gateway ──┬──► sh-user-service 
                                          ├──► sh-medical-record-service ─► PostgreSQL (schema medical_record_service), RustFS
                                          │        ├─► sh-appointment-service
                                          │        └─► sh-document-analyzer ──► OpenAI
+                                         ├──► sh-chatbot-service ─────► PostgreSQL (schema chatbot_service), OpenAI
+                                         │        ├─► sh-user-service
+                                         │        ├─► sh-appointment-service
+                                         │        └─► sh-medical-record-service
                                          └──► sh-notification-service ─► PostgreSQL (schema notification_service)
 
 Through RabbitMQ (exchange medical-records):
@@ -46,10 +51,13 @@ Through RabbitMQ (exchange medical-records):
 sh-medical-record-service ── medical-record.saved ──────────────► sh-notification-service
 sh-medical-record-service ── medical-record.analysis-requested ──► sh-medical-record-analyzer
 sh-medical-record-analyzer ── medical-record.analyzed ───────────► sh-notification-service, sh-medical-record-service
-sh-dummy-appointment-recommender ── appointment.recommendation-saved ──► (no consumer yet)
+sh-dummy-appointment-recommender ── appointment.recommendation-saved ──► sh-notification-service
 ```
 
-Each service owns its schema; no service reads another's tables. The services call each other directly over
+Each service owns its schema and its data: other services keep only ids and ask the owner for names, such as a
+page of appointments asking sh-user-service, sh-doctor-service and sh-clinic-service once each. The one exception
+is the temporary sh-dummy-appointment-recommender, which reads and completes appointments in sh-appointment-service's
+schema. The services call each other directly over
 HTTP, with retries and circuit breakers. The services' `/internal/**` endpoints are only for each other: the
 gateway refuses those paths.
 

@@ -1,8 +1,10 @@
-"""Writes a recommendation for an appointment from its doctor's specialization and the patient's notes, with OpenAI."""
+"""Writes a recommendation for an appointment from its doctor's specialization and the patient's notes, with OpenAI
+through LangChain."""
 
 import json
 
-from openai import AsyncOpenAI
+from langchain_core.language_models import BaseChatModel
+from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from sh_dummy_appointment_recommender.appointments import Appointment
@@ -22,43 +24,40 @@ PROMPT = (
 class RecommendationContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # sh-appointment-service stores up to 4000 characters.
+    # sh-medical-record-service stores up to 4000 characters.
     recommendation: str = Field(min_length=1, max_length=2000)
+
+
+def chat_model(settings: Settings, **options) -> ChatOpenAI:
+    if not settings.openai_api_key:
+        raise RuntimeError("Set OPENAI_API_KEY to write recommendations")
+    # A high temperature, so each patient gets different advice. The job retries itself, with backoff.
+    return ChatOpenAI(model=settings.openai_model, api_key=settings.openai_api_key, temperature=1.0, max_tokens=1000,
+                      store=False, max_retries=0, timeout=60, **options)
 
 
 class RecommendationGenerator:
 
-    def __init__(self, settings: Settings, client: AsyncOpenAI | None = None):
+    def __init__(self, settings: Settings, model: BaseChatModel | None = None):
         self._settings = settings
-        self._client = client
+        self._model = model
 
-    async def generate(self, appointment: Appointment) -> str:
+    async def generate(self, appointment: Appointment, specialization: str) -> str:
         """Only the specialization and the notes are sent to OpenAI: no names, ids or times."""
-        if self._client is None:
-            if not self._settings.openai_api_key:
-                raise RuntimeError("Set OPENAI_API_KEY to write recommendations")
-            # The job retries itself, with backoff.
-            self._client = AsyncOpenAI(api_key=self._settings.openai_api_key, max_retries=0, timeout=60)
-
-        completion = await self._client.chat.completions.parse(
-            model=self._settings.openai_model,
-            # A high temperature, so each patient gets different advice.
-            temperature=1.0,
-            max_completion_tokens=1000,
-            store=False,
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {"role": "user", "content": json.dumps({
-                    "specialization": appointment.specialization_name,
-                    "patientNotes": appointment.notes or "",
-                })},
-            ],
-            response_format=RecommendationContent,
-        )
-        message = completion.choices[0].message
-        if message.refusal or message.parsed is None:
+        if self._model is None:
+            self._model = chat_model(self._settings)
+        structured = self._model.with_structured_output(RecommendationContent, method="json_schema", include_raw=True)
+        answer = await structured.ainvoke([
+            {"role": "system", "content": PROMPT},
+            {"role": "user", "content": json.dumps({
+                "specialization": specialization,
+                "patientNotes": appointment.notes or "",
+            })},
+        ])
+        # A refusal or output that does not fit the schema leaves parsed empty.
+        if answer["parsed"] is None:
             raise ValueError("OpenAI did not return a recommendation")
-        recommendation = message.parsed.recommendation.strip()
+        recommendation = answer["parsed"].recommendation.strip()
         if not recommendation:
             raise ValueError("OpenAI returned an empty recommendation")
         return recommendation

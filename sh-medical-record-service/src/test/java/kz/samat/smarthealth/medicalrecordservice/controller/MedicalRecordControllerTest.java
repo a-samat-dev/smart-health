@@ -113,6 +113,63 @@ class MedicalRecordControllerTest {
     }
 
     @Nested
+    class VisitRecommendation {
+
+        private static final String VISIT_RECOMMENDATION_PATH =
+                "/internal/v1/appointments/{appointmentId}/medical-record/visit-recommendation";
+
+        private ResultActions recommendVisit(UUID appointmentId, String recommendation) throws Exception {
+            return mvc.perform(put(VISIT_RECOMMENDATION_PATH, appointmentId).contentType(APPLICATION_JSON).content("""
+                    {"doctorId": "%s", "clientId": "%s", "recommendation": "%s"}
+                    """.formatted(doctorId, clientId, recommendation)));
+        }
+
+        @Test
+        void createsTheRecordForAVisitThatHasNone() throws Exception {
+            UUID appointmentId = UUID.randomUUID();
+
+            recommendVisit(appointmentId, "  Drink enough water.  ")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.appointmentId").value(appointmentId.toString()))
+                    .andExpect(jsonPath("$.visitRecommendation").value("Drink enough water."))
+                    .andExpect(jsonPath("$.visitRecommendedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.recommendation").value(nullValue()));
+            mvc.perform(get(RECORD_PATH, appointmentId).header(USER_ID_HEADER, clientId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.visitRecommendation").value("Drink enough water."));
+        }
+
+        @Test
+        void addsItToTheDoctorsRecordAndKeepsTheirs() throws Exception {
+            UUID appointmentId = startedVisit();
+            recommend(doctorId, appointmentId, "Rest").andExpect(status().isCreated());
+
+            recommendVisit(appointmentId, "Drink enough water.")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.recommendation").value("Rest"))
+                    .andExpect(jsonPath("$.visitRecommendation").value("Drink enough water."));
+            recommend(doctorId, appointmentId, "Rest more")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.visitRecommendation").value("Drink enough water."));
+        }
+
+        @Test
+        void isSetOnlyOnce() throws Exception {
+            UUID appointmentId = UUID.randomUUID();
+            recommendVisit(appointmentId, "Drink enough water.").andExpect(status().isCreated());
+
+            recommendVisit(appointmentId, "Sleep more.").andExpect(status().isConflict());
+            mvc.perform(get(RECORD_PATH, appointmentId).header(USER_ID_HEADER, doctorId))
+                    .andExpect(jsonPath("$.visitRecommendation").value("Drink enough water."));
+        }
+
+        @Test
+        void rejectsAnEmptyRecommendation() throws Exception {
+            recommendVisit(UUID.randomUUID(), " ").andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
     class Recommendation {
 
         @Test

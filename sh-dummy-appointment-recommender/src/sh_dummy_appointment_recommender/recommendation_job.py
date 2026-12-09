@@ -1,11 +1,13 @@
-"""Writes recommendations to the booked appointments of the last hour, at the start of every hour.
+"""Writes recommendations for the booked appointments of the last hour, at the start of every hour.
 
 Each run reads, straight from sh-appointment-service's database, the appointments that started in the last hour
-(RECOMMENDATION_LOOKBACK_MINUTES), are still BOOKED and have no recommendation yet. For each, OpenAI writes a
-recommendation from the doctor's specialization and the patient's notes; it is saved on the appointment, with a
-row in the appointment's history, and an event goes to RabbitMQ. Every step is retried with backoff; an
-appointment that still fails is left for the next run, which finds it again as long as it has no recommendation.
-A run can also be started by hand, through the API (api.py); runs never overlap.
+(RECOMMENDATION_LOOKBACK_MINUTES) and are still BOOKED. For each, OpenAI writes a recommendation from the doctor's
+specialization, named by sh-doctor-service, and the patient's notes. It is saved on the visit's medical record in
+sh-medical-record-service, which keeps it; then the appointment becomes COMPLETED, with a row in its history, and
+an event goes to RabbitMQ. Every step is retried with backoff; an appointment that still fails stays BOOKED and is
+found again by the next run. A visit that has a recommendation already, from a run that could not complete its
+appointment, keeps it: the appointment is only completed. A run can also be started by hand, through the API
+(api.py); runs never overlap.
 """
 
 import asyncio
@@ -25,16 +27,18 @@ from sh_dummy_appointment_recommender.appointments import Appointment
 from sh_dummy_appointment_recommender.config import Settings
 from sh_dummy_appointment_recommender.recommendation_generator import RecommendationGenerator
 from sh_dummy_appointment_recommender.retry import with_retry
+from sh_dummy_appointment_recommender.services_client import ServicesClient
 
 log = logging.getLogger(__name__)
 
 
 class RecommendationJob:
 
-    def __init__(self, settings: Settings, appointments: AppointmentRepository, generator: RecommendationGenerator,
-                 publisher: AppointmentEventPublisher):
+    def __init__(self, settings: Settings, appointments: AppointmentRepository, services: ServicesClient,
+                 generator: RecommendationGenerator, publisher: AppointmentEventPublisher):
         self._settings = settings
         self._appointments = appointments
+        self._services = services
         self._generator = generator
         self._publisher = publisher
         # The scheduled runs and those started by hand take turns, so no appointment is sent to OpenAI twice.
@@ -48,8 +52,8 @@ class RecommendationJob:
     async def _run(self, now: datetime) -> int:
         start_from = now - timedelta(minutes=self._settings.lookback_minutes)
         found = await with_retry(self._settings, "read appointments",
-                                 lambda: self._appointments.find_booked_without_recommendation(start_from, now))
-        log.info("Found %d booked appointments without a recommendation since %s", len(found), start_from)
+                                 lambda: self._appointments.find_booked(start_from, now))
+        log.info("Found %d booked appointments since %s", len(found), start_from)
         done = 0
         for appointment in found:
             try:
@@ -62,19 +66,30 @@ class RecommendationJob:
 
     async def _recommend(self, appointment: Appointment) -> bool:
         """Whether the appointment got a recommendation."""
+        specialization = await with_retry(
+            self._settings, f"look up specialization {appointment.specialization_id}",
+            lambda: self._services.specialization_name(appointment.specialization_id))
         recommendation = await with_retry(self._settings, f"write a recommendation for {appointment.id}",
-                                          lambda: self._generator.generate(appointment))
-        saved = await with_retry(self._settings, f"save the recommendation of {appointment.id}",
-                                 lambda: self._appointments.save_recommendation(appointment.id, recommendation))
-        if saved is None:
-            log.info("Appointment %s was cancelled or got a recommendation in the meantime; skipped it",
+                                          lambda: self._generator.generate(appointment, specialization))
+        record = await with_retry(self._settings, f"save the recommendation of {appointment.id}",
+                                  lambda: self._services.set_visit_recommendation(appointment, recommendation))
+        if record is None:
+            log.info("The visit of appointment %s already has a recommendation; completing the appointment only",
                      appointment.id)
+        completed = await with_retry(self._settings, f"complete appointment {appointment.id}",
+                                     lambda: self._appointments.complete(appointment.id))
+        if completed is None:
+            # Rare: the patient or doctor cancelled while the recommendation was written. The record keeps it, but
+            # the patient is not told about advice for a visit that did not take place.
+            log.info("Appointment %s was cancelled or completed in the meantime; not announcing it", appointment.id)
+            return False
+        if record is None:
             return False
         try:
             await with_retry(self._settings, f"announce the recommendation of {appointment.id}",
-                             lambda: self._publisher.publish_recommendation_saved(saved))
+                             lambda: self._publisher.publish_recommendation_saved(completed, record))
         except Exception as ex:
-            # The recommendation is saved, so the next run will not find it again; the event is lost, as
+            # The recommendation is saved, so the next run will not write another; the event is lost, as
             # sh-medical-record-service loses one when RabbitMQ stays unreachable.
             log.error("Saved the recommendation of appointment %s but could not announce it: %s", appointment.id, ex)
             return True
@@ -99,7 +114,7 @@ class RecommendationJob:
         async with connection:
             channel = await connection.channel(publisher_confirms=True)
             exchange = await channel.declare_exchange(config.APPOINTMENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
-            yield RecommendationJob(settings, AppointmentRepository(settings.db_conninfo),
+            yield RecommendationJob(settings, AppointmentRepository(settings.db_conninfo), ServicesClient(settings),
                                     RecommendationGenerator(settings), AppointmentEventPublisher(exchange))
 
 

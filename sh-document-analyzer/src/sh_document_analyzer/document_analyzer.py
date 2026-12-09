@@ -1,4 +1,4 @@
-"""Reads every page of a document with OpenAI and returns what it says, without diagnosing anything."""
+"""Reads every page of a document with OpenAI, through LangChain, and returns what it says, without diagnosing anything."""
 
 import base64
 import logging
@@ -6,7 +6,8 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from openai import AsyncOpenAI
+from langchain_core.language_models import BaseChatModel
+from langchain_openai import ChatOpenAI
 
 from sh_document_analyzer.config import Settings
 from sh_document_analyzer.files import PDF
@@ -46,38 +47,41 @@ class AnalyzerNotConfiguredError(Exception):
     """OPENAI_API_KEY is not set, so nothing can be analyzed."""
 
 
+def chat_model(settings: Settings, **options) -> ChatOpenAI:
+    """Deterministic, and medical documents are not kept by OpenAI for later use."""
+    if not settings.openai_api_key:
+        log.error("Cannot analyze documents: OPENAI_API_KEY is not set")
+        raise AnalyzerNotConfiguredError("Set OPENAI_API_KEY to analyze documents")
+    return ChatOpenAI(model=settings.openai_model, api_key=settings.openai_api_key, temperature=0, max_tokens=16000,
+                      store=False, max_retries=2, timeout=settings.openai_timeout_seconds, **options)
+
+
 class DocumentAnalyzer:
-    def __init__(self, settings: Settings, client: AsyncOpenAI | None = None):
+    def __init__(self, settings: Settings, model: BaseChatModel | None = None):
         self._settings = settings
-        self._client = client
+        self._model = model
 
     async def analyze(self, pages: list[Page]) -> DocumentAnalysis:
-        client = self._openai()
+        if self._model is None:
+            self._model = chat_model(self._settings)
         started = time.monotonic()
         log.debug("Sending %d pages, %d bytes, to OpenAI model %s", len(pages), sum(len(p.content) for p in pages),
                   self._settings.openai_model)
-        completion = await client.chat.completions.parse(
-            model=self._settings.openai_model,
-            temperature=0,
-            max_completion_tokens=16000,
-            # Medical documents are not kept by OpenAI for later use.
-            store=False,
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {"role": "user", "content": [_content_part(number, page) for number, page in enumerate(pages, 1)]},
-            ],
-            response_format=DocumentContent,
-        )
+        structured = self._model.with_structured_output(DocumentContent, method="json_schema", include_raw=True)
+        answer = await structured.ainvoke([
+            {"role": "system", "content": PROMPT},
+            {"role": "user", "content": [_content_part(number, page) for number, page in enumerate(pages, 1)]},
+        ])
         elapsed_ms = round((time.monotonic() - started) * 1000)
-        usage = getattr(completion, "usage", None)
-        choice = completion.choices[0]
-        message = choice.message
-        if message.refusal or message.parsed is None:
+        raw = answer["raw"]
+        usage = getattr(raw, "usage_metadata", None)
+        if answer["parsed"] is None:
             # Neither the refusal text nor the model's output is logged: it can quote the patient's document.
             log.warning("OpenAI returned no structured analysis after %d ms: refused=%s, finish_reason=%s, tokens=%s",
-                        elapsed_ms, bool(message.refusal), getattr(choice, "finish_reason", None), _tokens(usage))
+                        elapsed_ms, bool(raw.additional_kwargs.get("refusal")),
+                        raw.response_metadata.get("finish_reason"), _tokens(usage))
             raise AnalysisFailedError("OpenAI did not return a structured analysis")
-        content = DocumentContent.model_validate(message.parsed.model_dump())
+        content = DocumentContent.model_validate(answer["parsed"].model_dump())
         log.info("OpenAI analyzed %d pages in %d ms: %d findings, %d out of range, language %s, tokens %s",
                  len(pages), elapsed_ms, len(content.findings),
                  sum(1 for f in content.findings if f.flag in ("LOW", "HIGH", "ABNORMAL")), content.language,
@@ -89,21 +93,13 @@ class DocumentAnalyzer:
             analyzed_at=datetime.now(UTC),
         )
 
-    def _openai(self) -> AsyncOpenAI:
-        if self._client is None:
-            if not self._settings.openai_api_key:
-                log.error("Cannot analyze documents: OPENAI_API_KEY is not set")
-                raise AnalyzerNotConfiguredError("Set OPENAI_API_KEY to analyze documents")
-            self._client = AsyncOpenAI(api_key=self._settings.openai_api_key, max_retries=2,
-                                       timeout=self._settings.openai_timeout_seconds)
-        return self._client
 
 
-def _tokens(usage) -> str:
+def _tokens(usage: dict | None) -> str:
     """Such as "1200 in / 350 out", for watching what analyses cost; "unknown" when OpenAI did not say."""
-    if usage is None:
+    if not usage:
         return "unknown"
-    return f"{getattr(usage, 'prompt_tokens', '?')} in / {getattr(usage, 'completion_tokens', '?')} out"
+    return f"{usage.get('input_tokens', '?')} in / {usage.get('output_tokens', '?')} out"
 
 
 def _content_part(number: int, page: Page) -> dict:

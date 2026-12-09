@@ -38,6 +38,8 @@ admin:
 services:
   # Told about guardian requests, so the other person sees them in their notifications.
   notification-service: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+  # Told when a doctor changes their name, as it keeps doctors' names to search and sort them.
+  doctor-service: ${DOCTOR_SERVICE_URL:http://localhost:8082}
 
 minio:
   url: ${MINIO_URL:http://localhost:9000}

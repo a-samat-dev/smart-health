@@ -38,6 +38,9 @@ String formatLongDate(DateTime date) => DateFormat.yMMMMEEEEd().format(date);
 /// Such as "October 28, 2026".
 String formatDate(DateTime date) => DateFormat.yMMMMd().format(date);
 
+/// Such as "Oct 28, 2026 2:30 PM".
+String formatDateTime(DateTime date) => DateFormat.yMMMd().add_jm().format(date);
+
 /// Such as "Oct 27 – Nov 2, 2026" for the week that starts on the date.
 String formatWeekRange(DateTime weekStart) =>
     '${DateFormat.MMMd().format(weekStart)} – ${DateFormat.yMMMd().format(addDays(weekStart, 6))}';

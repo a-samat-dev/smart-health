@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.notificationservice.exception.ForbiddenException;
 import kz.samat.smarthealth.notificationservice.exception.NotificationNotFoundException;
+import kz.samat.smarthealth.notificationservice.model.dto.AppointmentRecommendationSavedMessage;
 import kz.samat.smarthealth.notificationservice.model.dto.CreateNotificationRequest;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordAnalyzedMessage;
 import kz.samat.smarthealth.notificationservice.model.dto.MedicalRecordSavedMessage;
@@ -38,6 +39,9 @@ public class NotificationService {
     static final String MEDICAL_RECORD_SAVED = "MEDICAL_RECORD_SAVED";
 
     static final String MEDICAL_RECORD_ANALYZED = "MEDICAL_RECORD_ANALYZED";
+
+    /** A recommendation written for a visit, kept on its medical record and shown with the visit. */
+    static final String APPOINTMENT_RECOMMENDATION = "APPOINTMENT_RECOMMENDATION";
 
     /** A guardian's copy of a dependent's notification has the dependent's type with this in front. */
     static final String DEPENDENT_PREFIX = "DEPENDENT_";
@@ -123,6 +127,25 @@ public class NotificationService {
                         guardianLocale -> reminder.text(), analysis.appointmentId(), reminder.datetime(), timeZone);
             }
         }
+    }
+
+    /**
+     * Tells the patient, and their guardians, the recommendation written onto their appointment. An appointment
+     * gets a recommendation once, so a message delivered again, which the patient already has, is ignored.
+     */
+    @Transactional
+    public void notifyAppointmentRecommendation(AppointmentRecommendationSavedMessage appointment) {
+        if (notificationRepository.existsByUserIdAndAppointmentIdAndType(appointment.clientId(), appointment.id(),
+                APPOINTMENT_RECOMMENDATION)) {
+            return;
+        }
+        String text = truncate(appointment.recommendation().strip(), MAX_MESSAGE_LENGTH);
+        Locale locale = userClient.getLocale(appointment.clientId());
+        Instant now = Instant.now();
+        schedule(appointment.clientId(), null, APPOINTMENT_RECOMMENDATION,
+                text("notification.appointment-recommendation.title", locale), text, appointment.id(), now);
+        scheduleForGuardians(guardians(appointment.clientId()), null, APPOINTMENT_RECOMMENDATION,
+                "notification.appointment-recommendation.title", guardianLocale -> text, appointment.id(), now, "UTC");
     }
 
     /** The dependent's guardians, if they have any, and the dependent's name, which their copies show. */

@@ -1,6 +1,11 @@
 package kz.samat.smarthealth.feedbackservice.service;
 
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import kz.samat.smarthealth.feedbackservice.config.ServicesProperties;
 import kz.samat.smarthealth.feedbackservice.exception.DoctorNotFoundException;
@@ -48,6 +53,26 @@ public class DoctorClient {
                     }
                     log.warn("Call to {} failed: {}", SERVICE_NAME, failure.toString());
                     throw new ServiceUnavailableException("Doctor service");
+                });
+    }
+
+    /**
+     * The doctors with these ids, by id, for showing their names. Best effort: while the service cannot be reached
+     * the map is empty, and the names show as unknown.
+     */
+    public Map<UUID, DoctorDto> getDoctors(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return circuitBreaker.run(
+                () -> retryTemplate.invoke(() -> Arrays.stream(restClient.get()
+                                .uri(uri -> uri.path("/internal/v1/doctors").queryParam("ids", ids.toArray()).build())
+                                .retrieve()
+                                .body(DoctorDto[].class))
+                        .collect(Collectors.toMap(DoctorDto::userId, Function.identity()))),
+                failure -> {
+                    log.warn("Could not look up doctors' names in {}: {}", SERVICE_NAME, failure.toString());
+                    return Map.of();
                 });
     }
 }

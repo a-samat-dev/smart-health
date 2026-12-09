@@ -5,6 +5,7 @@ import { useLanguage } from './i18n/I18nProvider';
 import AboutPage from './pages/AboutPage';
 import AdminPage from './pages/AdminPage';
 import AppointmentsPage from './pages/AppointmentsPage';
+import AssistantPage from './pages/AssistantPage';
 import BookingPage from './pages/BookingPage';
 import ClinicFormPage from './pages/ClinicFormPage';
 import ClinicPage from './pages/ClinicPage';
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="/clinics/:clinicId" element={<RequireAuth allowAdmin><ClinicPage /></RequireAuth>} />
         <Route path="/clinics/:clinicId/edit" element={<RequireAuth allowAdmin><ClinicFormPage /></RequireAuth>} />
         <Route path="/my-clinics" element={<RequireAuth><MyClinicsPage /></RequireAuth>} />
+        <Route path="/assistant" element={<RequireAuth role="PATIENT"><AssistantPage /></RequireAuth>} />
         <Route path="/dependents" element={<RequireAuth role="PATIENT"><DependentsPage /></RequireAuth>} />
         <Route path="/guardians" element={<RequireAuth role="PATIENT"><GuardiansPage /></RequireAuth>} />
         <Route path="/notifications" element={<RequireAuth allowAdmin><NotificationsPage /></RequireAuth>} />

@@ -14,12 +14,14 @@ Patients pick the place when they book; sh-appointment-service asks this service
 |--------------------------|------------------------------------------------------------------------------------------|
 | `clinics`                | `id`, `name`, `description`, address (`country`, `city`, `street`, `house_number`), `contact_email`, `contact_phone`, `website`, `time_zone`, `status` (`PENDING`, `ACTIVE`, `INACTIVE`), `created_at`, `updated_at` |
 | `clinic_admins`          | `clinic_id`, `user_id`                                                                   |
-| `clinic_doctors`         | `id`, `clinic_id`, `doctor_id` (unique per clinic), `doctor_name`, `specializations`, `work_start`, `work_end`, `created_at`, `updated_at` |
+| `clinic_doctors`         | `id`, `clinic_id`, `doctor_id` (unique per clinic), `work_start`, `work_end`, `created_at`, `updated_at` |
 | `clinic_doctor_days_off` | `clinic_doctor_id`, `day_of_week`                                                        |
-| `membership_requests`    | `id`, `clinic_id`, `doctor_id`, `doctor_name`, `direction` (`INVITATION`, `APPLICATION`), `status` (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`), `message`, `created_by`, `created_at`, `decided_at` |
+| `membership_requests`    | `id`, `clinic_id`, `doctor_id`, `direction` (`INVITATION`, `APPLICATION`), `status` (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`), `message`, `created_by`, `created_at`, `decided_at` |
 
-The doctor's name and specializations are copied when they join, so a clinic's page needs no other service. At
-most one request per doctor and clinic is pending at a time.
+Doctors' names and specializations belong to sh-doctor-service: a clinic's doctors and its requests are shown
+with them, looked up in one call per list, and a renamed doctor shows their new name. While sh-doctor-service
+cannot be reached, the names are null and a clinic's doctors are listed without them. At most one request per
+doctor and clinic is pending at a time.
 
 ## API
 
@@ -43,6 +45,7 @@ For other services only (the gateway refuses `/internal/**`):
 | Method | Path                                                 | What it does                                           |
 |--------|------------------------------------------------------|--------------------------------------------------------|
 | GET    | `/internal/v1/clinics/{id}`                          | The clinic's name, status, address and admins           |
+| GET    | `/internal/v1/clinics?ids=`                          | Up to 200 clinics' names, statuses and admins at once, leaving out unknown ids |
 | GET    | `/internal/v1/clinics/{clinicId}/doctors/{doctorId}` | The doctor's hours, days off and time zone at the clinic; 404 if they do not work there |
 
 ### Who can do what
@@ -82,8 +85,10 @@ retried three times with backoff (100 ms, 200 ms, 400 ms), behind a circuit brea
 
 - sh-user-service, `POST /internal/v1/users/{id}/roles`: gives a clinic's creator the `CLINIC_ADMIN` role. It
   answers 409 for an administrator, such as one whose access token predates the role, and the creator gets 403.
-- sh-doctor-service, `GET /api/v1/doctors/{id}`: checks that a doctor is active and copies their name, hours and
-  specializations.
+- sh-doctor-service, `GET /api/v1/doctors/{id}`: checks that a doctor is active and copies their usual hours,
+  which the clinic can change for itself.
+- sh-doctor-service, `GET /internal/v1/doctors?ids=`: the names and specializations of the doctors in a list.
+  Best effort: while it fails, the names are null.
 - sh-notification-service, `POST /internal/v1/notifications`: best effort. A notification that cannot be sent is
   logged, and the change it is about still happens.
 

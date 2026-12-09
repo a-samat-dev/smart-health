@@ -42,6 +42,14 @@ and clinics anyway.
 | `/visits/{appointmentId}`    | One visit: its details and medical record, with the doctor's recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or removes documents there. Anyone who sees the visit also attaches documents of their own to it |
 | `/documents`                 | My documents: the documents you uploaded, newest first, each with its creation date and a link to its visit, and a form to upload one of 1 to 20 pages |
 | `/documents/{documentId}`    | One document: its pages, Analyze using AI (the owner), the analysis once ready, and deleting it (the owner) |
+| `/assistant`                 | Patients only: the AI assistant on a page of its own, with past conversations beside the open one. The assistant's button does not show here |
+
+Patients have the AI assistant (sh-chatbot-service) on every page but `/assistant`: a round button at the bottom
+right opens a chat panel over the page, without leaving it (`src/components/AssistantWidget.jsx`). The panel and the
+`/assistant` page are the same chat (`src/components/AssistantChat.jsx`), so both show the same conversation. It answers questions about your
+visits, recommendations, documents and appointments. The panel keeps its conversation while you move between pages;
+the history button lists past conversations, suggested questions start a new one, Enter sends, and the delete button
+removes the open conversation, which the assistant then forgets. On phones the panel fills the screen.
 
 Times are shown in the browser's time zone. The calendar views load every appointment in the period they
 show; the list loads ten at a time with the API's cursor.

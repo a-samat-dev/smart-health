@@ -44,6 +44,7 @@ public class UserService {
     private final ProfilePictureStorageService profilePictureStorageService;
     private final AdminProperties adminProperties;
     private final GuardianshipService guardianshipService;
+    private final DoctorClient doctorClient;
 
     /**
      * Signs the user up as a patient or a doctor, which they stay, or as an administrator when their email is
@@ -85,9 +86,15 @@ public class UserService {
                 && guardianshipService.isDependent(id)) {
             throw new ForbiddenException("Dependents cannot change their date of birth");
         }
+        boolean nameChanged = !user.getFirstName().equals(request.getFirstName())
+                || !user.getLastName().equals(request.getLastName());
         modelMapper.map(request, user);
         // Flushing sets updatedAt before the response is built.
-        return toResponse(userRepository.saveAndFlush(user));
+        UserResponse response = toResponse(userRepository.saveAndFlush(user));
+        if (nameChanged && user.getRoles().contains(Role.DOCTOR)) {
+            doctorClient.updateName(id, user.getFirstName(), user.getLastName());
+        }
+        return response;
     }
 
     /** Changes only the language, so the apps can switch it without sending the whole profile. */
@@ -102,6 +109,15 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getAnyUser(UUID id) {
         return toResponse(findUser(id));
+    }
+
+    /**
+     * For other services, which show the names of many users at once, such as in a list of appointments: the
+     * users with these ids. Unknown ids are left out.
+     */
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAnyUsers(Set<UUID> ids) {
+        return userRepository.findAllById(ids).stream().map(this::toResponse).toList();
     }
 
     /** For other services: the dependent's accepted guardians, who act for them. */

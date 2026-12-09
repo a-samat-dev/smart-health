@@ -24,8 +24,10 @@ stars from 0 to 5. The `text`, the review, is optional and at most 2000 characte
 `{"average", "count"}`, with the average rounded to one decimal; it is `null`, with a count of 0, while nobody
 has rated.
 
-The author's and subject's names are copied in when the feedback is written, so listing feedback needs no calls
-to other services. Lists take `page` (from 0) and `size` (1 to 100, default 20).
+The names belong to the services that own them: authors' to sh-user-service, doctors' to sh-doctor-service and
+clinics' to sh-clinic-service. A page of feedback looks them up with one call to each (`GET /internal/v1/users?ids=`,
+`/internal/v1/doctors?ids=`, `/internal/v1/clinics?ids=`), so a renamed doctor or clinic shows the new name. While a
+service cannot be reached its names are null, and the feedback is still listed. Lists take `page` (from 0) and `size` (1 to 100, default 20).
 
 Writing a feedback needs the `PATIENT` role from the `X-User-Roles` header the gateway sets. Anyone else gets
 403: doctors, who are not patients (an account is one or the other), and administrators.

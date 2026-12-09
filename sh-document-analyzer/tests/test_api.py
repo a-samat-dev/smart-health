@@ -9,8 +9,8 @@ from sh_document_analyzer.document_analyzer import DocumentAnalyzer
 
 
 def client_with(**openai):
-    fake, parse = openai_returning(**openai)
-    return TestClient(create_app(SETTINGS, DocumentAnalyzer(SETTINGS, fake))), parse
+    fake, ainvoke = openai_returning(**openai)
+    return TestClient(create_app(SETTINGS, DocumentAnalyzer(SETTINGS, fake))), ainvoke
 
 
 def post(client, *pages):
@@ -30,7 +30,7 @@ def test_answers_with_the_analysis_in_camel_case():
     assert body["findings"][0] == {"name": "Hemoglobin", "value": "110", "unit": "g/L",
                                    "referenceRange": "120-160", "flag": "LOW"}
     assert body["analyzedAt"]
-    assert len(parse.call_args.kwargs["messages"][1]["content"]) == 3
+    assert len(parse.call_args.args[0][1]["content"]) == 3
 
 
 @pytest.mark.parametrize("pages, message", [

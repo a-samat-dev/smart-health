@@ -21,6 +21,11 @@ public class MedicalRecordResponse {
 
     private String aiRecommendation;
 
+    /** Advice for the patient after the visit, from sh-dummy-appointment-recommender; null until it writes one. */
+    private String visitRecommendation;
+
+    private Instant visitRecommendedAt;
+
     /** Oldest first. */
     private List<MedicalRecordDocumentResponse> documents;
 

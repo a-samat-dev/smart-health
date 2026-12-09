@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
+import { tokenStorage } from '../api/tokenStorage';
+import { AssistantProvider } from './AssistantChat';
+import AssistantWidget from './AssistantWidget';
 import LanguageSwitch from './LanguageSwitch';
 import NotificationBell from './NotificationBell';
 import ProfileMenu from './ProfileMenu';
 
 export default function Layout() {
-  const { isAuthenticated, hasRole } = useAuth();
+  const { isAuthenticated, isPatient, hasRole } = useAuth();
   const { pathname, hash } = useLocation();
   // Administrators manage the platform rather than find care: they get the activation requests, and the clinic
   // and doctor searches to reach any of them.
@@ -23,8 +26,9 @@ export default function Layout() {
     }
   }, [pathname, hash]);
 
+  // The assistant's chat is shared by its page and its panel, and starts afresh for another user.
   return (
-    <>
+    <AssistantProvider key={tokenStorage.getUserId() ?? 'guest'}>
       <header className="header">
         <div className="header-left">
           <Link to="/" className="brand">
@@ -37,6 +41,7 @@ export default function Layout() {
               : <NavLink to="/" end className="nav-link">{t('Home')}</NavLink>}
             <NavLink to="/clinics" className="nav-link">{t('Clinics')}</NavLink>
             <NavLink to="/doctors" className="nav-link">{t('Specialists')}</NavLink>
+            {isPatient && <NavLink to="/assistant" className="nav-link">{t('Assistant')}</NavLink>}
             <NavLink to="/about" className="nav-link">{t('About us')}</NavLink>
           </nav>
         </div>
@@ -65,6 +70,8 @@ export default function Layout() {
           {!isAuthenticated && <LanguageSwitch />}
         </span>
       </footer>
-    </>
+      {/* Patients have the assistant's button on every page but its own. */}
+      {isAuthenticated && isPatient && pathname !== '/assistant' && <AssistantWidget />}
+    </AssistantProvider>
   );
 }

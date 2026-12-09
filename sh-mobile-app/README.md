@@ -14,7 +14,7 @@ own back stack:
 | Clinics      | Clinics searched by name and filtered by country and city. A clinic's screen has its profile, rating, doctors with their hours there and Book here, and ratings and reviews. Doctors ask to join; the clinic's admins invite doctors, answer requests, change hours and remove doctors. Anyone can register a clinic |
 | Doctors      | Doctors searched by name and filtered by specialization, country and city. A doctor's screen has their practice, contacts, working hours, license PDF, rating, clinics, and patients' ratings and reviews, where you can add yours. Booking shows the doctor's week of slots at the place you pick, their practice or a clinic; tapping a free one books it, or moves the appointment you are rescheduling |
 | Alerts       | Inbox with an unread count, plus Configured reminders for patients: group by appointment, create one-time/daily/weekly notifications, edit or delete one occurrence or its remaining series, and open the medical record        |
-| Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; my documents; my reviews; my clinics for clinic admins; Dependents for guardians (book for them, their appointments and history, requests) or My guardians for patients under 18; dark mode; About us and Help & Support; signing out |
+| Menu         | Your profile, with your picture, roles, doctor profile and clinics; medical history; the assistant; my documents; my reviews; my clinics for clinic admins; Dependents for guardians (book for them, their appointments and history, requests) or My guardians for patients under 18; dark mode; About us and Help & Support; signing out |
 
 Medical history shows every visit that has started, latest first. A visit shows its details, the doctor's
 recommendation and documents such as blood tests. The visit's doctor writes the recommendation and attaches or
@@ -26,6 +26,13 @@ No only dismisses the push. The visit screen also offers Yes/No consent, shows t
 while analysis is pending. Only the recommendation text is sent to OpenAI. Scheduled reminder pushes follow the
 doctor's explicit instructions. The services need restarting for their new Flyway migrations; reload the mobile
 app after updating its Dart code.
+
+Patients have the AI assistant (sh-chatbot-service) on every tab screen but its own: a round button at the bottom
+right opens it in a sheet over the current screen (`lib/widgets/assistant.dart`). The menu's Assistant item opens it
+on a screen of its own (`/assistant`), where the button does not show; both show the same conversation. It answers questions about your visits,
+recommendations, documents and appointments, and keeps its conversation when the sheet is closed. The history button
+lists past conversations, suggested questions start a new one, and the delete button removes the open conversation,
+which the assistant then forgets.
 
 My documents lists the test results and other medical documents you uploaded, newest first, with when each
 was added, its page count and a link to its visit. You upload one document of 1–20 pages (PDF, JPEG or PNG, at

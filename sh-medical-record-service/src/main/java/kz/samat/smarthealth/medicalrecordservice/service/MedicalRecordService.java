@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import kz.samat.smarthealth.medicalrecordservice.exception.BadRequestException;
+import kz.samat.smarthealth.medicalrecordservice.exception.ConflictException;
 import kz.samat.smarthealth.medicalrecordservice.exception.DocumentNotFoundException;
 import kz.samat.smarthealth.medicalrecordservice.exception.ForbiddenException;
 import kz.samat.smarthealth.medicalrecordservice.exception.MedicalRecordNotFoundException;
@@ -14,6 +15,7 @@ import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordDocument
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordRequest;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordResponse;
 import kz.samat.smarthealth.medicalrecordservice.model.dto.MedicalRecordSavedMessage;
+import kz.samat.smarthealth.medicalrecordservice.model.dto.VisitRecommendationRequest;
 import kz.samat.smarthealth.medicalrecordservice.model.entity.MedicalRecord;
 import kz.samat.smarthealth.medicalrecordservice.model.entity.MedicalRecordDocument;
 import kz.samat.smarthealth.medicalrecordservice.repository.MedicalRecordDocumentRepository;
@@ -66,6 +68,27 @@ public class MedicalRecordService {
         MedicalRecordResponse response = toResponse(recordRepository.saveAndFlush(record));
         if (changed) eventPublisher.publishEvent(new MedicalRecordSavedMessage(response));
         return new SavedRecord(response, created);
+    }
+
+    /**
+     * Sets the visit's recommendation from sh-dummy-appointment-recommender, creating the visit's record if it
+     * has none yet. It is set once: a visit that has one already is a conflict.
+     */
+    @Transactional
+    public MedicalRecordResponse setVisitRecommendation(UUID appointmentId, VisitRecommendationRequest request) {
+        MedicalRecord record = recordRepository.findByAppointmentIdForUpdate(appointmentId).orElseGet(() -> {
+            MedicalRecord created = new MedicalRecord();
+            created.setAppointmentId(appointmentId);
+            created.setDoctorId(request.doctorId());
+            created.setClientId(request.clientId());
+            return created;
+        });
+        if (record.getVisitRecommendation() != null) {
+            throw new ConflictException("The visit already has a recommendation");
+        }
+        record.setVisitRecommendation(request.recommendation().strip());
+        record.setVisitRecommendedAt(Instant.now());
+        return toResponse(recordRepository.saveAndFlush(record));
     }
 
     /** Attaches a PDF, JPEG or PNG to the visit's record, creating the record if it has none yet. */

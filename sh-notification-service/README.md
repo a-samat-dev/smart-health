@@ -137,6 +137,16 @@ language, and the same visit link and send time. The copies offer no analysis an
 and an edit of the recommendation cancels them with the patient's own. When sh-user-service cannot answer, the
 patient's notification still goes out, without copies.
 
+Recommendations that sh-dummy-appointment-recommender writes for visits, onto their medical records, arrive as
+`appointment.recommendation-saved`, exchange `appointments` (topic), queue
+`notification-service.appointment-recommendation-saved`. The message is the appointment's columns with
+`recommendation` and `recommendedAt`; each creates an
+immediate `APPOINTMENT_RECOMMENDATION` notification for `clientId`, titled "A recommendation for your visit", with
+the recommendation as its text (cut to 1000 characters) and a link to `/visits/{id}`. Guardians get a
+`DEPENDENT_APPOINTMENT_RECOMMENDATION` copy, as below. An appointment gets one recommendation, so a message
+delivered again, for an appointment the patient already has one for, is ignored. A message without `id`,
+`clientId`, `recommendation` or `recommendedAt` moves to the `.dlq`.
+
 The listeners retry database failures with exponential backoff; invalid messages move to the corresponding `.dlq`.
 
 ## Running
